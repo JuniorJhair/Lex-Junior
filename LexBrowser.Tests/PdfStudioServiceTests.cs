@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -7,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using LexBrowser.Core;
 using LexBrowser.Core.Pdf;
+using LexBrowser.UI.Models;
 using Xunit;
 
 namespace LexBrowser.Tests;
@@ -298,5 +300,81 @@ public class PdfStudioServiceTests
         using var stream = typeof(PdfStudioService).Assembly.GetManifestResourceStream(resName);
         Assert.NotNull(stream);
         Assert.True(stream.Length > 0);
+    }
+
+    [Fact]
+    public void EmbeddedViewerHtml_IncludesHiDpiCanvasScalingAndTransform()
+    {
+        using var stream = typeof(PdfStudioService).Assembly.GetManifestResourceStream("LexBrowser.Assets.pdf.viewer.html");
+        Assert.NotNull(stream);
+        using var reader = new System.IO.StreamReader(stream!, Encoding.UTF8);
+        string html = reader.ReadToEnd();
+
+        Assert.Contains("computePdfPageRenderMetrics", html, StringComparison.Ordinal);
+        Assert.Contains("window.devicePixelRatio", html, StringComparison.Ordinal);
+        Assert.Contains("transform: metrics.transform", html, StringComparison.Ordinal);
+        Assert.Contains("MAX_CANVAS_BACKING_PIXELS", html, StringComparison.Ordinal);
+        Assert.Contains("alpha: false", html, StringComparison.Ordinal);
+        Assert.Contains("PDF_TO_CSS_UNITS", html, StringComparison.Ordinal);
+        Assert.Contains("btn-native-pdf", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TryResolveNativePdfNavigationTarget_ValidatesRemoteAndAuthorizedLocalTargets()
+    {
+        Assert.True(PdfStudioService.TryResolveNativePdfNavigationTarget("https://example.com/manual.pdf", out string? remoteUri));
+        Assert.Equal("https://example.com/manual.pdf", remoteUri);
+
+        Assert.False(PdfStudioService.TryResolveNativePdfNavigationTarget("javascript:alert(1)", out _));
+        Assert.False(PdfStudioService.TryResolveNativePdfNavigationTarget("http://169.254.169.254/secret.pdf", out _));
+        Assert.False(PdfStudioService.TryResolveNativePdfNavigationTarget("https://user:pass@example.com/secret.pdf", out _));
+        Assert.False(PdfStudioService.TryResolveNativePdfNavigationTarget("https://pdf.lex.local/viewer.html", out _));
+        Assert.False(PdfStudioService.TryResolveNativePdfNavigationTarget(@"C:\Windows\System32\unauthorized.pdf", out _));
+
+        string tempPdf = Path.Combine(Path.GetTempPath(), $"lex-native-test {Guid.NewGuid():N}.pdf");
+        File.WriteAllText(tempPdf, "%PDF-1.4\n%%EOF");
+        try
+        {
+            Assert.False(PdfStudioService.TryResolveNativePdfNavigationTarget(tempPdf, out _));
+
+            PdfStudioService.AuthorizeLocalFile(tempPdf);
+            Assert.True(PdfStudioService.TryResolveNativePdfNavigationTarget(tempPdf, out string? fileUri));
+            Assert.NotNull(fileUri);
+            Assert.StartsWith("file:///", fileUri!, StringComparison.OrdinalIgnoreCase);
+
+            Assert.True(PdfStudioService.TryResolveNativePdfNavigationTarget(new Uri(tempPdf).AbsoluteUri, out string? fileUriFromScheme));
+            Assert.Equal(fileUri, fileUriFromScheme);
+        }
+        finally
+        {
+            if (File.Exists(tempPdf))
+                File.Delete(tempPdf);
+        }
+    }
+
+    [Fact]
+    public void ConsumeBypassPdfRedirect_MatchesExactAndEscapedFileUri_AndConsumesOnce()
+    {
+        var tab = new BrowserTab();
+        tab.BypassPdfRedirectOnceUrl = "https://example.com/doc.pdf";
+        Assert.False(tab.ConsumeBypassPdfRedirect("https://example.com/other.pdf"));
+        Assert.True(tab.ConsumeBypassPdfRedirect("https://example.com/doc.pdf"));
+        Assert.False(tab.ConsumeBypassPdfRedirect("https://example.com/doc.pdf"));
+
+        tab.BypassPdfRedirectOnceUrl = "file:///C:/Temp/Mi%20Documento.pdf";
+        Assert.True(tab.ConsumeBypassPdfRedirect("file:///C:/Temp/Mi Documento.pdf"));
+        Assert.False(tab.ConsumeBypassPdfRedirect("file:///C:/Temp/Mi Documento.pdf"));
+    }
+
+    [Theory]
+    [InlineData("https://example.com/archivo.pdf", false, true)]
+    [InlineData("file:///C:/Users/demo/informe.pdf", false, true)]
+    [InlineData("https://pdf.lex.local/viewer.html?file=https%3A%2F%2Fexample.com%2Farchivo.pdf", false, false)]
+    [InlineData("https://example.com/index.html", false, false)]
+    [InlineData("https://example.com/archivo.pdf", true, false)]
+    [InlineData("", false, false)]
+    public void ShouldShowOpenPdfEditorPill_ReturnsExpectedVisibility(string url, bool isNewTab, bool expected)
+    {
+        Assert.Equal(expected, LexBrowser.MainWindow.ShouldShowOpenPdfEditorPill(url, isNewTab));
     }
 }

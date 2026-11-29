@@ -285,6 +285,7 @@ public partial class App : Application
         });
 
             browserWindow.Show();
+            browserWindow.Activate();
         }
         catch (Exception ex)
         {

@@ -716,6 +716,11 @@
       <!-- CONFORT VISUAL -->
       <button class="btn-tool" id="btn-visual-mode" title="Modo Visual: Normal / Noche / Sepia">🌙</button>
 
+      <button class="btn-action" id="btn-native-pdf" title="Cambiar al visor nativo PDFium (máxima nitidez de lectura)" style="display:none;">
+        <span>🌐</span>
+        <span>Vista HD</span>
+      </button>
+
       <div class="v-divider"></div>
 
       <button class="btn-action" id="btn-print" title="Imprimir documento">
@@ -828,23 +833,48 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
 
     // ESTADO GLOBAL DE LA APLICACIÓN
+    const MAX_CANVAS_BACKING_PIXELS = 16777216; // 4096x4096 límite seguro por página en WebView2/GPU
+    const PDF_TO_CSS_UNITS = 96 / 72; // 1.3333... igual que Chrome/Edge al 100%
     const AppState = {
       pdfDoc: null,
       pdfBytes: null,
       pdfUrl: '',
       originalRemoteUrl: '',
+      localFilePath: '',
       requestedInitialPage: 1,
       totalPages: 0,
       currentPage: 1,
-      scale: 1.25,
+      scale: 1.0, // Factor de zoom UI (1.0 = 100% equivalente a Chrome/Edge 96 DPI)
+      renderGeneration: 0,
+      lastRenderedDpr: Math.max(window.devicePixelRatio || 1, 1),
       activeTool: 'pen', // 'pan', 'pen', 'highlighter', 'eraser', 'text', 'signature', 'image'
       currentStrokeSize: 4,
       currentColor: '#000000',
       visualMode: 'normal', // 'normal', 'dark', 'sepia'
-      pages: [], // { pageNum, canvas, annotCanvas, ctx, paths: [], textAnnotations: [], stamps: [] }
+      pages: [], // { pageNum, canvas, annotCanvas, ctx, outputScale, paths: [], textAnnotations: [], stamps: [] }
       undoStack: [],
       redoStack: []
     };
+
+    function computePdfPageRenderMetrics(viewport, dpr) {
+      const safeDpr = Math.max(Number(dpr) || 1, 1);
+      const rawPixelW = Math.max(1, viewport.width * safeDpr);
+      const rawPixelH = Math.max(1, viewport.height * safeDpr);
+
+      // Mapeo 1:1 exacto con píxeles físicos del monitor (evita bordes grises por downsampling bilineal)
+      const fitRatio = Math.sqrt(MAX_CANVAS_BACKING_PIXELS / Math.max(1, viewport.width * viewport.height));
+      const effectiveDpr = (rawPixelW * rawPixelH > MAX_CANVAS_BACKING_PIXELS)
+        ? Math.max(0.1, Math.min(safeDpr, fitRatio))
+        : safeDpr;
+
+      const pixelWidth = Math.max(1, Math.floor(viewport.width * effectiveDpr));
+      const pixelHeight = Math.max(1, Math.floor(viewport.height * effectiveDpr));
+      const cssWidth = pixelWidth / effectiveDpr;
+      const cssHeight = pixelHeight / effectiveDpr;
+      const transform = [pixelWidth / viewport.width, 0, 0, pixelHeight / viewport.height, 0, 0];
+
+      return { cssWidth, cssHeight, pixelWidth, pixelHeight, outputScale: effectiveDpr, transform };
+    }
 
     function showToast(msg, icon = '✅') {
       const banner = document.getElementById('toast-banner');
@@ -873,7 +903,13 @@
 
     function resolvePdfSource(source) {
       if (typeof source !== 'string') {
-        return { fetchUrl: '', cleanName: 'Documento.pdf', remoteOriginal: '', initialPage: AppState.requestedInitialPage || 1 };
+        return {
+          fetchUrl: '',
+          cleanName: 'Documento.pdf',
+          remoteOriginal: '',
+          localFilePath: '',
+          initialPage: AppState.requestedInitialPage || 1
+        };
       }
 
       const trimmed = source.trim();
@@ -881,11 +917,13 @@
       let cleanName = 'Documento.pdf';
       let fetchUrl = trimmed;
       let remoteOriginal = '';
+      let localFilePath = '';
 
       try {
         if (trimmed.includes('api/load-local-pdf')) {
           const parsed = new URL(trimmed, window.location.href);
           const p = parsed.searchParams.get('path') || '';
+          localFilePath = p;
           cleanName = p.split(/[/\\]/).pop() || 'Documento.pdf';
           fetchUrl = trimmed;
         } else if (trimmed.includes('api/load-remote-pdf')) {
@@ -907,7 +945,7 @@
         cleanName = 'Documento.pdf';
       }
 
-      return { fetchUrl, cleanName, remoteOriginal, initialPage };
+      return { fetchUrl, cleanName, remoteOriginal, localFilePath, initialPage };
     }
 
     function renderStatusCard(container, titleText, detailText, retrySource, remoteUrlForBrowser) {
@@ -968,13 +1006,23 @@
       const thumbContainer = document.getElementById('sidebar-thumbnails');
       const isZoomRerender = Boolean(options.isZoomRerender);
 
+      const renderGen = ++AppState.renderGeneration;
+      AppState.lastRenderedDpr = Math.max(window.devicePixelRatio || 1, 1);
+
       try {
         if (typeof source === 'string') {
           const resolved = resolvePdfSource(source);
           AppState.pdfUrl = resolved.fetchUrl;
           AppState.originalRemoteUrl = resolved.remoteOriginal;
+          AppState.localFilePath = resolved.localFilePath;
           AppState.requestedInitialPage = resolved.initialPage;
           document.getElementById('doc-title').textContent = safeDecodeName(resolved.cleanName);
+
+          const nativeBtn = document.getElementById('btn-native-pdf');
+          const nativeTarget = resolved.remoteOriginal || resolved.localFilePath;
+          if (nativeBtn && window.chrome?.webview?.postMessage && nativeTarget) {
+            nativeBtn.style.display = 'inline-flex';
+          }
 
           if (!isZoomRerender || !AppState.pdfBytes) {
             renderStatusCard(container, '📄 Cargando documento PDF...', 'Preparando páginas y herramientas de edición...', null, null);
@@ -994,6 +1042,8 @@
           AppState.pdfBytes = source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength);
         }
 
+        if (renderGen !== AppState.renderGeneration) return;
+
         if (!AppState.pdfBytes || AppState.pdfBytes.byteLength === 0) {
           throw new Error('El documento PDF está vacío o no pudo leerse.');
         }
@@ -1003,8 +1053,11 @@
         const loadingTask = pdfjsLib.getDocument({ data: dataCopy });
 
         AppState.pdfDoc = await loadingTask.promise;
+        if (renderGen !== AppState.renderGeneration) return;
+
         AppState.totalPages = AppState.pdfDoc.numPages;
         document.getElementById('total-pages').textContent = AppState.totalPages;
+        document.getElementById('zoom-label').textContent = Math.round(AppState.scale * 100) + '%';
 
         // Limpiar contenedor
         container.innerHTML = '';
@@ -1013,18 +1066,23 @@
 
         // Inicializar todas las páginas
         for (let i = 1; i <= AppState.totalPages; i++) {
-          await renderPage(i);
+          if (renderGen !== AppState.renderGeneration) return;
+          await renderPage(i, renderGen);
+          if (renderGen !== AppState.renderGeneration) return;
           createThumbnail(i);
         }
+
+        if (renderGen !== AppState.renderGeneration) return;
 
         if (!isZoomRerender && AppState.requestedInitialPage > 1 && AppState.requestedInitialPage <= AppState.totalPages) {
           document.getElementById('page-wrapper-' + AppState.requestedInitialPage)?.scrollIntoView();
         }
 
         if (!isZoomRerender) {
-          showToast('PDF cargado con herramientas de edición listas', '📄');
+          showToast('PDF cargado en alta definición con herramientas listas', '📄');
         }
       } catch (err) {
+        if (renderGen !== AppState.renderGeneration) return;
         console.error('Error al cargar PDF:', err);
         const msg = err && err.message ? err.message : 'Error desconocido al cargar el archivo PDF.';
         renderStatusCard(
@@ -1038,34 +1096,46 @@
       }
     }
 
-    async function renderPage(pageNum) {
+    async function renderPage(pageNum, renderGen = AppState.renderGeneration) {
       const page = await AppState.pdfDoc.getPage(pageNum);
-      const viewport = page.getViewport({ scale: AppState.scale });
+      if (renderGen !== AppState.renderGeneration) return;
+
+      const viewport = page.getViewport({ scale: AppState.scale * PDF_TO_CSS_UNITS });
+      const dpr = Math.max(window.devicePixelRatio || 1, 1);
+      const metrics = computePdfPageRenderMetrics(viewport, dpr);
 
       const container = document.getElementById('pdf-scroll-container');
 
       const wrapper = document.createElement('div');
       wrapper.className = 'pdf-page-wrapper';
       wrapper.id = 'page-wrapper-' + pageNum;
-      wrapper.style.width = viewport.width + 'px';
-      wrapper.style.height = viewport.height + 'px';
+      wrapper.style.width = metrics.cssWidth + 'px';
+      wrapper.style.height = metrics.cssHeight + 'px';
 
-      // 1. Canvas para el contenido del PDF
+      // 1. Canvas 1:1 en píxeles físicos con alpha: false para habilitar ClearType subpixel en Chromium
       const pdfCanvas = document.createElement('canvas');
       pdfCanvas.className = 'pdf-render-canvas';
-      pdfCanvas.width = viewport.width;
-      pdfCanvas.height = viewport.height;
-      const pdfCtx = pdfCanvas.getContext('2d');
+      pdfCanvas.width = metrics.pixelWidth;
+      pdfCanvas.height = metrics.pixelHeight;
+      const pdfCtx = pdfCanvas.getContext('2d', { alpha: false });
+      pdfCtx.fillStyle = '#FFFFFF';
+      pdfCtx.fillRect(0, 0, metrics.pixelWidth, metrics.pixelHeight);
       wrapper.appendChild(pdfCanvas);
 
-      // Renderizar PDF
-      await page.render({ canvasContext: pdfCtx, viewport: viewport }).promise;
+      // Renderizar PDF nítido 1:1 al píxel físico del monitor
+      await page.render({
+        canvasContext: pdfCtx,
+        viewport: viewport,
+        transform: metrics.transform,
+        intent: 'display'
+      }).promise;
+      if (renderGen !== AppState.renderGeneration) return;
 
-      // 2. Canvas interactivo de anotación / dibujo (sobrepuesto)
+      // 2. Canvas interactivo de anotación / dibujo (misma resolución HiDPI)
       const annotCanvas = document.createElement('canvas');
       annotCanvas.className = 'pdf-annotation-canvas';
-      annotCanvas.width = viewport.width;
-      annotCanvas.height = viewport.height;
+      annotCanvas.width = metrics.pixelWidth;
+      annotCanvas.height = metrics.pixelHeight;
       const annotCtx = annotCanvas.getContext('2d');
       wrapper.appendChild(annotCanvas);
 
@@ -1084,6 +1154,7 @@
         annotCtx: annotCtx,
         textLayer: textLayer,
         viewport: viewport,
+        outputScale: metrics.outputScale,
         paths: [],
         textAnnotations: [],
         stamps: []
@@ -1114,11 +1185,12 @@
 
       document.getElementById('sidebar-thumbnails').appendChild(thumbWrap);
 
-      // Renderizado progresivo en background para miniatura
+      // Renderizado progresivo en background para miniatura HiDPI
       AppState.pdfDoc.getPage(pageNum).then(p => {
-        const vp = p.getViewport({ scale: 0.2 });
-        canvas.width = vp.width;
-        canvas.height = vp.height;
+        const dpr = Math.max(window.devicePixelRatio || 1, 1);
+        const vp = p.getViewport({ scale: 0.22 * Math.min(dpr, 2.5) });
+        canvas.width = Math.max(1, Math.round(vp.width));
+        canvas.height = Math.max(1, Math.round(vp.height));
         p.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
       });
     }
@@ -1152,12 +1224,13 @@
           return;
         }
 
-        // Lápiz o Resaltador
+        // Lápiz o Resaltador (escalado a backing pixels HiDPI)
         const isHighlight = AppState.activeTool === 'highlighter';
+        const dprScale = pageData.outputScale || 1;
         currentPath = {
           tool: AppState.activeTool,
           color: AppState.currentColor,
-          size: AppState.currentStrokeSize * (isHighlight ? 3.5 : 1),
+          size: AppState.currentStrokeSize * (isHighlight ? 3.5 : 1) * dprScale,
           alpha: isHighlight ? 0.38 : 1.0,
           points: [pos]
         };
@@ -1226,7 +1299,7 @@
     }
 
     function eraseAt(pageData, pos) {
-      const radius = 20;
+      const radius = 20 * (pageData.outputScale || 1);
       const initialCount = pageData.paths.length;
       pageData.paths = pageData.paths.filter(p => {
         return !p.points.some(pt => Math.hypot(pt.x - pos.x, pt.y - pos.y) <= radius);
@@ -1776,6 +1849,32 @@
     document.getElementById('btn-next-page').onclick = () => {
       const next = Math.min(AppState.totalPages, AppState.currentPage + 1);
       document.getElementById('page-wrapper-' + next)?.scrollIntoView({ behavior: 'smooth' });
+    };
+
+    // Re-renderizar si cambia el DPI del monitor (ej. mover ventana a otra pantalla) sin perder trazos
+    let dprResizeTimer = null;
+    window.addEventListener('resize', () => {
+      const currentDpr = Math.max(window.devicePixelRatio || 1, 1);
+      if (Math.abs(currentDpr - (AppState.lastRenderedDpr || 1)) < 0.05) return;
+      const hasEdits = AppState.pages.some(
+        p => (p.paths && p.paths.length > 0) || (p.textAnnotations && p.textAnnotations.length > 0) || (p.stamps && p.stamps.length > 0)
+      );
+      if (hasEdits || !AppState.pdfDoc || !AppState.pdfBytes) return;
+      clearTimeout(dprResizeTimer);
+      dprResizeTimer = setTimeout(() => {
+        loadPdfDocument(AppState.pdfBytes, { isZoomRerender: true });
+      }, 220);
+    });
+
+    // BOTÓN DE CAMBIO AL VISOR NATIVO CHROMIUM HD (PDFium)
+    document.getElementById('btn-native-pdf').onclick = () => {
+      const target = AppState.originalRemoteUrl || AppState.localFilePath;
+      if (!target) return;
+      if (window.chrome?.webview?.postMessage) {
+        window.chrome.webview.postMessage({ type: 'open_raw_pdf', url: target });
+      } else if (AppState.originalRemoteUrl) {
+        window.location.href = AppState.originalRemoteUrl;
+      }
     };
 
     // TOGGLE BARRA MINIATURAS

@@ -11,7 +11,8 @@
         AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
-        ShowInTaskbar="False">
+        ShowInTaskbar="False"
+        FocusManager.FocusedElement="{Binding ElementName=PwdPinInput}">
 
     <Border Background="#121218" BorderBrush="#312E81" BorderThickness="1.5" CornerRadius="14" Margin="10">
         <Border.Effect>

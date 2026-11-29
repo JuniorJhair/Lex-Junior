@@ -367,6 +367,53 @@ public static class PdfStudioService
         return $"{VirtualOrigin}viewer.html?file={Uri.EscapeDataString(effectiveUrl)}";
     }
 
+    /// <summary>
+    /// Resuelve de forma segura un destino remoto o local autorizado para abrirlo directamente
+    /// con el visor nativo PDFium del navegador (Vista HD) al salir de Lex PDF Studio.
+    /// </summary>
+    internal static bool TryResolveNativePdfNavigationTarget(string? rawTarget, out string? navigationUri)
+    {
+        navigationUri = null;
+        if (string.IsNullOrWhiteSpace(rawTarget))
+            return false;
+
+        string trimmed = rawTarget.Trim();
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+        {
+            if (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            {
+                if (!IsSafeExternalHttpUri(uri))
+                    return false;
+
+                navigationUri = uri.AbsoluteUri;
+                return true;
+            }
+
+            if (uri.IsFile)
+            {
+                string fileLocalPath = uri.LocalPath;
+                if (IsLocalFileAuthorized(fileLocalPath) &&
+                    TryNormalizeLocalPdfPath(fileLocalPath, out string fullPath) &&
+                    File.Exists(fullPath))
+                {
+                    navigationUri = new Uri(fullPath).AbsoluteUri;
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        if (IsLocalFileAuthorized(trimmed) &&
+            TryNormalizeLocalPdfPath(trimmed, out string normalizedLocal) &&
+            File.Exists(normalizedLocal))
+        {
+            navigationUri = new Uri(normalizedLocal).AbsoluteUri;
+            return true;
+        }
+
+        return false;
+    }
+
     private static void ExtractOriginAndReferer(
         CoreWebView2WebResourceRequestedEventArgs e,
         out string? originHeader,

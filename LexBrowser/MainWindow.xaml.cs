@@ -200,6 +200,8 @@ public partial class MainWindow : Window
         };
 
         Loaded += MainWindow_Loaded;
+        ContentRendered += (_, _) => EnsureActiveLockOverlayInputFocus();
+        Activated += (_, _) => EnsureActiveLockOverlayInputFocus();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         PreviewMouseDown += (_, _) =>
         {

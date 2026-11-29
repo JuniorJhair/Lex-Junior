@@ -501,6 +501,7 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <!-- Logo G multicolor de Google (visible al buscar o en Nueva Pestaña) + Icono de Seguridad HTTPS -->
@@ -616,6 +617,30 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="🔔 " FontSize="10.5" VerticalAlignment="Center"/>
                             <TextBlock Text="Notificaciones" FontSize="11" FontWeight="SemiBold" Foreground="#A78BFA" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Pill para volver de Vista Nativa HD a Lex PDF Studio (Editar, dibujar, firmar y guardar) -->
+                    <Button x:Name="PillPdfEditor" Grid.Column="6" Background="#1E1B4B" BorderBrush="#6366F1" BorderThickness="1"
+                            Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                            Cursor="Hand" ToolTip="Abrir este PDF en Lex PDF Studio (lápiz, resaltador, texto y firma)"
+                            Click="PillPdfEditor_Click" FocusVisualStyle="{StaticResource LexFocusVisual}" SnapsToDevicePixels="True">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="pillBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="7,2">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="pillBorder" Property="Background" Value="#2E286B"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="✏️ " FontSize="10.5" VerticalAlignment="Center"/>
+                            <TextBlock Text="Editar PDF" FontSize="11" FontWeight="SemiBold" Foreground="#C7D2FE" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </Grid>

@@ -657,7 +657,23 @@ public class BrowserTab : INotifyPropertyChanged
         if (string.IsNullOrWhiteSpace(BypassPdfRedirectOnceUrl) || string.IsNullOrWhiteSpace(targetUrl))
             return false;
 
-        if (string.Equals(BypassPdfRedirectOnceUrl.Trim(), targetUrl.Trim(), StringComparison.OrdinalIgnoreCase))
+        string expected = BypassPdfRedirectOnceUrl.Trim();
+        string actual = targetUrl.Trim();
+        bool matched = string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase);
+
+        if (!matched &&
+            Uri.TryCreate(expected, UriKind.Absolute, out var expectedUri) &&
+            Uri.TryCreate(actual, UriKind.Absolute, out var actualUri))
+        {
+            matched = Uri.Compare(
+                expectedUri,
+                actualUri,
+                UriComponents.AbsoluteUri,
+                UriFormat.UriEscaped,
+                StringComparison.OrdinalIgnoreCase) == 0;
+        }
+
+        if (matched)
         {
             BypassPdfRedirectOnceUrl = null;
             return true;

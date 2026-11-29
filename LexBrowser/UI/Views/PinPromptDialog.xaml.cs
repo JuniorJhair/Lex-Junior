@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using LexBrowser.Core;
+using LexBrowser.UI;
 
 namespace LexBrowser.UI.Views;
 
@@ -23,7 +24,20 @@ public partial class PinPromptDialog : Window
             TxtPromptSubtitle.Text = actionDescription;
         }
 
-        Loaded += (_, _) => PwdPinInput.Focus();
+        Loaded += (_, _) => WindowInputFocusHelper.ScheduleInputFocus(this, PwdPinInput);
+        ContentRendered += (_, _) => WindowInputFocusHelper.ScheduleInputFocus(this, PwdPinInput);
+        Activated += (_, _) =>
+        {
+            if (WindowInputFocusHelper.ShouldRedirectFocusToOverlayPin(
+                isWindowClosing: !IsLoaded,
+                isOverlayVisible: IsVisible,
+                isPinPanelVisible: PanelPinEntry.Visibility == Visibility.Visible,
+                isPinPanelKeyboardFocusWithin: PanelPinEntry.IsKeyboardFocusWithin,
+                isPinInputKeyboardFocused: PwdPinInput.IsKeyboardFocused))
+            {
+                WindowInputFocusHelper.ScheduleInputFocus(this, PwdPinInput, activateWindow: false);
+            }
+        };
     }
 
     private void ShowPinFailure()
@@ -34,7 +48,7 @@ public partial class PinPromptDialog : Window
             : "❌ Contraseña o PIN incorrecto. Inténtalo de nuevo.";
         TxtPinError.Visibility = Visibility.Visible;
         PwdPinInput.SelectAll();
-        PwdPinInput.Focus();
+        _ = WindowInputFocusHelper.FocusInputControl(this, PwdPinInput, activateWindow: false);
     }
 
     private async void PwdPinInput_PasswordChanged(object sender, RoutedEventArgs e)
@@ -117,14 +131,14 @@ public partial class PinPromptDialog : Window
         TxtRecoveryError.Visibility = Visibility.Collapsed;
         PanelPinEntry.Visibility = Visibility.Collapsed;
         PanelRecovery.Visibility = Visibility.Visible;
-        TxtRecoveryAnswer.Focus();
+        WindowInputFocusHelper.ScheduleInputFocus(this, TxtRecoveryAnswer, activateWindow: false);
     }
 
     private void BtnBackToPin_Click(object sender, RoutedEventArgs e)
     {
         PanelRecovery.Visibility = Visibility.Collapsed;
         PanelPinEntry.Visibility = Visibility.Visible;
-        PwdPinInput.Focus();
+        WindowInputFocusHelper.ScheduleInputFocus(this, PwdPinInput, activateWindow: false);
     }
 
     private async void BtnApplyRecovery_Click(object sender, RoutedEventArgs e)

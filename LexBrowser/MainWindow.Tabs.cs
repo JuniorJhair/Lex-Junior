@@ -1867,13 +1867,17 @@ public partial class MainWindow
                 {
                     if (!PdfStudioService.IsInternalViewerPage(e.Source)) return;
                     string rawPdfUrl = root.TryGetProperty("url", out var urlProp) ? (urlProp.GetString() ?? "") : "";
-                    if (!IsSafeHttpUrl(rawPdfUrl)) return;
+                    if (!PdfStudioService.TryResolveNativePdfNavigationTarget(rawPdfUrl, out string? nativeNavUri) ||
+                        string.IsNullOrWhiteSpace(nativeNavUri))
+                    {
+                        return;
+                    }
 
                     _ = win.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
                     {
                         if (tab.IsDisposed || tab.WebView?.CoreWebView2 == null) return;
-                        tab.BypassPdfRedirectOnceUrl = rawPdfUrl;
-                        tab.WebView.CoreWebView2.Navigate(rawPdfUrl);
+                        tab.BypassPdfRedirectOnceUrl = nativeNavUri;
+                        tab.WebView.CoreWebView2.Navigate(nativeNavUri);
                     });
                     return;
                 }

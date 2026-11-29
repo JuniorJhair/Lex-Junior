@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using LexBrowser.Core;
 using LexBrowser.Core.Engine;
+using LexBrowser.UI;
 
 namespace LexBrowser.UI.Views;
 
@@ -607,7 +608,7 @@ public partial class PasswordVaultWindow : Window
             if (BorderPinForm != null)
             {
                 BorderPinForm.Visibility = Visibility.Visible;
-                PwdMasterPin.Focus();
+                WindowInputFocusHelper.ScheduleInputFocus(this, PwdMasterPin);
             }
         }
     }

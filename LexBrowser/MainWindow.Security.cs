@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using LexBrowser.Core;
 using LexBrowser.Core.AdBlock;
+using LexBrowser.UI;
 using LexBrowser.UI.Models;
 using LexBrowser.UI.Views;
 
@@ -157,6 +158,7 @@ public partial class MainWindow
         }
         else if (PasswordManager.ShouldRequireUnlockForVaultAction())
         {
+            WindowInputFocusHelper.ReclaimWin32KeyboardFocus(this);
             var pinDialog = new PinPromptDialog("Confirma tu PIN para abrir la Bóveda de Contraseñas") { Owner = this };
             if (pinDialog.ShowDialog() != true)
                 return;
@@ -504,7 +506,7 @@ public partial class MainWindow
         PwdFirstSetupPin.Password = string.Empty;
         SetLockOverlayVisible(true);
 
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => PwdFirstSetupPin.Focus());
+        WindowInputFocusHelper.ScheduleInputFocus(this, PwdFirstSetupPin);
     }
 
     private async void BtnFirstSetupSavePin_Click(object sender, RoutedEventArgs e)
@@ -560,7 +562,32 @@ public partial class MainWindow
             : "❌ PIN o contraseña incorrecta. Inténtalo de nuevo o entra como Invitado.";
         TxtOverlayPinError.Visibility = Visibility.Visible;
         PwdOverlayPinInput.SelectAll();
-        PwdOverlayPinInput.Focus();
+        _ = WindowInputFocusHelper.FocusInputControl(this, PwdOverlayPinInput, activateWindow: false);
+    }
+
+    private void EnsureActiveLockOverlayInputFocus()
+    {
+        if (BrowserLockOverlay == null || BrowserLockOverlay.Visibility != Visibility.Visible)
+            return;
+
+        if (WindowInputFocusHelper.ShouldRedirectFocusToOverlayPin(
+            isWindowClosing: _isWindowClosing,
+            isOverlayVisible: true,
+            isPinPanelVisible: LockOverlayPinPanel.Visibility == Visibility.Visible,
+            isPinPanelKeyboardFocusWithin: LockOverlayPinPanel.IsKeyboardFocusWithin,
+            isPinInputKeyboardFocused: PwdOverlayPinInput.IsKeyboardFocused))
+        {
+            WindowInputFocusHelper.ScheduleInputFocus(this, PwdOverlayPinInput);
+        }
+        else if (WindowInputFocusHelper.ShouldRedirectFocusToOverlayPin(
+            isWindowClosing: _isWindowClosing,
+            isOverlayVisible: true,
+            isPinPanelVisible: LockOverlayFirstTimeSetupPanel.Visibility == Visibility.Visible,
+            isPinPanelKeyboardFocusWithin: LockOverlayFirstTimeSetupPanel.IsKeyboardFocusWithin,
+            isPinInputKeyboardFocused: PwdFirstSetupPin.IsKeyboardFocused))
+        {
+            WindowInputFocusHelper.ScheduleInputFocus(this, PwdFirstSetupPin);
+        }
     }
 
     private void ShowBrowserLockOverlay()
@@ -583,7 +610,7 @@ public partial class MainWindow
             ShowOverlayPinFailure();
         }
 
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => PwdOverlayPinInput.Focus());
+        WindowInputFocusHelper.ScheduleInputFocus(this, PwdOverlayPinInput);
     }
 
     private async Task CompleteOverlayUnlockAsync()
@@ -807,6 +834,7 @@ public partial class MainWindow
             ? "Ingresa tu PIN de propietario para salir del Modo Invitado y volver a tu cuenta personal"
             : promptReason;
 
+        WindowInputFocusHelper.ReclaimWin32KeyboardFocus(this);
         var pinDialog = new PinPromptDialog(dialogMessage) { Owner = this };
         if (pinDialog.ShowDialog() == true)
         {
@@ -918,14 +946,14 @@ public partial class MainWindow
         PwdOverlayNewPin.Password = string.Empty;
         LockOverlayPinPanel.Visibility = Visibility.Collapsed;
         LockOverlayRecoveryPanel.Visibility = Visibility.Visible;
-        TxtOverlayRecoveryAnswer.Focus();
+        WindowInputFocusHelper.ScheduleInputFocus(this, TxtOverlayRecoveryAnswer, activateWindow: false);
     }
 
     private void BtnOverlayBackToPin_Click(object sender, RoutedEventArgs e)
     {
         LockOverlayRecoveryPanel.Visibility = Visibility.Collapsed;
         LockOverlayPinPanel.Visibility = Visibility.Visible;
-        PwdOverlayPinInput.Focus();
+        WindowInputFocusHelper.ScheduleInputFocus(this, PwdOverlayPinInput, activateWindow: false);
     }
 
     private async void BtnOverlayApplyRecovery_Click(object sender, RoutedEventArgs e)

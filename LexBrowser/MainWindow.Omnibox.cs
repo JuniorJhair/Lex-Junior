@@ -569,11 +569,40 @@ public partial class MainWindow
         }
     }
 
+    internal static bool ShouldShowOpenPdfEditorPill(string? activeTabUrl, bool isNewTab)
+    {
+        if (isNewTab || string.IsNullOrWhiteSpace(activeTabUrl))
+            return false;
+
+        return !PdfStudioService.IsInternalViewerPage(activeTabUrl) &&
+               PdfStudioService.IsPdfTarget(activeTabUrl);
+    }
+
+    private void PillPdfEditor_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeTab == null || _activeTab.IsDisposed || _activeTab.WebView?.CoreWebView2 == null)
+            return;
+
+        string? targetUrl = _activeTab.CurrentUri?.AbsoluteUri ?? _activeTab.Url;
+        if (string.IsNullOrWhiteSpace(targetUrl) || !PdfStudioService.IsPdfTarget(targetUrl))
+            return;
+
+        string viewerUrl = PdfStudioService.GetViewerUrl(targetUrl);
+        _activeTab.WebView.CoreWebView2.Navigate(viewerUrl);
+    }
+
     private void UpdateSecurityIndicatorUI()
     {
         if (TxtSecurityIcon == null || BadgeGoogleOmnibox == null) return;
         string url = _activeTab?.Url ?? "";
         bool isTypingOrNewTab = _activeTab == null || _activeTab.IsNewTab || string.IsNullOrWhiteSpace(url) || (TxtUrl != null && TxtUrl.IsKeyboardFocusWithin);
+
+        if (PillPdfEditor != null)
+        {
+            PillPdfEditor.Visibility = ShouldShowOpenPdfEditorPill(url, _activeTab?.IsNewTab ?? true)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
 
         if (isTypingOrNewTab)
         {
