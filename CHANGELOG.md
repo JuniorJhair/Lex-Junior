@@ -2,6 +2,16 @@
 
 Todos los cambios notables de **Lex Junior Browser** se documentan en este archivo usando [Semantic Versioning](https://semver.org/).
 
+## [2.8.6] - 2026-11-29
+
+### Visor PDF y Usabilidad
+- **Renderizado PDF 1:1 a píxeles físicos y ClearType en Lex PDF Studio (`viewer.html`)**:
+  - Ajuste de `computePdfPageRenderMetrics` para renderizar en relación `1:1` con `window.devicePixelRatio`, escala base estándar CSS (`96 / 72` = `100%`) y `getContext('2d', { alpha: false })` con fondo blanco sólido y `intent: 'display'`, evitando el reescalado bilineal de GPU que volvía borroso el texto y grises los bordes finos de tablas.
+- **Alternancia instantánea `🌐 Vista HD` ↔ `✏️ Editar PDF` (`viewer.html`, `PdfStudioService`, `BrowserTab`, `MainWindow.Omnibox`, `MainWindow.Tabs`)**:
+  - Nuevo botón `Vista HD` dentro de **Lex PDF Studio** para abrir en 1 clic tanto PDFs web (`https://`) como archivos locales autorizados con el visor nativo (`PDFium`), junto con la píldora `✏️ Editar PDF` en la barra de direcciones para regresar inmediatamente al editor.
+- **Foco inmediato de teclado al pedir contraseña o PIN (`WindowInputFocusHelper`, `PinPromptDialog`, `PasswordVaultWindow`, `MainWindow`)**:
+  - Recuperación coordinada de foco Win32 (`SetForegroundWindow`/`SetFocus`) y foco lógico WPF (`FocusInputControl`/`ScheduleInputFocus`) para que al aparecer el cursor parpadeante en pantallas de bloqueo o PIN se pueda escribir al instante sin hacer clic previo.
+
 ## [2.8.5] - 2026-11-23
 
 ### Seguridad, Estabilidad y Privacidad
