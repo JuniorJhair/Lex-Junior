@@ -380,6 +380,8 @@ button:disabled {
 /* Segmented Toggle */
 .seg-switch {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   background: var(--card-alt);
   border: 1px solid var(--line);
   border-radius: 11px;

@@ -10,11 +10,14 @@ import {
   assertValidId,
   buildStickerPackage,
   cleanupExpiredMediaDirs,
+  ensureClipMp4ForJob,
   ensureMediaDirs,
+  getStickerBuildJob,
   OUTPUTS_DIR,
   probeMediaWithFfmpeg,
   resolveSafeInside,
   SOURCES_DIR,
+  startStickerBuildJob,
 } from './media.js';
 import { whatsappPool } from './whatsapp.js';
 
@@ -153,7 +156,7 @@ export function createApp() {
     }
   });
 
-  // Build sticker assets (WebP + Opus OGG + square MP4)
+  // Build sticker assets (WebP + Opus OGG) synchronously or via async polling job
   app.post('/api/stickers/build', withSessionId, async (req, res) => {
     try {
       const result = await buildStickerPackage({
@@ -166,8 +169,32 @@ export function createApp() {
     }
   });
 
-  // Serve generated sticker artifacts strictly within session folder
-  app.get('/api/stickers/file/:sid/:jobId/:filename', (req, res) => {
+  app.post('/api/stickers/build-start', withSessionId, async (req, res) => {
+    try {
+      const job = await startStickerBuildJob({
+        ...(req.body || {}),
+        sessionId: req.lexSessionId,
+      });
+      res.status(202).json(job);
+    } catch (err) {
+      res.status(400).json({ error: err.message || 'No se pudo iniciar la generación del sticker.' });
+    }
+  });
+
+  app.get('/api/stickers/job/:jobId', withSessionId, (req, res) => {
+    try {
+      const job = getStickerBuildJob(req.lexSessionId, req.params.jobId);
+      if (!job) {
+        return res.status(404).json({ error: 'Trabajo no encontrado o expirado.' });
+      }
+      res.json(job);
+    } catch (err) {
+      res.status(400).json({ error: err.message || 'Identificador de sticker inválido.' });
+    }
+  });
+
+  // Serve generated sticker artifacts strictly within session folder (builds clip.mp4 lazily on demand)
+  app.get('/api/stickers/file/:sid/:jobId/:filename', async (req, res) => {
     try {
       const sid = assertValidId(req.params.sid, 'Sesión');
       const jobId = assertValidId(req.params.jobId, 'Sticker');
@@ -175,14 +202,20 @@ export function createApp() {
       const allowed = new Set(['sticker.webp', 'audio.ogg', 'clip.mp4']);
       if (!allowed.has(filename)) return res.status(404).end();
       const filePath = resolveSafeInside(OUTPUTS_DIR, sid, jobId, filename);
-      if (!fs.existsSync(filePath)) return res.status(404).end();
+      if (!fs.existsSync(filePath)) {
+        if (filename === 'clip.mp4') {
+          await ensureClipMp4ForJob(sid, jobId);
+        } else {
+          return res.status(404).end();
+        }
+      }
       if (req.query.download === '1') {
         res.download(filePath, `lexsticker-${jobId.slice(0, 6)}-${filename}`);
       } else {
         res.sendFile(filePath);
       }
-    } catch {
-      res.status(400).end();
+    } catch (err) {
+      res.status(400).json({ error: err?.message || 'Archivo no disponible.' });
     }
   });
 
@@ -232,6 +265,15 @@ export function createApp() {
       res.sendFile(path.join(WEB_DIST_DIR, 'index.html'));
     });
   }
+
+  // Return JSON errors for multer size limits or malformed requests instead of Express HTML 500
+  app.use((err, _req, res, _next) => {
+    if (!err) return res.status(500).json({ error: 'Error interno inesperado.' });
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'El archivo supera el límite máximo de 50 MB.' });
+    }
+    res.status(err.status || 400).json({ error: err.message || 'No se pudo procesar la solicitud.' });
+  });
 
   return app;
 }

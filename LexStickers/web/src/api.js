@@ -121,6 +121,54 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  buildStickerStart: (payload) =>
+    apiFetch('/api/stickers/build-start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  getStickerJob: (jobId) => apiFetch(`/api/stickers/job/${encodeURIComponent(jobId)}`),
+  buildStickerWithProgress: async (payload, onProgress) => {
+    let startRes;
+    try {
+      startRes = await api.buildStickerStart(payload);
+    } catch (err) {
+      // Fallback for older backend instances without /build-start
+      if (/404|JSON/i.test(err?.message || '')) {
+        return api.buildSticker(payload);
+      }
+      throw err;
+    }
+
+    const startedAt = Date.now();
+    const jobId = startRes.jobId;
+    if (onProgress) {
+      onProgress({
+        stage: startRes.stage || 'Procesando...',
+        progress: startRes.progress || 10,
+        elapsedMs: 0,
+      });
+    }
+
+    while (Date.now() - startedAt < 120_000) {
+      await new Promise((r) => setTimeout(r, 900));
+      const job = await api.getStickerJob(jobId);
+      if (onProgress) {
+        onProgress({
+          stage: job.stage || 'Procesando...',
+          progress: job.progress || 25,
+          elapsedMs: job.elapsedMs ?? Date.now() - startedAt,
+        });
+      }
+      if (job.status === 'done' && job.result) {
+        return job.result;
+      }
+      if (job.status === 'error') {
+        throw new Error(job.error || 'No se pudo generar el sticker.');
+      }
+    }
+    throw new Error('El procesamiento tardó demasiado en el servidor. Intenta recortar a 4–6 segundos.');
+  },
   waStatus: () => apiFetch('/api/whatsapp/status'),
   waConnect: (payload = {}) =>
     apiFetch('/api/whatsapp/connect', {
@@ -251,14 +299,28 @@ export async function exportLocalClipOffline({
       video.src = mediaUrl;
       video.crossOrigin = 'anonymous';
       video.playsInline = true;
+      video.preload = 'auto';
       await new Promise((resolve, reject) => {
-        video.onloadedmetadata = resolve;
-        video.onerror = reject;
+        const t = setTimeout(() => reject(new Error('Tiempo agotado al leer el video en el navegador.')), 8000);
+        video.onloadedmetadata = () => {
+          clearTimeout(t);
+          resolve();
+        };
+        video.onerror = (e) => {
+          clearTimeout(t);
+          reject(e);
+        };
       });
-      video.currentTime = start;
-      await new Promise((r) => {
-        video.onseeked = r;
-      });
+      if (Math.abs((video.currentTime || 0) - start) > 0.05) {
+        video.currentTime = start;
+        await new Promise((r) => {
+          const t = setTimeout(r, 1200);
+          video.onseeked = () => {
+            clearTimeout(t);
+            r();
+          };
+        });
+      }
     }
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -278,6 +340,9 @@ export async function exportLocalClipOffline({
       });
 
       audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume().catch(() => {});
+      }
       const srcNode = audioCtx.createMediaElementSource(extAudioEl);
       const destNode = audioCtx.createMediaStreamDestination();
       srcNode.connect(destNode);
@@ -288,6 +353,9 @@ export async function exportLocalClipOffline({
         vStream.getAudioTracks().forEach((t) => stream.addTrack(t));
       } else if (AudioCtx) {
         audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume().catch(() => {});
+      }
         const srcNode = audioCtx.createMediaElementSource(video);
         const destNode = audioCtx.createMediaStreamDestination();
         srcNode.connect(destNode);
@@ -343,8 +411,17 @@ export async function exportLocalClipOffline({
 
     const outType = rec.mimeType || mime || 'video/webm';
     const blob = await new Promise((resolve) => {
-      rec.onstop = () => resolve(new Blob(chunks, { type: outType }));
-      rec.stop();
+      const fallback = setTimeout(() => resolve(new Blob(chunks, { type: outType })), 2500);
+      rec.onstop = () => {
+        clearTimeout(fallback);
+        resolve(new Blob(chunks, { type: outType }));
+      };
+      try {
+        rec.stop();
+      } catch {
+        clearTimeout(fallback);
+        resolve(new Blob(chunks, { type: outType }));
+      }
     });
     const ext = outType.includes('mp4') ? 'mp4' : 'webm';
     return {

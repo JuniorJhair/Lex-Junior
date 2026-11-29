@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Globe, LogOut, QrCode, RefreshCw, Smartphone } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Globe, LogOut, QrCode, RefreshCw, Smartphone } from 'lucide-react';
 import { api, getApiBase, setApiBase } from '../api.js';
+
+function formatPairingCode(code) {
+  const clean = String(code || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  if (clean.length === 8) return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+  return code || '';
+}
 
 export default function WhatsAppPanel({
   serverOnline,
@@ -14,10 +20,16 @@ export default function WhatsAppPanel({
   onGoCreate,
 }) {
   const [phoneInput, setPhoneInput] = useState('');
+  const [linkMethod, setLinkMethod] = useState(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 760) return 'code';
+    return 'qr';
+  });
   const [serverUrlInput, setServerUrlInput] = useState(() => getApiBase());
   const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState('');
   const [err, setErr] = useState('');
   const [serverMsg, setServerMsg] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const handleSaveServerUrl = async (e) => {
     e.preventDefault();
@@ -38,22 +50,28 @@ export default function WhatsAppPanel({
   };
 
   const startQr = async () => {
+    setLinkMethod('qr');
     setBusy(true);
+    setBusyAction('qr');
     setErr('');
     try {
-      await api.waConnect({ forceFresh: false });
+      await api.waConnect({ forceFresh: true });
       await onRefresh();
     } catch (e) {
       setErr(e.message);
     } finally {
       setBusy(false);
+      setBusyAction('');
     }
   };
 
   const startPairingCode = async (e) => {
     e.preventDefault();
+    setLinkMethod('code');
     setBusy(true);
+    setBusyAction('code');
     setErr('');
+    setCopied(false);
     try {
       await api.waConnect({ phoneNumber: phoneInput, forceFresh: true });
       await onRefresh();
@@ -61,11 +79,25 @@ export default function WhatsAppPanel({
       setErr(e.message);
     } finally {
       setBusy(false);
+      setBusyAction('');
+    }
+  };
+
+  const handleCopyCode = async () => {
+    const raw = String(waStatus?.pairingCode || '').replace(/[^a-zA-Z0-9]/g, '');
+    if (!raw) return;
+    try {
+      await navigator.clipboard.writeText(raw);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
     }
   };
 
   const handleLogout = async () => {
     setBusy(true);
+    setBusyAction('logout');
     setErr('');
     try {
       await api.waLogout();
@@ -74,10 +106,12 @@ export default function WhatsAppPanel({
       setErr(e.message);
     } finally {
       setBusy(false);
+      setBusyAction('');
     }
   };
 
   const status = waStatus?.status || 'disconnected';
+  const effectiveError = err || (status !== 'connected' ? waStatus?.lastError : '');
 
   return (
     <div className="panel" style={{ maxWidth: 740, margin: '0 auto' }}>
@@ -89,7 +123,7 @@ export default function WhatsAppPanel({
       </div>
 
       <p className="muted-text" style={{ marginTop: 0 }}>
-        Vincula tu WhatsApp una vez mediante QR o código de 8 dígitos para recibir tus stickers con audio nativo (<code>audioStickerMessage</code>) directamente en tu chat.
+        Vincula tu WhatsApp una vez mediante <strong>código de 8 dígitos</strong> (ideal si estás desde tu celular) o con <strong>código QR</strong> (si estás en PC/laptop) para recibir stickers con audio nativo (<code>audioStickerMessage</code>).
       </p>
 
       {!serverOnline && (
@@ -98,7 +132,7 @@ export default function WhatsAppPanel({
             <>
               <strong>⏳ Conectando y despertando servidor gratuito de WhatsApp...</strong>
               <div style={{ marginTop: 4 }}>
-                En Render Free puede tardar ~35–50 segundos la primera vez si estaba dormido. En cuanto responda aparecerá tu código QR aquí mismo.
+                En Render Free puede tardar ~35–50 segundos la primera vez si estaba dormido. En cuanto responda podrás generar tu código o QR aquí mismo.
               </div>
             </>
           ) : (
@@ -118,14 +152,16 @@ export default function WhatsAppPanel({
         </div>
       )}
 
-      {err && (
+      {effectiveError && (
         <div className="alert err" style={{ marginBottom: 14 }}>
-          {err}
+          {effectiveError}
         </div>
       )}
 
       <form onSubmit={handleSaveServerUrl} className="link-row" style={{ alignItems: 'center', marginBottom: 16 }}>
         <input
+          id="lex-server-url"
+          name="serverUrl"
           type="url"
           className="input-box"
           placeholder="URL del servidor Render Free (ej. https://lexsticker.onrender.com)"
@@ -146,6 +182,26 @@ export default function WhatsAppPanel({
             Todo listo para crear y enviar stickers desde la pestaña <strong>Crear Sticker</strong>.
           </div>
         </div>
+      ) : waStatus?.pairingCode ? (
+        <div className="alert ok" style={{ marginBottom: 16 }}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>
+            Tu código de 8 dígitos para WhatsApp:
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, margin: '8px 0' }}>
+            <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: '0.16em', fontFamily: 'monospace' }}>
+              {formatPairingCode(waStatus.pairingCode)}
+            </div>
+            <button type="button" className="btn btn-sm btn-primary" onClick={handleCopyCode}>
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? 'Copiado' : 'Copiar código'}
+            </button>
+          </div>
+          <div style={{ fontSize: 13, lineHeight: 1.5, marginTop: 8 }}>
+            1. Abre <strong>WhatsApp</strong> en tu teléfono → <strong>Dispositivos vinculados</strong> → <strong>Vincular un dispositivo</strong>.<br />
+            2. Toca abajo <strong>"Vincular con el número de teléfono"</strong>.<br />
+            3. Escribe o pega el código <strong>{formatPairingCode(waStatus.pairingCode)}</strong> y espera unos segundos sin cerrar esta pestaña.
+          </div>
+        </div>
       ) : status === 'qr' && waStatus?.qrDataUrl ? (
         <div style={{ marginBottom: 16 }}>
           <p style={{ fontWeight: 600, marginBottom: 10 }}>
@@ -155,16 +211,17 @@ export default function WhatsAppPanel({
             <img src={waStatus.qrDataUrl} alt="QR de WhatsApp" width={230} height={230} />
           </div>
         </div>
-      ) : waStatus?.pairingCode ? (
-        <div className="alert ok" style={{ marginBottom: 16 }}>
-          <div>Ingresa este código en WhatsApp → Dispositivos vinculados → Vincular con número de teléfono:</div>
-          <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.16em', marginTop: 8 }}>
-            {waStatus.pairingCode}
-          </div>
-        </div>
       ) : serverOnline ? (
         <div className="alert warn" style={{ marginBottom: 16 }}>
-          Estado actual: <strong>{status === 'connecting' ? 'Conectando...' : 'Desconectado'}</strong>. Elige vincular con QR o con código de 8 dígitos.
+          Estado actual:{' '}
+          <strong>
+            {status === 'connecting'
+              ? waStatus?.hasSavedSession
+                ? 'Sincronizando sesión con WhatsApp...'
+                : 'Conectando con WhatsApp...'
+              : 'Desconectado'}
+          </strong>
+          {status !== 'connecting' && '. Elige cómo quieres vincular tu cuenta abajo.'}
         </div>
       ) : null}
 
@@ -181,32 +238,69 @@ export default function WhatsAppPanel({
         </div>
       ) : status !== 'connected' ? (
         <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
-          <div className="row-wrap">
-            <button type="button" className="btn btn-brand" onClick={startQr} disabled={busy}>
-              <QrCode size={16} /> Generar código QR
+          <div className="seg-switch" role="tablist" aria-label="Método de vinculación">
+            <button
+              type="button"
+              className={linkMethod === 'code' ? 'on' : ''}
+              onClick={() => setLinkMethod('code')}
+            >
+              📱 Código 8 dígitos (celular)
+            </button>
+            <button
+              type="button"
+              className={linkMethod === 'qr' ? 'on' : ''}
+              onClick={() => setLinkMethod('qr')}
+            >
+              📷 Código QR (PC)
             </button>
           </div>
 
-          <form onSubmit={startPairingCode} className="link-row" style={{ alignItems: 'center' }}>
-            <input
-              type="text"
-              className="input-box"
-              placeholder="Vincular con número (código país + número, ej. 51999888777)"
-              value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
-            />
-            <button type="submit" className="btn" disabled={busy || !phoneInput.trim()}>
-              <Smartphone size={16} /> Pedir código 8 dígitos
-            </button>
-          </form>
+          {linkMethod === 'code' ? (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div className="muted-text" style={{ fontSize: 13 }}>
+                Ingresa tu número completo con <strong>código de país</strong> (sin el signo <code>+</code> ni espacios).
+                Ejemplos: <strong>51</strong>999888777 (Perú), <strong>521</strong>5512345678 (México), <strong>549</strong>1112345678 (Argentina), <strong>57</strong>3001234567 (Colombia), <strong>34</strong>600123456 (España).
+              </div>
+              <form onSubmit={startPairingCode} className="link-row" style={{ alignItems: 'center' }}>
+                <input
+                  id="lex-wa-phone"
+                  name="phoneNumber"
+                  type="tel"
+                  inputMode="numeric"
+                  className="input-box"
+                  placeholder="Código país + número (ej. 51999888777)"
+                  value={phoneInput}
+                  onChange={(e) => setPhoneInput(e.target.value)}
+                />
+                <button type="submit" className="btn btn-brand" disabled={busy || !phoneInput.trim()}>
+                  <Smartphone size={16} />
+                  {busyAction === 'code' ? 'Generando código...' : 'Pedir código 8 dígitos'}
+                </button>
+              </form>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div className="muted-text" style={{ fontSize: 13 }}>
+                Ideal si estás usando una laptop o PC: genera el QR y escanéalo desde la app de WhatsApp de tu celular.
+              </div>
+              <div className="row-wrap">
+                <button type="button" className="btn btn-brand" onClick={startQr} disabled={busy}>
+                  <QrCode size={16} />
+                  {busyAction === 'qr' ? 'Generando QR...' : 'Generar código QR'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            <label htmlFor="lex-wa-target" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Destino por defecto al pulsar "Enviar por WhatsApp"
             </label>
             <input
+              id="lex-wa-target"
+              name="targetJid"
               type="text"
               className="input-box"
               style={{ width: '100%' }}
@@ -231,10 +325,12 @@ export default function WhatsAppPanel({
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            <label htmlFor="lex-wa-sendmode" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
               Formato de envío por WhatsApp
             </label>
             <select
+              id="lex-wa-sendmode"
+              name="sendMode"
               className="input-box"
               style={{ width: '100%' }}
               value={sendMode}

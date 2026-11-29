@@ -56,6 +56,7 @@ export default function App() {
 
   // Build & send state
   const [building, setBuilding] = useState(false);
+  const [buildProgress, setBuildProgress] = useState('');
   const [built, setBuilt] = useState(null);
   const [offlineResult, setOfflineResult] = useState(null);
   const [sendingWa, setSendingWa] = useState(false);
@@ -66,6 +67,7 @@ export default function App() {
   const [sendFeedback, setSendFeedback] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [okMsg, setOkMsg] = useState('');
+  const [downloadingFile, setDownloadingFile] = useState('');
 
   const updateTargetJid = (val) => {
     setTargetJid(val);
@@ -84,6 +86,8 @@ export default function App() {
 
   const fileInputRef = useRef(null);
   const audioInputRef = useRef(null);
+  const selectedFileRef = useRef(null);
+  const customAudioFileRef = useRef(null);
 
   const refreshServer = useCallback(async () => {
     try {
@@ -104,12 +108,19 @@ export default function App() {
   useEffect(() => {
     if (!serverOnline) return;
     const status = serverInfo?.whatsapp?.status;
-    if (tab !== 'whatsapp' && status !== 'connecting' && status !== 'qr') return;
+    if (
+      tab !== 'whatsapp' &&
+      status !== 'connecting' &&
+      status !== 'qr' &&
+      !serverInfo?.whatsapp?.pairingCode
+    ) {
+      return;
+    }
     const timer = setInterval(() => {
       refreshServer();
     }, 2500);
     return () => clearInterval(timer);
-  }, [tab, serverOnline, serverInfo?.whatsapp?.status, refreshServer]);
+  }, [tab, serverOnline, serverInfo?.whatsapp?.status, serverInfo?.whatsapp?.pairingCode, refreshServer]);
 
   const applyLoadedSource = (data) => {
     const w = data.width || 512;
@@ -142,6 +153,7 @@ export default function App() {
 
   const processSelectedFile = async (file) => {
     if (!file) return;
+    selectedFileRef.current = file;
     setLoadingMedia(true);
     setErrorMsg('');
     setOkMsg('');
@@ -176,16 +188,26 @@ export default function App() {
           });
         } else {
           const v = document.createElement('video');
+          v.preload = 'metadata';
+          v.muted = true;
+          v.playsInline = true;
           v.src = objUrl;
-          await new Promise((res, rej) => {
-            v.onloadedmetadata = res;
-            v.onerror = rej;
+          await new Promise((res) => {
+            const t = setTimeout(res, 5000);
+            v.onloadedmetadata = () => {
+              clearTimeout(t);
+              res();
+            };
+            v.onerror = () => {
+              clearTimeout(t);
+              res();
+            };
           });
           applyLoadedSource({
             sourceId: null,
             mediaUrl: objUrl,
             kind: 'video',
-            duration: v.duration || 5,
+            duration: Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 5,
             width: v.videoWidth || 512,
             height: v.videoHeight || 512,
             hasAudio: true,
@@ -210,6 +232,7 @@ export default function App() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    customAudioFileRef.current = { file, name: file.name };
     setLoadingAudio(true);
     setErrorMsg('');
     try {
@@ -261,6 +284,7 @@ export default function App() {
       rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+        customAudioFileRef.current = { file: blob, name: 'grabacion-voz.webm' };
         setLoadingAudio(true);
         try {
           if (serverOnline) {
@@ -323,6 +347,7 @@ export default function App() {
   const handleBuildSticker = async () => {
     if (!source) return;
     setBuilding(true);
+    setBuildProgress('Preparando...');
     setErrorMsg('');
     setOkMsg('');
     setSendFeedback(null);
@@ -334,14 +359,67 @@ export default function App() {
         throw new Error('Primero sube o graba el audio que deseas añadir.');
       }
 
-      if (source.isOffline || !serverOnline) {
+      let activeServer = serverOnline;
+      if (!activeServer) {
+        try {
+          const h = await api.health();
+          setServerInfo(h);
+          setServerOnline(true);
+          activeServer = true;
+        } catch {
+          activeServer = false;
+        }
+      }
+
+      let effectiveSourceId = source.sourceId;
+      let effectiveAudioMode = audioMode;
+
+      // Upgrade locally previewed files to server session once Render wakes up
+      if (activeServer && !effectiveSourceId && selectedFileRef.current) {
+        setBuildProgress('Subiendo archivo al servidor...');
+        const up = await api.uploadMedia(selectedFileRef.current);
+        effectiveSourceId = up.sourceId;
+        setSource((prev) =>
+          prev
+            ? {
+                ...prev,
+                sourceId: up.sourceId,
+                hasAudio: up.hasAudio,
+                isOffline: false,
+              }
+            : prev
+        );
+        if (audioMode === 'original' && up.hasAudio === false) {
+          effectiveAudioMode = 'none';
+          setAudioMode('none');
+        }
+      }
+
+      let effectiveAudioId = customAudio?.audioId || null;
+      if (
+        activeServer &&
+        (effectiveAudioMode === 'upload' || effectiveAudioMode === 'mic') &&
+        !effectiveAudioId &&
+        customAudioFileRef.current
+      ) {
+        setBuildProgress('Subiendo audio al servidor...');
+        const upAudio = await api.uploadAudio(
+          customAudioFileRef.current.file,
+          customAudioFileRef.current.name
+        );
+        effectiveAudioId = upAudio.audioId;
+        setCustomAudio((prev) => (prev ? { ...prev, audioId: upAudio.audioId } : prev));
+      }
+
+      if (!activeServer || !effectiveSourceId) {
+        setBuildProgress('Exportando clip local en tu navegador...');
         const res = await exportLocalClipOffline({
           mediaUrl: source.mediaUrl,
           kind: source.kind,
           start,
           duration,
           crop,
-          audioMode,
+          audioMode: effectiveAudioMode,
           customAudioUrl: customAudio?.audioUrl || null,
           audioStart,
         });
@@ -350,22 +428,41 @@ export default function App() {
         return;
       }
 
-      const data = await api.buildSticker({
-        sourceId: source.sourceId,
-        start,
-        duration,
-        maxDuration: maxLimit,
-        crop,
-        audioMode,
-        audioId: customAudio?.audioId || null,
-        audioStart,
-      });
+      const data = await api.buildStickerWithProgress(
+        {
+          sourceId: effectiveSourceId,
+          start,
+          duration,
+          maxDuration: maxLimit,
+          crop,
+          audioMode: effectiveAudioMode,
+          audioId: effectiveAudioId,
+          audioStart,
+        },
+        ({ stage, elapsedMs }) => {
+          const secs = Math.max(1, Math.round((elapsedMs || 0) / 1000));
+          setBuildProgress(`${stage || 'Procesando...'} (${secs} s)`);
+        }
+      );
       setBuilt(data);
       setOkMsg('Sticker generado. Toca la vista previa para escucharlo o envíalo directo a WhatsApp.');
     } catch (err) {
-      setErrorMsg(err.message);
+      setErrorMsg(err?.message || 'Error generando el sticker.');
     } finally {
       setBuilding(false);
+      setBuildProgress('');
+    }
+  };
+
+  const handleDownloadBuiltFile = async (url, filename, tag) => {
+    setDownloadingFile(tag);
+    setErrorMsg('');
+    try {
+      await shareOrDownloadFromUrl(url, filename);
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo descargar el archivo.');
+    } finally {
+      setDownloadingFile('');
     }
   };
 
@@ -756,7 +853,7 @@ export default function App() {
                 disabled={!source || building}
               >
                 <Sparkles size={17} />
-                {building ? 'Procesando sticker (WebP + Opus)...' : 'Generar Sticker'}
+                {building ? (buildProgress || 'Procesando sticker (WebP + Opus)...') : 'Generar Sticker'}
               </button>
 
               {built && (
@@ -800,6 +897,8 @@ export default function App() {
                   {waConnected ? (
                     <>
                       <select
+                        id="lex-create-sendmode"
+                        name="createSendMode"
                         className="input-box"
                         style={{ width: '100%', padding: '9px 12px', fontSize: 13 }}
                         value={sendMode}
@@ -850,20 +949,32 @@ export default function App() {
                     <button
                       type="button"
                       className="btn btn-sm"
+                      disabled={downloadingFile === 'mp4'}
                       onClick={() =>
-                        shareOrDownloadFromUrl(built.files.mp4, `lexsticker-${built.jobId.slice(0, 6)}.mp4`)
+                        handleDownloadBuiltFile(
+                          built.files.mp4,
+                          `lexsticker-${built.jobId.slice(0, 6)}.mp4`,
+                          'mp4'
+                        )
                       }
                     >
-                      <Share2 size={14} /> Compartir clip (.mp4)
+                      <Share2 size={14} />{' '}
+                      {downloadingFile === 'mp4' ? 'Preparando MP4...' : 'Compartir clip (.mp4)'}
                     </button>
                     <button
                       type="button"
                       className="btn btn-sm"
+                      disabled={downloadingFile === 'webp'}
                       onClick={() =>
-                        shareOrDownloadFromUrl(built.files.webp, `lexsticker-${built.jobId.slice(0, 6)}.webp`)
+                        handleDownloadBuiltFile(
+                          built.files.webp,
+                          `lexsticker-${built.jobId.slice(0, 6)}.webp`,
+                          'webp'
+                        )
                       }
                     >
-                      <Download size={14} /> Descargar .webp
+                      <Download size={14} />{' '}
+                      {downloadingFile === 'webp' ? 'Descargando...' : 'Descargar .webp'}
                     </button>
                   </div>
                 </div>
@@ -905,7 +1016,7 @@ export default function App() {
                     style={{ width: '100%' }}
                     onClick={() => setTab('whatsapp')}
                   >
-                    <Send size={14} /> ¿Tienes servidor Docker? Conéctalo para envío directo por QR
+                    <Send size={14} /> Conectar WhatsApp (código 8 dígitos o QR)
                   </button>
                 </div>
               )}

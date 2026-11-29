@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import makeWASocket, {
+  Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
   generateMessageIDV2,
@@ -154,13 +155,23 @@ class WhatsAppSession {
 
   async connect({ phoneNumber = null, forceFresh = false } = {}) {
     this.touch();
-    if (forceFresh) {
-      await this.logout();
+    let pairingDigits = '';
+    if (phoneNumber !== null && phoneNumber !== undefined && String(phoneNumber).trim() !== '') {
+      pairingDigits = String(phoneNumber).replace(/\D/g, '').replace(/^00/, '');
+      if (pairingDigits.length < 10 || pairingDigits.length > 15) {
+        throw new Error(
+          'Ingresa el número completo con código de país (10 a 15 dígitos, sin +). Ej: 51999888777 (Perú), 521... (México), 57... (Colombia), 34... (España).'
+        );
+      }
     }
-    if (this.sock && this.status === 'connected' && !phoneNumber) {
+
+    if (forceFresh) {
+      await this.logout({ deleteRemote: false });
+    }
+    if (this.sock && this.status === 'connected' && !pairingDigits) {
       return this.getStatus();
     }
-    if (this.connectingPromise && !phoneNumber) {
+    if (this.connectingPromise && !pairingDigits) {
       return this.connectingPromise;
     }
 
@@ -172,12 +183,13 @@ class WhatsAppSession {
     this.connectingPromise = (async () => {
       await fsp.mkdir(this.authDir, { recursive: true });
       if (this.sock) {
+        const prevSock = this.sock;
+        this.sock = null;
         try {
-          this.sock.end(undefined);
+          prevSock.end(undefined);
         } catch {
           // ignore
         }
-        this.sock = null;
       }
 
       this.status = 'connecting';
@@ -198,34 +210,65 @@ class WhatsAppSession {
         auth: state,
         logger: this.logger,
         printQRInTerminal: false,
-        browser: ['LexSticker', 'Chrome', '128.0.0'],
+        browser: Browsers.ubuntu('Chrome'),
         syncFullHistory: false,
+        qrTimeout: 90_000,
+        connectTimeoutMs: 30_000,
         patchMessageBeforeSending: (msg) => wrapAudioStickerPayload(msg),
       });
 
       this.sock = sock;
-      sock.ev.on('creds.update', saveCreds);
+
+      let resolveReady;
+      let rejectReady;
+      let readySettled = false;
+      const settleReady = (err = null) => {
+        if (readySettled) return;
+        readySettled = true;
+        if (err) rejectReady?.(err);
+        else resolveReady?.();
+      };
+      const readyPromise = new Promise((res, rej) => {
+        resolveReady = res;
+        rejectReady = rej;
+      });
+      // Prevent unhandled rejection if connection fails outside await
+      readyPromise.catch(() => {});
+
+      sock.ev.on('creds.update', async () => {
+        if (this.sock !== sock) return;
+        await saveCreds();
+      });
 
       sock.ev.on('chats.upsert', (items) => {
+        if (this.sock !== sock) return;
         for (const c of items || []) this.rememberChat(c);
       });
 
       sock.ev.on('messaging-history.set', ({ chats }) => {
+        if (this.sock !== sock) return;
         for (const c of chats || []) this.rememberChat(c);
       });
 
       sock.ev.on('connection.update', async (update) => {
+        if (this.sock !== sock) return;
         const { connection, lastDisconnect, qr } = update;
-        if (qr && !phoneNumber) {
-          try {
-            this.qrDataUrl = await QRCode.toDataURL(qr, { margin: 2, width: 260 });
-            this.status = 'qr';
-          } catch (err) {
-            this.lastError = err.message;
+
+        if (qr) {
+          settleReady();
+          if (!pairingDigits) {
+            try {
+              this.qrDataUrl = await QRCode.toDataURL(qr, { margin: 2, width: 260 });
+              this.status = 'qr';
+              this.lastError = null;
+            } catch (err) {
+              this.lastError = err.message;
+            }
           }
         }
 
         if (connection === 'open') {
+          settleReady();
           this.touch();
           this.status = 'connected';
           this.qrDataUrl = null;
@@ -239,33 +282,81 @@ class WhatsAppSession {
         } else if (connection === 'close') {
           const statusCode = lastDisconnect?.error?.output?.statusCode;
           const loggedOut = statusCode === DisconnectReason.loggedOut;
+          const needsRestartAfterPairing =
+            state.creds.registered || statusCode === DisconnectReason.restartRequired;
+          const errMessage = lastDisconnect?.error?.message || 'Conexión cerrada con WhatsApp.';
+
+          settleReady(new Error(errMessage));
           this.me = null;
+
           if (loggedOut) {
             this.status = 'disconnected';
             this.qrDataUrl = null;
             this.pairingCode = null;
+            this.lastError = 'Sesión cerrada en WhatsApp.';
             this.chats.clear();
             await fsp.rm(this.authDir, { recursive: true, force: true }).catch(() => {});
-          } else if (this.status !== 'disconnected') {
-            this.lastError = lastDisconnect?.error?.message || 'Conexión cerrada. Reconectando...';
-            this.status = 'disconnected';
+          } else if (needsRestartAfterPairing) {
+            // WhatsApp always closes with 515 right after QR/pairing-code confirmation before final open
+            this.status = 'connecting';
+            this.qrDataUrl = null;
+            this.pairingCode = null;
+            this.lastError = null;
             this.reconnectTimer = setTimeout(() => {
-              if (this.hasSavedSession() && this.status === 'disconnected') {
-                this.connect().catch(() => {});
+              if (this.hasSavedSession() && this.status === 'connecting') {
+                this.connect().catch((e) => {
+                  this.lastError = e?.message || 'No se pudo completar la reconexión.';
+                  this.status = 'disconnected';
+                });
               }
-            }, 2500);
+            }, 700);
+          } else if (this.status !== 'disconnected') {
+            const isTimeout = statusCode === DisconnectReason.timedOut;
+            this.lastError = isTimeout
+              ? 'Expiró el tiempo de espera. Pide un nuevo código QR o código de 8 dígitos.'
+              : errMessage;
+            this.status = 'disconnected';
+            this.qrDataUrl = null;
+            this.pairingCode = null;
           }
         }
       });
 
-      if (phoneNumber && !state.creds.registered) {
-        const digits = String(phoneNumber).replace(/\D/g, '');
-        if (digits.length < 8) {
-          throw new Error('Ingresa el número completo con código de país (sin +, ni espacios).');
+      if (pairingDigits && !state.creds.registered) {
+        let timer;
+        try {
+          await Promise.race([
+            readyPromise,
+            new Promise((_, rej) => {
+              timer = setTimeout(
+                () => rej(new Error('WhatsApp tardó demasiado en responder al apretar conexión. Intenta de nuevo.')),
+                15_000
+              );
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
         }
-        await new Promise((r) => setTimeout(r, 1500));
-        const code = await sock.requestPairingCode(digits);
+
+        if (this.sock !== sock) {
+          throw new Error('La solicitud fue reemplazada por otro intento de conexión.');
+        }
+
+        await new Promise((r) => setTimeout(r, 350));
+        if (this.sock !== sock) {
+          throw new Error('La conexión cambió antes de solicitar el código.');
+        }
+
+        const code = await sock.requestPairingCode(pairingDigits);
         this.pairingCode = code;
+        this.status = 'connecting';
+        this.lastError = null;
+      } else if (!state.creds.registered) {
+        // Wait briefly so initial QR returns directly inside connect() response
+        await Promise.race([
+          readyPromise.catch(() => {}),
+          new Promise((r) => setTimeout(r, 4000)),
+        ]);
       }
 
       return this.getStatus();
@@ -287,6 +378,7 @@ class WhatsAppSession {
     this.status = 'disconnected';
     this.qrDataUrl = null;
     this.pairingCode = null;
+    this.lastError = null;
     this.me = null;
     this.chats.clear();
     if (this.sock) {
