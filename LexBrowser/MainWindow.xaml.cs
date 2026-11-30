@@ -1290,15 +1290,29 @@ public partial class MainWindow : Window
         });
     }
 
+    internal static bool ShouldDeferShortcutFromSource(bool isActiveWebViewOrigin, bool isActiveWebViewKeyboardFocusWithin)
+        => isActiveWebViewOrigin || isActiveWebViewKeyboardFocusWithin;
+
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (IsLocked)
+        if (e.Handled || IsLocked)
         {
             return;
         }
 
         Key actualKey = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (HandleBrowserShortcutKey(actualKey, Keyboard.Modifiers, _activeTab?.WebView?.CoreWebView2, e.IsRepeat))
+        var activeWebView = _activeTab?.WebView;
+        bool deferWindowMutations = activeWebView != null &&
+            ShouldDeferShortcutFromSource(
+                ReferenceEquals(e.OriginalSource, activeWebView),
+                activeWebView.IsKeyboardFocusWithin);
+
+        if (HandleBrowserShortcutKey(
+                actualKey,
+                Keyboard.Modifiers,
+                activeWebView?.CoreWebView2,
+                e.IsRepeat,
+                deferWindowMutations: deferWindowMutations))
         {
             e.Handled = true;
         }
@@ -1317,7 +1331,8 @@ public partial class MainWindow : Window
         ref Key lastKey,
         ref ModifierKeys lastModifiers,
         ref long lastTickMs,
-        ref long lastF11TickMs)
+        ref long lastF11TickMs,
+        bool allowRepeat = true)
     {
         if (modifiers == ModifierKeys.None && key == Key.F11)
         {
@@ -1326,6 +1341,11 @@ public partial class MainWindow : Window
                 return false;
             lastF11TickMs = nowTickMs;
             return true;
+        }
+
+        if (isRepeat && !allowRepeat)
+        {
+            return false;
         }
 
         if (!isRepeat)
@@ -1341,7 +1361,7 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private bool AcceptShortcutOnce(Key key, ModifierKeys modifiers, bool isRepeat) =>
+    private bool AcceptShortcutOnce(Key key, ModifierKeys modifiers, bool isRepeat, bool allowRepeat = false) =>
         ShouldAcceptShortcutInvocation(
             key,
             modifiers,
@@ -1350,7 +1370,8 @@ public partial class MainWindow : Window
             ref _lastNonRepeatShortcutKey,
             ref _lastNonRepeatShortcutModifiers,
             ref _lastNonRepeatShortcutTickMs,
-            ref _lastF11ToggleTickMs);
+            ref _lastF11ToggleTickMs,
+            allowRepeat: allowRepeat);
 
     internal bool HandleBrowserShortcutKey(
         Key key,
@@ -1458,10 +1479,10 @@ public partial class MainWindow : Window
             return true;
         }
 
-        // 1. Ctrl + Tab: Siguiente pestaña (desduplicado contra eco doble WPF + WebView2)
+        // 1. Ctrl + Tab: Siguiente pestaña
         if (modifiers == ModifierKeys.Control && key == Key.Tab)
         {
-            if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat, allowRepeat: true)) return true;
             RunShortcutAction(deferWindowMutations, () =>
             {
                 if (Tabs.Count > 1 && _activeTab != null)
@@ -1474,10 +1495,10 @@ public partial class MainWindow : Window
             return true;
         }
 
-        // 2. Ctrl + Shift + Tab: Pestaña anterior (desduplicado contra eco doble WPF + WebView2)
+        // 2. Ctrl + Shift + Tab: Pestaña anterior
         if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.Tab)
         {
-            if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat, allowRepeat: true)) return true;
             RunShortcutAction(deferWindowMutations, () =>
             {
                 if (Tabs.Count > 1 && _activeTab != null)
@@ -1577,6 +1598,7 @@ public partial class MainWindow : Window
         if ((modifiers == ModifierKeys.Control && key == Key.L) ||
             (modifiers == ModifierKeys.Alt && key == Key.D))
         {
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
             RunShortcutAction(deferWindowMutations, () =>
             {
                 TxtUrl?.Focus();
@@ -1588,7 +1610,7 @@ public partial class MainWindow : Window
         // 10. Ctrl + ,: Abrir Configuración
         if (modifiers == ModifierKeys.Control && key == Key.OemComma)
         {
-            if (isRepeat || !AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
             RunShortcutAction(deferWindowMutations, () => OpenSettings("General"));
             return true;
         }
@@ -1596,7 +1618,7 @@ public partial class MainWindow : Window
         // 10.1 Ctrl + H: Abrir Historial de Navegación y Limpieza
         if (modifiers == ModifierKeys.Control && key == Key.H)
         {
-            if (isRepeat || !AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
             RunShortcutAction(deferWindowMutations, OpenHistory);
             return true;
         }
@@ -1604,14 +1626,14 @@ public partial class MainWindow : Window
         // 10.1b Ctrl + J: Abrir Historial de Descargas rápido; Ctrl + Shift + J: Vista completa
         if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.J)
         {
-            if (isRepeat || !AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
             RunShortcutAction(deferWindowMutations, OpenDownloadsWindow);
             return true;
         }
 
         if (modifiers == ModifierKeys.Control && key == Key.J)
         {
-            if (isRepeat || !AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
             RunShortcutAction(deferWindowMutations, () => OpenDownloadsPopup(fromKeyboardShortcut: true));
             return true;
         }
@@ -1619,6 +1641,7 @@ public partial class MainWindow : Window
         // 10.2 Ctrl + 0: Restablecer zoom a 100%
         if (modifiers == ModifierKeys.Control && (key == Key.D0 || key == Key.NumPad0))
         {
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
             RunShortcutAction(deferWindowMutations, ResetZoom);
             return true;
         }
@@ -1626,6 +1649,7 @@ public partial class MainWindow : Window
         // 10.3 Ctrl + +: Aumentar zoom
         if (modifiers == ModifierKeys.Control && (key == Key.OemPlus || key == Key.Add))
         {
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat, allowRepeat: true)) return true;
             RunShortcutAction(deferWindowMutations, ZoomIn);
             return true;
         }
@@ -1633,6 +1657,7 @@ public partial class MainWindow : Window
         // 10.4 Ctrl + -: Reducir zoom
         if (modifiers == ModifierKeys.Control && (key == Key.OemMinus || key == Key.Subtract))
         {
+            if (!AcceptShortcutOnce(key, modifiers, isRepeat, allowRepeat: true)) return true;
             RunShortcutAction(deferWindowMutations, ZoomOut);
             return true;
         }
@@ -1643,6 +1668,7 @@ public partial class MainWindow : Window
             int index = key - Key.D1;
             if (index < Tabs.Count)
             {
+                if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
                 RunShortcutAction(deferWindowMutations, () =>
                 {
                     if (index < Tabs.Count) SelectTab(Tabs[index]);
@@ -1656,6 +1682,7 @@ public partial class MainWindow : Window
         {
             if (Tabs.Count > 0)
             {
+                if (!AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
                 RunShortcutAction(deferWindowMutations, () =>
                 {
                     if (Tabs.Count > 0) SelectTab(Tabs.Last());

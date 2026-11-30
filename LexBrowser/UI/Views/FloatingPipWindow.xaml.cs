@@ -38,6 +38,27 @@ public partial class FloatingPipWindow : Window
         Loaded += FloatingPipWindow_Loaded;
         Closing += FloatingPipWindow_Closing;
         SizeChanged += FloatingPipWindow_SizeChanged;
+        PreviewKeyDown += FloatingPipWindow_PreviewKeyDown;
+    }
+
+    private void FloatingPipWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Handled || TargetTab == null || TargetTab.IsDisposed)
+            return;
+
+        if (TargetTab.OwnerWindow is MainWindow owner)
+        {
+            Key actualKey = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (owner.HandleBrowserShortcutKey(
+                    actualKey,
+                    Keyboard.Modifiers,
+                    TargetTab.WebView?.CoreWebView2,
+                    e.IsRepeat,
+                    deferWindowMutations: true))
+            {
+                e.Handled = true;
+            }
+        }
     }
 
     public void UpdateThemeStyles(string? theme = null)

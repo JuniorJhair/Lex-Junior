@@ -1047,8 +1047,20 @@ public partial class MainWindow
                 controller.NotifyParentWindowPositionChanged();
                 EventHandler<CoreWebView2AcceleratorKeyPressedEventArgs> onAcceleratorKeyPressed = (s, args) =>
                 {
+                    if (args.Handled)
+                    {
+                        return;
+                    }
+
                     if (args.KeyEventKind != CoreWebView2KeyEventKind.KeyDown &&
                         args.KeyEventKind != CoreWebView2KeyEventKind.SystemKeyDown)
+                    {
+                        return;
+                    }
+
+                    // WebView2.Wpf ya reenvía AcceleratorKeyPressed a WPF PreviewKeyDownEvent (MainWindow / FloatingPipWindow)
+                    // y copia e.Handled de vuelta a args.Handled. Evitar doble ejecución si el control sigue en un Window WPF.
+                    if (tab.IsDisposed || tab.WebView == null || System.Windows.Window.GetWindow(tab.WebView) != null)
                     {
                         return;
                     }
@@ -1086,28 +1098,6 @@ public partial class MainWindow
         {
             _ = ResetStaleCapturePermissionsOnceAsync(core);
         }
-
-        // Atajos nativos en WPF para cuando el foco está en el control contenedor de WebView
-        KeyEventHandler onWebViewPreviewKeyDown = (s, e) =>
-        {
-            var win = tab.OwnerWindow ?? this;
-            if (win.IsBrowserLockOverlayActive())
-            {
-                e.Handled = true;
-                return;
-            }
-
-            Key actualKey = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (win.HandleBrowserShortcutKey(actualKey, Keyboard.Modifiers, core, e.IsRepeat))
-            {
-                e.Handled = true;
-            }
-        };
-        tab.WebView.PreviewKeyDown += onWebViewPreviewKeyDown;
-        tab.RegisterWebViewDetachHandler(() =>
-        {
-            try { tab.WebView.PreviewKeyDown -= onWebViewPreviewKeyDown; } catch { }
-        });
 
         // Zoom suave con Ctrl + Rueda del ratón cuando el cursor está sobre el WebView
         MouseWheelEventHandler onPreviewMouseWheel = (s, e) =>
