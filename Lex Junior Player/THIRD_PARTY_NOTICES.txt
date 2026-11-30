@@ -1,0 +1,47 @@
+================================================================================
+LEX JUNIOR PLAYER - AVISOS DE TERCEROS, SDK ANDROID Y LICENCIAS
+================================================================================
+Producto:   Lex Junior Player (v1.1.0)
+Creador:    Junior Pacherrez
+Copyright:  Copyright (c) 2026 Junior Pacherrez
+Repositorio oficial: https://github.com/JuniorJhair/Lex-Junior
+
+Este componente es una utilidad de escritorio en C# (.NET 8 WPF) que localiza,
+verifica e instala bajo demanda componentes oficiales del Android SDK (Platform-Tools,
+Android Emulator, Build-Tools y Android System Images) descargados directamente desde
+https://dl.google.com/android/repository/ para ejecutar APKs en un entorno aislado.
+
+--------------------------------------------------------------------------------
+1. Google Android SDK Components (Platform-Tools, Emulator, Build-Tools, System Images)
+--------------------------------------------------------------------------------
+Proveedor: Google LLC
+Repositorio oficial: https://dl.google.com/android/repository/
+Licencia: Android Software Development Kit License Agreement
+         https://developer.android.com/studio/terms
+
+IMPORTANTE:
+- Lex Junior Player NO redistribuye paquetes propietarios de Google dentro de su binario.
+- Cuando el usuario inicia la descarga/instalación en SetupWizardWindow, debe aceptar
+  previamente los términos de la licencia del Android SDK proporcionados por Google en
+  los metadatos oficiales de repository2-3.xml y sys-img2-3.xml.
+- Las imágenes del sistema con Google APIs se rigen además por sus términos específicos
+  de plataforma incluidos en el XML del repositorio oficial de Google.
+
+--------------------------------------------------------------------------------
+2. Android Open Source Project (AOSP) Tools (adb, emulator, aapt2 base)
+--------------------------------------------------------------------------------
+Licencia: Apache License, Version 2.0 (principalmente) y avisos individuales de AOSP.
+Texto oficial: https://www.apache.org/licenses/LICENSE-2.0
+
+--------------------------------------------------------------------------------
+3. Microsoft .NET 8 Runtime y WPF (System.* / WindowsBase / PresentationFramework)
+--------------------------------------------------------------------------------
+Copyright (c) .NET Foundation and Contributors
+Licencia: MIT License (https://licenses.nuget.org/MIT)
+
+--------------------------------------------------------------------------------
+EXENCIÓN DE RESPONSABILIDAD DEL SOFTWARE
+--------------------------------------------------------------------------------
+Lex Junior Player se entrega "TAL CUAL" ("AS IS"), sin garantías expresas ni
+implícitas. El usuario es el único responsable de los archivos APK/XAPK y contenidos
+multimedia que cargue o instale dentro del entorno emulado.

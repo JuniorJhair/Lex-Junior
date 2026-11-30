@@ -180,6 +180,19 @@ public static class TvStudioService
             return true;
         }
 
+        if (path.Equals("theme.js", StringComparison.OrdinalIgnoreCase))
+        {
+            string normalized = BrowserThemeManager.NormalizeTheme(SettingsManager.Current?.Theme);
+            string tvTheme = string.Equals(normalized, BrowserThemeManager.Light, StringComparison.OrdinalIgnoreCase)
+                ? "light"
+                : (string.Equals(normalized, BrowserThemeManager.Classic, StringComparison.OrdinalIgnoreCase) ? "classic" : "dark");
+            byte[] prefix = Encoding.UTF8.GetBytes($"window.__LEX_BROWSER_THEME__ = {JsonSerializer.Serialize(tvTheme)};\n");
+            byte[] combined = new byte[prefix.Length + bytes.Length];
+            Buffer.BlockCopy(prefix, 0, combined, 0, prefix.Length);
+            Buffer.BlockCopy(bytes, 0, combined, prefix.Length, bytes.Length);
+            bytes = combined;
+        }
+
         string contentType = path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ? "text/html; charset=utf-8" :
                              path.EndsWith(".js", StringComparison.OrdinalIgnoreCase) ? "application/javascript; charset=utf-8" :
                              path.EndsWith(".css", StringComparison.OrdinalIgnoreCase) ? "text/css; charset=utf-8" :
@@ -556,6 +569,10 @@ public static class TvStudioService
                 string apiKey = doc.RootElement.TryGetProperty("apiKey", out var aEl) ? (aEl.GetString() ?? "") : "";
                 string userId = doc.RootElement.TryGetProperty("userId", out var uEl) ? (uEl.GetString() ?? "") : "";
                 var items = await TvJellyfinService.Shared.FetchItemsAsync(serverUrl, apiKey, userId, cts.Token);
+                if (items.Count > 0)
+                {
+                    TvJellyfinService.SaveProtectedConfig(TvUserStateStore.GetDefaultDirectory(), serverUrl, apiKey, userId);
+                }
                 int added = TvVodStore.Shared.ImportItems(items);
                 e.Response = CreateJsonResponse(env, 200, "OK", new
                 {

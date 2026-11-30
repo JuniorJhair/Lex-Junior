@@ -511,47 +511,65 @@ public partial class MainWindow
 
     private async void BtnFirstSetupSavePin_Click(object sender, RoutedEventArgs e)
     {
-        string pin = PwdFirstSetupPin.Password;
-        if (string.IsNullOrWhiteSpace(pin))
+        try
         {
-            TxtFirstSetupError.Text = "⚠️ Escribe un PIN o contraseña (ej. 6 dígitos o letras) o pulsa abajo 'No me gustaría usar contraseña'.";
+            string pin = PwdFirstSetupPin.Password;
+            if (string.IsNullOrWhiteSpace(pin))
+            {
+                TxtFirstSetupError.Text = "⚠️ Escribe un PIN o contraseña (ej. 6 dígitos o letras) o pulsa abajo 'No me gustaría usar contraseña'.";
+                TxtFirstSetupError.Visibility = Visibility.Visible;
+                PwdFirstSetupPin.Focus();
+                return;
+            }
+
+            string mode = "SmartSession";
+            if (CmbFirstSetupLockMode.SelectedItem is ComboBoxItem item && item.Tag is string tag && !string.IsNullOrWhiteSpace(tag))
+            {
+                mode = tag;
+            }
+
+            string question = TxtFirstSetupQuestion.Text.Trim();
+            string answer = TxtFirstSetupAnswer.Text.Trim();
+
+            string recoveryCode = PasswordManager.ConfigureMasterPassword(pin, mode, question, answer);
+
+            MessageBox.Show(
+                this,
+                $"¡Tu PIN/contraseña ha quedado activado con éxito!\n\n" +
+                $"• Código de Recuperación de Emergencia: {recoveryCode}\n" +
+                $"(Guárdalo o recuérdalo junto con tu respuesta secreta por si algún día olvidas tu PIN; así podrás recuperar el acceso sin perder tus contraseñas guardadas).",
+                "Protección Activada — Lex Junior",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+
+            await CompleteOverlayUnlockAsync();
+            ShowToast("🔒 Protección con PIN activada. Puedes cambiar tus opciones cuando quieras en el botón 🔑.");
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.Log("BtnFirstSetupSavePin_Click", ex);
+            TxtFirstSetupError.Text = $"⚠️ No se pudo guardar la configuración de PIN: {ex.Message}";
             TxtFirstSetupError.Visibility = Visibility.Visible;
-            PwdFirstSetupPin.Focus();
-            return;
         }
-
-        string mode = "SmartSession";
-        if (CmbFirstSetupLockMode.SelectedItem is ComboBoxItem item && item.Tag is string tag && !string.IsNullOrWhiteSpace(tag))
-        {
-            mode = tag;
-        }
-
-        string question = TxtFirstSetupQuestion.Text.Trim();
-        string answer = TxtFirstSetupAnswer.Text.Trim();
-
-        string recoveryCode = PasswordManager.ConfigureMasterPassword(pin, mode, question, answer);
-
-        MessageBox.Show(
-            $"¡Tu PIN/contraseña ha quedado activado con éxito!\n\n" +
-            $"• Código de Recuperación de Emergencia: {recoveryCode}\n" +
-            $"(Guárdalo o recuérdalo junto con tu respuesta secreta por si algún día olvidas tu PIN; así podrás recuperar el acceso sin perder tus contraseñas guardadas).",
-            "Protección Activada — Lex Junior",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
-
-        await CompleteOverlayUnlockAsync();
-        ShowToast("🔒 Protección con PIN activada. Puedes cambiar tus opciones cuando quieras en el botón 🔑.");
     }
 
     private async void BtnFirstSetupSkipNoPassword_Click(object sender, RoutedEventArgs e)
     {
-        SettingsManager.Current.BrowserLockMode = "None";
-        SettingsManager.Current.HasCompletedInitialSecuritySetup = true;
-        try { File.WriteAllText(SettingsManager.SecuritySetupMarkerPath, "1"); } catch { }
-        SettingsManager.Save();
+        try
+        {
+            SettingsManager.Current.BrowserLockMode = "None";
+            SettingsManager.Current.HasCompletedInitialSecuritySetup = true;
+            try { File.WriteAllText(SettingsManager.SecuritySetupMarkerPath, "1"); } catch { }
+            SettingsManager.Save();
 
-        await CompleteOverlayUnlockAsync();
-        ShowToast("🔓 Configurado sin contraseña al abrir. Puedes activarla cuando quieras desde el botón 🔑.");
+            await CompleteOverlayUnlockAsync();
+            ShowToast("🔓 Configurado sin contraseña al abrir. Puedes activarla cuando quieras desde el botón 🔑.");
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.Log("BtnFirstSetupSkipNoPassword_Click", ex);
+            ShowToast("⚠️ Ocurrió un error al finalizar la configuración inicial.");
+        }
     }
 
     private void ShowOverlayPinFailure()
@@ -619,6 +637,7 @@ public partial class MainWindow
         {
             _lastRejectedOverlayCandidate = null;
             PasswordManager.MarkSessionUnlocked();
+            _ = Task.Run(() => { try { _ = PasswordManager.Store.GetTotalCount(); } catch { } });
             _isGuestSession = false;
             SetLockOverlayVisible(false);
 
@@ -732,7 +751,15 @@ public partial class MainWindow
 
     private async void BtnEnterGuestMode_Click(object sender, RoutedEventArgs e)
     {
-        await EnterGuestModeAsync();
+        try
+        {
+            await EnterGuestModeAsync();
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.Log("BtnEnterGuestMode_Click", ex);
+            ShowToast("⚠️ No se pudo abrir el Modo Invitado.");
+        }
     }
 
     public async Task EnterGuestModeAsync()
@@ -996,22 +1023,31 @@ public partial class MainWindow
 
     private async void BtnOverlayEmergencyReset_Click(object sender, RoutedEventArgs e)
     {
-        var confirm = MessageBox.Show(
-            "⚠️ CONFIRMACIÓN DE RESTABLECIMIENTO DE EMERGENCIA\n\n" +
-            "¿Qué ocurrirá ahora mismo?\n" +
-            "• SE ELIMINÁN: Únicamente las contraseñas guardadas en la bóveda (por seguridad para que nadie ajeno vea tus cuentas).\n" +
-            "• SE CONSERVARÁN INTACTOS: Tus marcadores, páginas ancladas, historial, descargas y configuración del navegador.\n" +
-            "• El bloqueo por PIN se desactivará para que puedas usar tu navegador.\n\n" +
-            "¿Deseas continuar?",
-            "Restablecer acceso — Lex Junior",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (confirm == MessageBoxResult.Yes)
+        try
         {
-            PasswordManager.EmergencyResetLockAndClearVault();
-            await CompleteOverlayUnlockAsync();
-            ShowToast("🔓 Acceso restablecido (se vació solo la bóveda de contraseñas; tus marcadores y ajustes siguen intactos).");
+            var confirm = MessageBox.Show(
+                this,
+                "⚠️ CONFIRMACIÓN DE RESTABLECIMIENTO DE EMERGENCIA\n\n" +
+                "¿Qué ocurrirá ahora mismo?\n" +
+                "• SE ELIMINÁN: Únicamente las contraseñas guardadas en la bóveda (por seguridad para que nadie ajeno vea tus cuentas).\n" +
+                "• SE CONSERVARÁN INTACTOS: Tus marcadores, páginas ancladas, historial, descargas y configuración del navegador.\n" +
+                "• El bloqueo por PIN se desactivará para que puedas usar tu navegador.\n\n" +
+                "¿Deseas continuar?",
+                "Restablecer acceso — Lex Junior",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (confirm == MessageBoxResult.Yes)
+            {
+                PasswordManager.EmergencyResetLockAndClearVault();
+                await CompleteOverlayUnlockAsync();
+                ShowToast("🔓 Acceso restablecido (se vació solo la bóveda de contraseñas; tus marcadores y ajustes siguen intactos).");
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.Log("BtnOverlayEmergencyReset_Click", ex);
+            ShowToast("⚠️ Ocurrió un error al restablecer el acceso.");
         }
     }
 

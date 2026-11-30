@@ -3,6 +3,7 @@ html[data-theme="dark"] {
   --bg: #0b0f17;
   --panel: #121824;
   --panel-2: #182132;
+  --surface: #182132;
   --panel-hover: #1e293b;
   --border: #253047;
   --border-subtle: rgba(37, 48, 71, 0.5);
@@ -10,10 +11,14 @@ html[data-theme="dark"] {
   --muted: #8ea0bf;
   --accent: #3b82f6;
   --accent-hover: #2563eb;
+  --on-accent: #ffffff;
   --accent-soft: rgba(59, 130, 246, 0.12);
   --accent-soft-active: rgba(59, 130, 246, 0.24);
   --ok: #22c55e;
   --warn: #f59e0b;
+  --warn-bg: #2a1f10;
+  --warn-border: #b45309;
+  --warn-fg: #fde68a;
   --bad: #ef4444;
   --codec: #a855f7;
   --card-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
@@ -26,6 +31,7 @@ html[data-theme="light"] {
   --bg: #f8fafc;
   --panel: #ffffff;
   --panel-2: #f1f5f9;
+  --surface: #f1f5f9;
   --panel-hover: #e2e8f0;
   --border: #cbd5e1;
   --border-subtle: rgba(203, 213, 225, 0.7);
@@ -33,10 +39,14 @@ html[data-theme="light"] {
   --muted: #64748b;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
+  --on-accent: #ffffff;
   --accent-soft: rgba(37, 99, 235, 0.08);
   --accent-soft-active: rgba(37, 99, 235, 0.18);
   --ok: #16a34a;
   --warn: #d97706;
+  --warn-bg: #fef3c7;
+  --warn-border: #f59e0b;
+  --warn-fg: #92400e;
   --bad: #dc2626;
   --codec: #7c3aed;
   --card-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
@@ -49,6 +59,7 @@ html[data-theme="classic"] {
   --bg: #000000;
   --panel: #111111;
   --panel-2: #191919;
+  --surface: #191919;
   --panel-hover: #242424;
   --border: #2c2c2c;
   --border-subtle: rgba(55, 55, 55, 0.6);
@@ -56,10 +67,14 @@ html[data-theme="classic"] {
   --muted: #9e9e9e;
   --accent: #ff6b00;
   --accent-hover: #e05e00;
+  --on-accent: #0a0a0c;
   --accent-soft: rgba(255, 107, 0, 0.14);
   --accent-soft-active: rgba(255, 107, 0, 0.28);
   --ok: #00e676;
   --warn: #ffab00;
+  --warn-bg: #2a180a;
+  --warn-border: #ff6b00;
+  --warn-fg: #fed7aa;
   --bad: #ff3d00;
   --codec: #d500f9;
   --card-shadow: 0 6px 20px rgba(0, 0, 0, 0.85);
@@ -1154,7 +1169,7 @@ video {
 }
 .btn-tab.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 .legal-check-row {
@@ -1172,9 +1187,9 @@ video {
   cursor: pointer;
 }
 .alert-warning {
-  background: #2a1f10;
-  border: 1px solid #b45309;
-  color: #fde68a;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-fg);
   padding: 8px 10px;
   border-radius: 6px;
   font-size: 11.5px;
@@ -1187,7 +1202,7 @@ video {
 }
 .mt-8 { margin-top: 8px; }
 .mt-12 { margin-top: 12px; }
-.bold-white { font-weight: 600; color: #fff; }
+.bold-white { font-weight: 600; color: var(--text); }
 .legal-quote {
   border-left: 3px solid var(--accent);
   padding: 8px 14px;
@@ -1275,7 +1290,7 @@ video {
 .conn-title {
   margin: 0;
   font-size: 15px;
-  color: #fff;
+  color: var(--text);
   font-weight: 600;
 }
 .conn-host {
@@ -1295,14 +1310,14 @@ video {
   font-weight: 600;
 }
 .badge-status {
-  background: #1e3a2b;
-  color: #34d399;
-  border: 1px solid #059669;
+  background: rgba(34, 197, 94, 0.14);
+  color: var(--ok);
+  border: 1px solid var(--ok);
 }
 .badge-exp {
-  background: #2a2048;
-  color: #a78bfa;
-  border: 1px solid #6366f1;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent);
 }
 .conn-stats {
   display: flex;
@@ -1311,11 +1326,11 @@ video {
 }
 .stat-pill {
   font-size: 11px;
-  background: #14141f;
+  background: var(--panel-2);
   padding: 4px 10px;
   border-radius: 6px;
   color: var(--text);
-  border: 1px solid #28283c;
+  border: 1px solid var(--border);
 }
 .conn-actions {
   display: flex;
@@ -1338,26 +1353,26 @@ video {
 }
 .btn-accent {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .btn-accent:hover {
   background: var(--accent-hover);
 }
 .btn-secondary {
-  background: #232334;
+  background: var(--panel-2);
   color: var(--text);
-  border-color: #3b3b52;
+  border-color: var(--border);
 }
 .btn-secondary:hover {
-  background: #2e2e44;
+  background: var(--panel-hover);
 }
 .btn-danger {
-  background: #3b161b;
-  color: #f87171;
-  border-color: #7f1d1d;
+  background: rgba(239, 68, 68, 0.14);
+  color: var(--bad);
+  border-color: var(--bad);
 }
 .btn-danger:hover {
-  background: #501b22;
+  background: rgba(239, 68, 68, 0.24);
 }
 .empty-state {
   text-align: center;

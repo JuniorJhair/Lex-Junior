@@ -15,7 +15,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         WindowStartupLocation="CenterOwner"
-        Icon="pack://application:,,,/Assets/logo.png">
+        Icon="pack://application:,,,/LexBrowser;component/Assets/logo.png">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="42" ResizeBorderThickness="4" CornerRadius="0" GlassFrameThickness="0"/>

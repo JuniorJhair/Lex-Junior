@@ -405,7 +405,7 @@ body {
   position: absolute;
   top: 8px;
   left: 8px;
-  background: rgba(11, 15, 23, 0.85);
+  background: var(--panel);
   border: 1px solid var(--border);
   padding: 2px 7px;
   border-radius: 4px;
@@ -415,13 +415,13 @@ body {
 }
 
 .badge-series {
-  color: #60a5fa;
-  border-color: rgba(96, 165, 250, 0.4);
+  color: var(--accent);
+  border-color: var(--border);
 }
 
 .badge-movie {
-  color: #a78bfa;
-  border-color: rgba(167, 139, 250, 0.4);
+  color: var(--ok);
+  border-color: var(--border);
 }
 
 .vod-card-info {
@@ -686,10 +686,13 @@ body {
 /* Resume Prompt Banner inside player */
 .resume-banner {
   position: absolute;
-  top: 24px;
+  top: 56px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(18, 24, 36, 0.95);
+  max-width: calc(100% - 32px);
+  flex-wrap: wrap;
+  background: var(--panel);
+  color: var(--text);
   border: 1px solid var(--accent);
   padding: 12px 20px;
   border-radius: 8px;
@@ -866,7 +869,7 @@ body {
 }
 .bold-white {
   font-weight: 600;
-  color: #fff;
+  color: var(--text);
 }
 
 /* =========================================================================

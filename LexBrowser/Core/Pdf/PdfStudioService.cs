@@ -864,7 +864,12 @@ public static class PdfStudioService
                                      "application/octet-stream";
                 string cacheControl = path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ? "no-cache" : "max-age=86400";
 
-                string headers = $"Content-Type: {contentType}\r\nAccess-Control-Allow-Origin: {AllowedCorsOrigin}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: {cacheControl}";
+                string headers = $"Content-Type: {contentType}\r\n" +
+                                 $"Access-Control-Allow-Origin: {AllowedCorsOrigin}\r\n" +
+                                 "X-Content-Type-Options: nosniff\r\n" +
+                                 "X-Frame-Options: DENY\r\n" +
+                                 "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; frame-ancestors 'none'\r\n" +
+                                 $"Cache-Control: {cacheControl}";
                 e.Response = env.CreateWebResourceResponse(new MemoryStream(bytes, writable: false), 200, "OK", headers);
                 return true;
             }

@@ -64,7 +64,7 @@ public partial class PrivacyProfileSetupWindow : Window
     {
         try
         {
-            var wa = SystemParameters.WorkArea;
+            var wa = WindowScreenHelper.GetWorkAreaForWindow(this);
             if (wa.Width > 0 && wa.Height > 0)
             {
                 Width = Math.Max(MinWidth, Math.Min(980, wa.Width * 0.94));

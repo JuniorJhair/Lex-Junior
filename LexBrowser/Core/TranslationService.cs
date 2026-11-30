@@ -43,6 +43,8 @@ public static class TranslationService
         if (core == null) return false;
         try
         {
+            string targetLangLiteral = System.Text.Json.JsonSerializer.Serialize(
+                string.IsNullOrWhiteSpace(targetLang) ? "es" : targetLang.Trim());
             string script = $@"
 (function(tl) {{
     try {{
@@ -84,6 +86,7 @@ public static class TranslationService
                         if (typeof cb.onchange === 'function') cb.onchange();
                         window.__lexIsTranslated = true;
                         window.__lexCurrentLang = tl;
+                        window.__lexTranslateCspBlocked = false;
                         return true;
                     }}
                 }}
@@ -93,10 +96,12 @@ public static class TranslationService
 
         // 3. Si el combo interno de Google ya está en el DOM, disparar el cambio inmediatamente
         if (triggerCombo()) {{
-            return true;
+            return 'ok';
         }}
 
-        // 4. Si el script no ha sido inyectado aún, inyectarlo
+        window.__lexTranslateCspBlocked = false;
+
+        // 4. Si el script no ha sido inyectado aún, inyectarlo con detección de CSP y error de red
         if (!document.getElementById('lex_gt_script')) {{
             var el = document.getElementById('google_translate_element');
             if (!el) {{
@@ -106,7 +111,19 @@ public static class TranslationService
                 (document.body || document.documentElement).appendChild(el);
             }}
 
+            var onCspViolation = function(ev) {{
+                try {{
+                    var blocked = (ev && ev.blockedURI ? String(ev.blockedURI) : '').toLowerCase();
+                    if (blocked.indexOf('translate.google') !== -1 || blocked.indexOf('gstatic') !== -1) {{
+                        window.__lexTranslateCspBlocked = true;
+                        window.__lexIsTranslated = false;
+                    }}
+                }} catch(_) {{}}
+            }};
+            document.addEventListener('securitypolicyviolation', onCspViolation);
+
             window.googleTranslateElementInit = function() {{
+                document.removeEventListener('securitypolicyviolation', onCspViolation);
                 try {{
                     new google.translate.TranslateElement({{
                         pageLanguage: src,
@@ -116,7 +133,7 @@ public static class TranslationService
                     var attempts = 0;
                     var checkTimer = setInterval(function() {{
                         attempts++;
-                        if (triggerCombo() || attempts > 50) {{
+                        if (window.__lexTranslateCspBlocked || triggerCombo() || attempts > 50) {{
                             clearInterval(checkTimer);
                         }}
                     }}, 100);
@@ -126,29 +143,44 @@ public static class TranslationService
             var s = document.createElement('script');
             s.id = 'lex_gt_script';
             s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+            s.onerror = function() {{
+                document.removeEventListener('securitypolicyviolation', onCspViolation);
+                window.__lexTranslateCspBlocked = true;
+                window.__lexIsTranslated = false;
+            }};
             (document.head || document.documentElement).appendChild(s);
         }} else {{
             var attempts = 0;
             var checkTimer = setInterval(function() {{
                 attempts++;
-                if (triggerCombo()) {{
+                if (window.__lexTranslateCspBlocked || triggerCombo() || attempts > 15) {{
                     clearInterval(checkTimer);
-                }} else if (attempts > 15) {{
-                    clearInterval(checkTimer);
-                    location.reload();
                 }}
             }}, 100);
         }}
 
+        if (window.__lexTranslateCspBlocked) {{
+            return 'csp';
+        }}
         window.__lexIsTranslated = true;
         window.__lexCurrentLang = tl;
-        return true;
+        return 'ok';
     }} catch(_) {{
-        return false;
+        return 'err';
     }}
-}})('{targetLang}');";
+}})({targetLangLiteral});";
             string result = await core.ExecuteScriptAsync(script);
-            return result == "true";
+            if (result == "\"csp\"")
+            {
+                return false;
+            }
+            if (result == "\"ok\"")
+            {
+                await Task.Delay(350);
+                string cspCheck = await core.ExecuteScriptAsync("!!window.__lexTranslateCspBlocked");
+                return cspCheck != "true";
+            }
+            return false;
         }
         catch
         {

@@ -36,6 +36,9 @@ public partial class SettingsWindow : Window
     private Brush GetThemeBrush(string key, Brush fallback) =>
         BrowserThemeManager.GetThemeBrush(this, key, fallback);
 
+    public event Action<string>? UrlSelected;
+    public event Action<string>? ClipboardShieldActivated;
+
     private readonly CoreWebView2? _core;
     private bool _isInitializing = true;
 
@@ -43,6 +46,14 @@ public partial class SettingsWindow : Window
     {
         _core = core;
         InitializeComponent();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && !GlobalScrollBehavior.HasAnyOpenComboBox())
+            {
+                e.Handled = true;
+                Close();
+            }
+        };
         PrivacySettingsOptionsPanel.ShowEngineRestartTags = true;
         PrivacySettingsOptionsPanel.ShowManualUpdateCheckButton = true;
         PrivacySettingsOptionsPanel.ValuesChanged += PrivacySettingsOptionsPanel_ValuesChanged;
@@ -309,6 +320,74 @@ public partial class SettingsWindow : Window
         {
             MessageBox.Show($"No se pudo abrir el archivo de licencias: {ex.Message}",
                 "Licencias y créditos", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    internal static string? EnsurePhysicalLicenseFilePath(string? preferredDir = null)
+    {
+        foreach (string dirCandidate in new[]
+        {
+            AppContext.BaseDirectory,
+            InstallerService.InstallDir,
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LexBrowser")
+        })
+        {
+            if (string.IsNullOrWhiteSpace(dirCandidate)) continue;
+            string existing = System.IO.Path.Combine(dirCandidate, "LICENSE");
+            if (System.IO.File.Exists(existing)) return existing;
+        }
+
+        string content = string.Empty;
+        try
+        {
+            using System.IO.Stream? stream = typeof(SettingsWindow).Assembly.GetManifestResourceStream("LICENSE");
+            if (stream != null)
+            {
+                using var reader = new System.IO.StreamReader(stream, System.Text.Encoding.UTF8);
+                content = reader.ReadToEnd();
+            }
+        }
+        catch { }
+
+        if (string.IsNullOrWhiteSpace(content)) return null;
+
+        string targetDir = preferredDir ?? InstallerService.InstallDir;
+        if (string.IsNullOrWhiteSpace(targetDir))
+        {
+            targetDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LexBrowser");
+        }
+        try
+        {
+            System.IO.Directory.CreateDirectory(targetDir);
+            string outPath = System.IO.Path.Combine(targetDir, "LICENSE");
+            System.IO.File.WriteAllText(outPath, content, new System.Text.UTF8Encoding(false));
+            return outPath;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void BtnOpenLicenseFile_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string? path = EnsurePhysicalLicenseFilePath();
+            if (!string.IsNullOrEmpty(path))
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+            }
+            else
+            {
+                MessageBox.Show("No se pudo localizar el archivo LICENSE (GNU GPL v3.0).",
+                    "Licencia GPL-3.0", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"No se pudo abrir el archivo LICENSE: {ex.Message}",
+                "Licencia GPL-3.0", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -707,8 +786,27 @@ public partial class SettingsWindow : Window
             {
                 Owner = this
             };
-            historyWin.ShowDialog();
+            historyWin.UrlSelected += url => UrlSelected?.Invoke(url);
+        historyWin.ShowDialog();
+        if (ChkEnableHistory != null)
+        {
+            bool prevInit = _isInitializing;
+            _isInitializing = true;
+            ChkEnableHistory.IsChecked = SettingsManager.Current.EnableHistory;
+            _isInitializing = prevInit;
+        }
             TxtSettingsHistoryStorage.Text = $"Espacio ocupado: {HistoryManager.GetHistoryFileSizeFormatted()}";
+        }
+        catch { }
+    }
+
+    private void BtnOpenDownloadsFromSettings_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var win = new DownloadsWindow { Owner = this };
+            win.UrlRequested += url => UrlSelected?.Invoke(url);
+            win.ShowDialog();
         }
         catch { }
     }
@@ -743,6 +841,8 @@ public partial class SettingsWindow : Window
             }
 
             var vaultWin = new PasswordVaultWindow { Owner = this };
+            vaultWin.ClipboardShieldActivated += secret => ClipboardShieldActivated?.Invoke(secret);
+            vaultWin.NavigateRequested += url => UrlSelected?.Invoke(url);
             vaultWin.ShowDialog();
 
             UpdateVaultSummaryLabel();
@@ -825,7 +925,7 @@ public partial class SettingsWindow : Window
                 TxtDefaultBrowserStatus.Foreground = GetThemeBrush("PanelTextMuted", BrushSecondaryFg);
                 BtnSetDefaultBrowser.Content = "🌐 Establecer como predeterminado";
                 BtnSetDefaultBrowser.Background = GetThemeBrush("PanelAccentBg", BrushPrimaryIndigo);
-                BtnSetDefaultBrowser.Foreground = Brushes.White;
+                BtnSetDefaultBrowser.Foreground = GetThemeBrush("PanelOnAccentFg", Brushes.White);
                 BtnSetDefaultBrowser.BorderBrush = Brushes.Transparent;
                 BtnSetDefaultBrowser.BorderThickness = new Thickness(0);
                 BtnSetDefaultBrowser.IsEnabled = true;

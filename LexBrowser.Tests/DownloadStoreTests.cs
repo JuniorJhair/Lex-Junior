@@ -320,5 +320,51 @@ public class DownloadStoreTests : IDisposable
         Assert.False(entry.IsFinalizationDelayed);
         Assert.DoesNotContain("Esperando análisis", entry.StatusDisplay);
     }
+
+    [Fact]
+    public void MissingCompletedFiles_FlaggedVisuallyAndClearedWithoutRemovingActiveDownloads()
+    {
+        var store = new DownloadStore(_downloadsFilePath);
+        string existingPath = Path.Combine(_tempDir, "present.pdf");
+        File.WriteAllBytes(existingPath, new byte[256]);
+        string movedPath = Path.Combine(_tempDir, "moved_away.zip");
+
+        var present = store.RegisterDownload("present.pdf", existingPath, "https://example.com/present.pdf", 256, "Completado");
+        var missing = store.RegisterDownload("moved_away.zip", movedPath, "https://example.com/moved_away.zip", 512, "Completado");
+        var active = store.RegisterDownload("downloading.iso", Path.Combine(_tempDir, "downloading.iso"), "https://example.com/downloading.iso", 4096, "En progreso");
+
+        var entries = store.GetEntries();
+        Assert.Equal(3, entries.Count);
+
+        Assert.False(present.IsFileMissing);
+        Assert.True(present.CanOpen);
+        Assert.Contains("✅", present.StatusDisplay);
+
+        Assert.True(missing.IsFileMissing);
+        Assert.False(missing.CanOpen);
+        Assert.False(missing.CanShowInFolder);
+        Assert.StartsWith("Eliminado ·", missing.StatusDisplay);
+        Assert.Contains("512 B", missing.StatusDisplay);
+
+        // Descarga activa nunca se marca como eliminada mientras descarga
+        Assert.False(active.IsFileMissing);
+        Assert.False(active.CanOpen);
+
+        // Quitar eliminados borra solo los completados ausentes del disco
+        int removedMissing = store.RemoveMissingCompletedEntries();
+        Assert.Equal(1, removedMissing);
+
+        var afterMissingCleanup = store.GetEntries();
+        Assert.Equal(2, afterMissingCleanup.Count);
+        Assert.DoesNotContain(afterMissingCleanup, e => e.Id == missing.Id);
+
+        // Limpiar historial finalizado conserva descargas activas en curso
+        int clearedFinished = store.ClearFinishedHistory();
+        Assert.Equal(1, clearedFinished);
+
+        var remaining = store.GetEntries();
+        Assert.Single(remaining);
+        Assert.Equal(active.Id, remaining[0].Id);
+    }
 }
 

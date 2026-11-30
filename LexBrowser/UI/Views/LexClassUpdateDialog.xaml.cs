@@ -39,6 +39,7 @@ public partial class LexClassUpdateDialog : Window
         _installWorldAsync = installOverride ?? ((id, prog) => LexClassStudioService.InstallOrUpdateWorldAsync(id, prog));
 
         InitializeComponent();
+        UpdateThemeStyles(SettingsManager.Current?.Theme);
         ConfigureView(customMessage);
 
         PreviewKeyDown += (_, e) =>
@@ -51,6 +52,9 @@ public partial class LexClassUpdateDialog : Window
             }
         };
     }
+
+    public void UpdateThemeStyles(string? theme = null)
+        => BrowserThemeManager.ApplyThemeToWindow(this, theme);
 
     private void ConfigureView(string? customMessage)
     {
@@ -88,9 +92,9 @@ public partial class LexClassUpdateDialog : Window
                 ? $"Todos tus mundos de Lex Junior Class están sincronizados en su versión más reciente (v{displayVer})."
                 : customMessage;
             TxtStatusBadge.Text = $"Al día · v{displayVer}";
-            TxtStatusBadge.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6EE7B7"));
-            BadgeStatusPill.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#064E3B"));
-            BadgeStatusPill.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+            TxtStatusBadge.SetResourceReference(TextBlock.ForegroundProperty, "PanelSuccessBadgeFg");
+            BadgeStatusPill.SetResourceReference(Border.BackgroundProperty, "PanelSuccessBadgeBg");
+            BadgeStatusPill.SetResourceReference(Border.BorderBrushProperty, "PanelSuccessFg");
 
             WorldsScroll.Visibility = Visibility.Collapsed;
             BtnLater.Visibility = Visibility.Collapsed;
@@ -103,9 +107,9 @@ public partial class LexClassUpdateDialog : Window
                 ? "No se encontró una versión más nueva publicada o estás sin conexión a internet. Todo tu contenido instalado sigue funcionando sin conexión."
                 : customMessage;
             TxtStatusBadge.Text = "Offline local";
-            TxtStatusBadge.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FDE68A"));
-            BadgeStatusPill.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3B2506"));
-            BadgeStatusPill.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F59E0B"));
+            TxtStatusBadge.SetResourceReference(TextBlock.ForegroundProperty, "PanelWarningBadgeFg");
+            BadgeStatusPill.SetResourceReference(Border.BackgroundProperty, "PanelWarningBadgeBg");
+            BadgeStatusPill.SetResourceReference(Border.BorderBrushProperty, "PanelWarningFg");
 
             WorldsScroll.Visibility = Visibility.Collapsed;
             BtnLater.Visibility = Visibility.Collapsed;
@@ -122,13 +126,13 @@ public partial class LexClassUpdateDialog : Window
         {
             var card = new Border
             {
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#141A31")),
-                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2D3558")),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(13, 10, 13, 10),
                 Margin = new Thickness(0, 0, 0, 8)
             };
+            card.SetResourceReference(Border.BackgroundProperty, "PanelCardInsetBg");
+            card.SetResourceReference(Border.BorderBrushProperty, "PanelBorder");
 
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -142,6 +146,10 @@ public partial class LexClassUpdateDialog : Window
                 Margin = new Thickness(0, 0, 11, 0),
                 Cursor = Cursors.Hand
             };
+            if (TryFindResource("LexThemedCheckBox") is Style chkStyle)
+            {
+                cb.Style = chkStyle;
+            }
             cb.Checked += (_, _) => UpdateInstallButtonEnabled();
             cb.Unchecked += (_, _) => UpdateInstallButtonEnabled();
             Grid.SetColumn(cb, 0);
@@ -150,48 +158,51 @@ public partial class LexClassUpdateDialog : Window
 
             var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
-            titleRow.Children.Add(new TextBlock
+            var titleBlock = new TextBlock
             {
                 Text = $"{FormatWorldEmoji(item.Id)} {FormatWorldDisplayName(item.Id)}",
                 FontSize = 13.5,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC")),
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            };
+            titleBlock.SetResourceReference(TextBlock.ForegroundProperty, "PanelTextStrong");
+            titleRow.Children.Add(titleBlock);
 
             string verText = !string.IsNullOrWhiteSpace(item.LocalVersion)
                 ? $"v{item.LocalVersion} ➔ v{item.RemoteVersion}"
                 : $"v{item.RemoteVersion}";
+            var verBadgeText = new TextBlock
+            {
+                Text = verText,
+                FontSize = 10.5,
+                FontWeight = FontWeights.Bold
+            };
+            verBadgeText.SetResourceReference(TextBlock.ForegroundProperty, item.IsUpdate ? "PanelMissingBadgeFg" : "PanelInfoPillFg");
             var verBadge = new Border
             {
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(item.IsUpdate ? "#2A1B0E" : "#0B2938")),
-                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(item.IsUpdate ? "#FB923C" : "#38BDF8")),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(7, 2, 7, 2),
                 Margin = new Thickness(9, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = verText,
-                    FontSize = 10.5,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(item.IsUpdate ? "#FDBA74" : "#7DD3FC"))
-                }
+                Child = verBadgeText
             };
+            verBadge.SetResourceReference(Border.BackgroundProperty, item.IsUpdate ? "PanelMissingBadgeBg" : "PanelInfoPillBg");
+            verBadge.SetResourceReference(Border.BorderBrushProperty, item.IsUpdate ? "PanelMissingCardBorder" : "PanelInfoPillBorder");
             titleRow.Children.Add(verBadge);
             textStack.Children.Add(titleRow);
 
             if (!string.IsNullOrWhiteSpace(item.Note))
             {
-                textStack.Children.Add(new TextBlock
+                var noteBlock = new TextBlock
                 {
                     Text = item.Note,
                     FontSize = 11.5,
-                    Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CBD5E1")),
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 4, 0, 0)
-                });
+                };
+                noteBlock.SetResourceReference(TextBlock.ForegroundProperty, "PanelTextBody");
+                textStack.Children.Add(noteBlock);
             }
 
             Grid.SetColumn(textStack, 1);
@@ -204,10 +215,10 @@ public partial class LexClassUpdateDialog : Window
                     Text = item.SizeLabel,
                     FontSize = 11,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8")),
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(10, 0, 0, 0)
                 };
+                sizeTxt.SetResourceReference(TextBlock.ForegroundProperty, "PanelTextMuted");
                 Grid.SetColumn(sizeTxt, 2);
                 grid.Children.Add(sizeTxt);
             }
@@ -245,7 +256,7 @@ public partial class LexClassUpdateDialog : Window
         foreach (var (_, box) in _worldChecks) box.IsEnabled = false;
 
         ProgressPanel.Visibility = Visibility.Visible;
-        BarProgress.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6366F1"));
+        BarProgress.SetResourceReference(ProgressBar.ForegroundProperty, "PanelAccentBg");
         BarProgress.Value = 0;
         TxtProgressPercent.Text = "0%";
         TxtProgressStage.Text = "Conectando con GitHub Releases...";
@@ -288,18 +299,18 @@ public partial class LexClassUpdateDialog : Window
         {
             _completedUpdate = true;
             BarProgress.Value = 100;
-            BarProgress.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+            BarProgress.SetResourceReference(ProgressBar.ForegroundProperty, "PanelSuccessFg");
             TxtProgressPercent.Text = "100%";
-            TxtProgressPercent.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6EE7B7"));
+            TxtProgressPercent.SetResourceReference(TextBlock.ForegroundProperty, "PanelSuccessFg");
             TxtProgressStage.Text = "✅ Paquete verificado con SHA-256 e instalado offline.";
 
             string newVer = LexClassStudioService.GetEffectiveDisplayVersion();
             TxtHeadline.Text = "🎉 ¡Lex Junior Class actualizado!";
             TxtSubtitle.Text = $"Tu academia ya tiene lo último en modo 100 % local (v{newVer}). Pulsa Continuar para aplicar los cambios.";
             TxtStatusBadge.Text = $"Listo · v{newVer}";
-            TxtStatusBadge.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6EE7B7"));
-            BadgeStatusPill.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#064E3B"));
-            BadgeStatusPill.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+            TxtStatusBadge.SetResourceReference(TextBlock.ForegroundProperty, "PanelSuccessBadgeFg");
+            BadgeStatusPill.SetResourceReference(Border.BackgroundProperty, "PanelSuccessBadgeBg");
+            BadgeStatusPill.SetResourceReference(Border.BorderBrushProperty, "PanelSuccessFg");
 
             BtnLater.Visibility = Visibility.Collapsed;
             BtnPrimaryAction.Content = "✨ Continuar";
@@ -307,9 +318,9 @@ public partial class LexClassUpdateDialog : Window
         }
         else
         {
-            BarProgress.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F43F5E"));
+            BarProgress.SetResourceReference(ProgressBar.ForegroundProperty, "PanelDangerFg");
             TxtProgressPercent.Text = "Error";
-            TxtProgressPercent.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FDA4AF"));
+            TxtProgressPercent.SetResourceReference(TextBlock.ForegroundProperty, "PanelDangerFg");
             TxtProgressStage.Text = $"⚠️ {lastError ?? "No se pudo completar la actualización."}";
 
             foreach (var (_, box) in _worldChecks) box.IsEnabled = true;

@@ -27,10 +27,11 @@ public partial class FloatingPipWindow : Window
     public FloatingPipWindow()
     {
         InitializeComponent();
+        UpdateThemeStyles(SettingsManager.Current?.Theme);
 
         // Restaurar último tamaño guardado por el usuario
-        double savedW = SettingsManager.Current.FloatingPipWidth;
-        double savedH = SettingsManager.Current.FloatingPipHeight;
+        double savedW = SettingsManager.Current?.FloatingPipWidth ?? 640;
+        double savedH = SettingsManager.Current?.FloatingPipHeight ?? 390;
         if (savedW >= 200) Width = savedW;
         if (savedH >= 150) Height = savedH;
 
@@ -38,6 +39,9 @@ public partial class FloatingPipWindow : Window
         Closing += FloatingPipWindow_Closing;
         SizeChanged += FloatingPipWindow_SizeChanged;
     }
+
+    public void UpdateThemeStyles(string? theme = null)
+        => BrowserThemeManager.ApplyThemeToWindow(this, theme);
 
     private void FloatingPipWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -57,15 +61,16 @@ public partial class FloatingPipWindow : Window
     private void FloatingPipWindow_Loaded(object sender, RoutedEventArgs e)
     {
         // Posicionar en esquina inferior derecha
-        var workArea = SystemParameters.WorkArea;
+        var workArea = WindowScreenHelper.GetWorkAreaForWindow(this);
         Left = workArea.Right - Width - 24;
         Top = workArea.Bottom - Height - 24;
     }
 
     private void FloatingPipWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        // Nunca cerrar la ventana; solo ocultarla para reusar
+        // Nunca cerrar la ventana; pausar el video y ocultarla para reusar
         e.Cancel = true;
+        SendJsCommand("pause");
         HideAndDetach();
     }
 
@@ -93,12 +98,19 @@ public partial class FloatingPipWindow : Window
             }
 
             // Insertar el WebView2 real dentro del VideoContainer de la ventana flotante
-            VideoContainer.Children.Clear();
+            // Quitar el WebView del contenedor anterior si tuviera alguno, preservando VideoPlaceholder
+            for (int i = VideoContainer.Children.Count - 1; i >= 0; i--)
+            {
+                if (VideoContainer.Children[i] is WebView2)
+                {
+                    VideoContainer.Children.RemoveAt(i);
+                }
+            }
             VideoPlaceholder.Visibility = Visibility.Collapsed;
             VideoContainer.Children.Add(webView);
 
             // Ajustar dimensiones iniciales según sea video vertical (Shorts) o estándar (conservando el último tamaño elegido por el usuario)
-            var workArea = SystemParameters.WorkArea;
+            var workArea = WindowScreenHelper.GetWorkAreaForWindow(this);
             bool isVertical = !string.IsNullOrEmpty(tab.Url) && tab.Url.Contains("/shorts/");
             if (isVertical)
             {
@@ -141,8 +153,14 @@ public partial class FloatingPipWindow : Window
         var tab = TargetTab;
         TargetTab = null;
 
-        // Quitar el WebView del VideoContainer
-        VideoContainer.Children.Clear();
+        // Quitar el WebView del VideoContainer preservando VideoPlaceholder
+        for (int i = VideoContainer.Children.Count - 1; i >= 0; i--)
+        {
+            if (VideoContainer.Children[i] is WebView2)
+            {
+                VideoContainer.Children.RemoveAt(i);
+            }
+        }
         VideoPlaceholder.Visibility = Visibility.Visible;
 
         // Notificar a MainWindow para que lo reinserte
@@ -309,7 +327,7 @@ public partial class FloatingPipWindow : Window
                 Height = h;
 
                 // Mantener dentro del área visible de la pantalla
-                var workArea = SystemParameters.WorkArea;
+                var workArea = WindowScreenHelper.GetWorkAreaForWindow(this);
                 if (Left + Width > workArea.Right) Left = Math.Max(workArea.Left, workArea.Right - Width - 10);
                 if (Top + Height > workArea.Bottom) Top = Math.Max(workArea.Top, workArea.Bottom - Height - 10);
             }

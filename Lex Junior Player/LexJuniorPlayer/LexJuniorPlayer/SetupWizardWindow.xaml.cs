@@ -160,6 +160,11 @@ public partial class SetupWizardWindow : Window
                     : "✅ Todos los requisitos están instalados y actualizados. No hace falta reinstalar nada.";
                 PrimaryActionBtn.Content = _isInstallerMode ? "✓ Aplicar accesos y continuar" : "✓ Todo listo";
             }
+
+            if (SdkLicensePanel != null)
+            {
+                SdkLicensePanel.Visibility = RequiresSdkLicenseConsent ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
         catch (Exception ex)
         {
@@ -169,8 +174,132 @@ public partial class SetupWizardWindow : Window
         {
             InstallProgress.IsIndeterminate = false;
             InstallProgress.Value = 0;
-            PrimaryActionBtn.IsEnabled = true;
+            UpdatePrimaryActionConsentState();
         }
+    }
+
+    private bool RequiresSdkLicenseConsent =>
+        !_isUninstallMode && _report?.HasMissingOrOutdatedAutoInstallable == true;
+
+    private void UpdatePrimaryActionConsentState()
+    {
+        if (_isWorking) return;
+        bool allowed = !RequiresSdkLicenseConsent || AcceptSdkLicenseCheck?.IsChecked == true;
+        PrimaryActionBtn.IsEnabled = allowed;
+        PrimaryActionBtn.ToolTip = allowed
+            ? null
+            : "Marca la casilla de aceptación de la licencia del Android SDK para iniciar la descarga.";
+    }
+
+    private void AcceptSdkLicenseCheck_Changed(object sender, RoutedEventArgs e) =>
+        UpdatePrimaryActionConsentState();
+
+    private async void ViewSdkLicenseBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("ANDROID SOFTWARE DEVELOPMENT KIT (SDK) — AVISOS Y LICENCIA OFICIAL");
+        sb.AppendLine("Origen oficial de descarga: https://dl.google.com/android/repository/");
+        sb.AppendLine("Términos oficiales de Google: https://developer.android.com/studio/terms");
+        sb.AppendLine(new string('=', 72));
+        sb.AppendLine();
+
+        try
+        {
+            var pkgPaths = _report?.Items
+                .Where(i => i.CanAutoInstall && !string.IsNullOrWhiteSpace(i.SdkPackagePath))
+                .Select(i => i.SdkPackagePath!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray() ?? Array.Empty<string>();
+
+            if (pkgPaths.Length > 0)
+            {
+                var archives = await PrerequisiteService.FetchRemoteArchivesAsync(pkgPaths);
+                var seenLicenses = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var arc in archives.Values)
+                {
+                    if (string.IsNullOrWhiteSpace(arc.LicenseText)) continue;
+                    if (!seenLicenses.Add(arc.LicenseText.Trim())) continue;
+                    sb.AppendLine($"[Paquete: {arc.DisplayName} ({arc.PackagePath})]");
+                    sb.AppendLine(arc.LicenseText.Trim());
+                    sb.AppendLine();
+                    sb.AppendLine(new string('-', 72));
+                    sb.AppendLine();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            sb.AppendLine($"No se pudo descargar el texto en vivo desde Google Repository ({ex.Message}).");
+            sb.AppendLine("Consulta https://developer.android.com/studio/terms antes de continuar.");
+            sb.AppendLine();
+        }
+
+        try
+        {
+            using var stream = typeof(SetupWizardWindow).Assembly.GetManifestResourceStream("THIRD_PARTY_NOTICES.txt");
+            if (stream != null)
+            {
+                using var reader = new System.IO.StreamReader(stream, System.Text.Encoding.UTF8);
+                sb.AppendLine(reader.ReadToEnd());
+            }
+        }
+        catch { }
+
+        var viewer = new Window
+        {
+            Title = "Licencia del Android SDK y Avisos de Terceros",
+            Owner = this,
+            Width = 660,
+            Height = 520,
+            MinWidth = 520,
+            MinHeight = 400,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0B1120")),
+            Foreground = System.Windows.Media.Brushes.White
+        };
+
+        var rootGrid = new System.Windows.Controls.Grid { Margin = new Thickness(16) };
+        rootGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        rootGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = GridLength.Auto });
+
+        var box = new System.Windows.Controls.TextBox
+        {
+            IsReadOnly = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled,
+            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+            FontSize = 11.5,
+            Padding = new Thickness(10),
+            Background = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#0F172A")),
+            Foreground = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E2E8F0")),
+            BorderBrush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#1E293B")),
+            Text = sb.ToString()
+        };
+        System.Windows.Controls.Grid.SetRow(box, 0);
+        rootGrid.Children.Add(box);
+
+        var actions = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 12, 0, 0)
+        };
+        var closeBtn = new System.Windows.Controls.Button { Content = "Cerrar", Style = (Style)FindResource("SecondaryBtn"), Margin = new Thickness(0, 0, 10, 0) };
+        closeBtn.Click += (_, _) => viewer.Close();
+        var acceptBtn = new System.Windows.Controls.Button { Content = "✓ Aceptar licencia", Style = (Style)FindResource("PrimaryBtn") };
+        acceptBtn.Click += (_, _) =>
+        {
+            if (AcceptSdkLicenseCheck != null) AcceptSdkLicenseCheck.IsChecked = true;
+            viewer.Close();
+        };
+        actions.Children.Add(closeBtn);
+        actions.Children.Add(acceptBtn);
+        System.Windows.Controls.Grid.SetRow(actions, 1);
+        rootGrid.Children.Add(actions);
+
+        viewer.Content = rootGrid;
+        viewer.ShowDialog();
     }
 
     private async void BrowseSdkBtn_Click(object sender, RoutedEventArgs e)
@@ -244,6 +373,16 @@ public partial class SetupWizardWindow : Window
             }
             DialogResult = true;
             Close();
+            return;
+        }
+
+        if (RequiresSdkLicenseConsent && AcceptSdkLicenseCheck?.IsChecked != true)
+        {
+            MessageBox.Show(
+                "Debes leer y aceptar los términos de la licencia del Android SDK de Google LLC antes de descargar los componentes.",
+                "Licencia del Android SDK requerida",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 

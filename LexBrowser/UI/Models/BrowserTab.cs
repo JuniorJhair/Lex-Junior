@@ -127,6 +127,9 @@ public class BrowserTab : INotifyPropertyChanged
         set => SetField(ref _isMediaSnifferActive, value);
     }
 
+    /// <summary>Indica si esta pestaña está extrayendo actualmente calidades de YouTube.</summary>
+    public bool IsExtractingYouTube { get; set; } = false;
+
     /// <summary>Si es true, mantiene activo el detector multimedia al cambiar de página en esta pestaña.</summary>
     public bool KeepSnifferActiveOnNavigate
     {
@@ -139,6 +142,9 @@ public class BrowserTab : INotifyPropertyChanged
 
     /// <summary>Desbloqueador dinámico CORS para amplificación de audio > 100% en orígenes cruzados.</summary>
     public LexBrowser.Core.CorsMediaUnlocker? CorsUnlocker { get; set; }
+
+    /// <summary>Watchdog CDP por pestaña para recuperar Service Workers bloqueados en STARTING (WebView2 #5764).</summary>
+    internal LexBrowser.Core.Engine.ServiceWorkerTabWatchdog? ServiceWorkerWatchdog { get; set; }
 
     /// <summary>Solicitud de permiso de notificaciones pendiente de respuesta del usuario para esta pestaña.</summary>
     public LexBrowser.Core.Notifications.PendingNotificationPermissionRequest? PendingNotificationRequest { get; set; }
@@ -680,6 +686,35 @@ public class BrowserTab : INotifyPropertyChanged
         }
 
         return false;
+    }
+
+    private readonly List<Action> _webViewDetachHandlers = new();
+
+    public bool IsLazyInitInProgress { get; set; } = false;
+
+    internal void RegisterWebViewDetachHandler(Action detachAction)
+    {
+        if (detachAction == null) return;
+        lock (_webViewDetachHandlers)
+        {
+            _webViewDetachHandlers.Add(detachAction);
+        }
+    }
+
+    internal void DetachWebViewHandlers()
+    {
+        Action[] handlers;
+        lock (_webViewDetachHandlers)
+        {
+            if (_webViewDetachHandlers.Count == 0) return;
+            handlers = _webViewDetachHandlers.ToArray();
+            _webViewDetachHandlers.Clear();
+        }
+
+        foreach (Action detach in handlers)
+        {
+            try { detach(); } catch { }
+        }
     }
 
     public BrowserTab(WebView2? webView = null)

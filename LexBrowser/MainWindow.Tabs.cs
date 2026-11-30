@@ -490,7 +490,7 @@ public partial class MainWindow
                         RowHeader.Height = new GridLength(42);
                         RowNavBar.Height = new GridLength(50);
                         bool showBar = SettingsManager.Current.ShowBookmarksBar || _isGuestSession;
-                        RowBookmarksBar.Height = showBar ? new GridLength(34) : new GridLength(0);
+                        RowBookmarksBar.Height = _isGuestSession ? GridLength.Auto : (showBar ? new GridLength(34) : new GridLength(0));
                         RowBookmarksGrid.Visibility = showBar ? Visibility.Visible : Visibility.Collapsed;
                         RowInfoBar.Height = GridLength.Auto;
                         RowProgressBar.Height = new GridLength(2);
@@ -830,11 +830,11 @@ public partial class MainWindow
     // ─────────────────────────────────────────────────────────────────────
     // CREAR NUEVA PESTAÑA (Al costado de la activa o en índice indicado)
     // ─────────────────────────────────────────────────────────────────────
-    private async Task<BrowserTab> AddNewTabAsync(string? initialUrl = null, bool isIncognito = false, int? insertIndex = null, bool skipInitialNavigate = false, bool bypassLockCheck = false)
+    private async Task<BrowserTab?> AddNewTabAsync(string? initialUrl = null, bool isIncognito = false, int? insertIndex = null, bool skipInitialNavigate = false, bool bypassLockCheck = false, bool deferWebViewInit = false)
     {
         if (!bypassLockCheck && IsBrowserLockOverlayActive())
         {
-            if (_activeTab != null) return _activeTab;
+            return _activeTab;
         }
         if (_isGuestSession)
         {
@@ -848,15 +848,17 @@ public partial class MainWindow
         };
 
         bool isNewTabDefault = string.IsNullOrWhiteSpace(initialUrl) && !skipInitialNavigate;
+        bool shouldDeferInit = deferWebViewInit && !isNewTabDefault && !string.IsNullOrWhiteSpace(initialUrl);
         string tabDefaultTitle = _isGuestSession ? "Modo Invitado" : (isIncognito ? "Incógnito" : "Nueva pestaña");
 
         var tab = new BrowserTab(webView)
         {
             Url = isNewTabDefault ? "" : (initialUrl ?? ""),
-            Title = isNewTabDefault ? tabDefaultTitle : "Cargando...",
+            Title = isNewTabDefault ? tabDefaultTitle : (shouldDeferInit ? initialUrl! : "Cargando..."),
             IsIncognito = isIncognito,
             IsGuest = _isGuestSession,
             IsNewTab = isNewTabDefault,
+            IsLazyLoaded = shouldDeferInit,
             OwnerWindow = this
         };
 
@@ -876,6 +878,11 @@ public partial class MainWindow
             BrowserContainer.Children.Add(webView);
         }
 
+        if (shouldDeferInit)
+        {
+            return tab;
+        }
+
         SelectTab(tab);
 
         if (isNewTabDefault)
@@ -888,54 +895,107 @@ public partial class MainWindow
             TxtUrl.CaretIndex = 0;
         }
 
+        await InitializeTabCoreWebViewAsync(
+            tab,
+            navigateTargetUrl: isNewTabDefault ? null : (skipInitialNavigate ? null : initialUrl),
+            navigateToNewTabPage: !skipInitialNavigate && isNewTabDefault);
+
+        return tab;
+    }
+
+    private async Task InitializeTabCoreWebViewAsync(
+        BrowserTab tab,
+        string? navigateTargetUrl,
+        bool navigateToNewTabPage)
+    {
+        if (tab == null || tab.IsDisposed || tab.WebView == null) return;
         try
         {
             var env = await BrowserEngine.GetEnvironmentAsync();
-            if (isIncognito)
+            if (tab.IsDisposed) return;
+
+            if (tab.IsIncognito)
             {
                 var controllerOptions = env.CreateCoreWebView2ControllerOptions();
                 controllerOptions.IsInPrivateModeEnabled = true;
-                await webView.EnsureCoreWebView2Async(env, controllerOptions);
+                await tab.WebView.EnsureCoreWebView2Async(env, controllerOptions);
             }
             else
             {
-                await webView.EnsureCoreWebView2Async(env);
+                await tab.WebView.EnsureCoreWebView2Async(env);
             }
 
+            if (tab.IsDisposed) return;
             await ConfigureTabWebViewAsync(tab);
 
-            if (!skipInitialNavigate)
+            if (tab.IsDisposed || tab.WebView.CoreWebView2 == null) return;
+            if (navigateToNewTabPage)
             {
-                if (isNewTabDefault)
+                try
                 {
-                    try
-                    {
-                        webView.NavigateToString(NewTabPage.GetHtml(isIncognito, isGuest: _isGuestSession));
-                    }
-                    catch (Exception navEx)
-                    {
-                        ShieldLogger.Log("NAVIGATE_TO_STRING_ERROR", "local", "newtab", "MainFrame", navEx.Message, tab.TabId);
-                        webView.NavigateToString("<!DOCTYPE html><html><body style='background:#0F0F12;color:#fff;font-family:sans-serif;padding:40px;text-align:center;'><h2>Nueva pestaña</h2></body></html>");
-                    }
+                    tab.WebView.NavigateToString(NewTabPage.GetHtml(tab.IsIncognito, isGuest: tab.IsGuest));
                 }
-                else if (!string.IsNullOrWhiteSpace(initialUrl))
+                catch (Exception navEx)
                 {
-                    string navTarget = PdfStudioService.IsPdfTarget(initialUrl)
-                        ? PdfStudioService.GetViewerUrl(initialUrl)
-                        : initialUrl;
-                    webView.CoreWebView2.Navigate(navTarget);
+                    ShieldLogger.Log("NAVIGATE_TO_STRING_ERROR", "local", "newtab", "MainFrame", navEx.Message, tab.TabId);
+                    bool isLight = string.Equals(
+                        BrowserThemeManager.NormalizeTheme(SettingsManager.Current?.Theme),
+                        BrowserThemeManager.Light,
+                        StringComparison.OrdinalIgnoreCase);
+                    string fallbackBg = isLight ? "#FFFFFF" : "#0F0F12";
+                    string fallbackFg = isLight ? "#0F172A" : "#FFFFFF";
+                    tab.WebView.NavigateToString($"<!DOCTYPE html><html><body style='background:{fallbackBg};color:{fallbackFg};font-family:sans-serif;padding:40px;text-align:center;'><h2>Nueva pestaña</h2></body></html>");
                 }
+            }
+            else if (!string.IsNullOrWhiteSpace(navigateTargetUrl))
+            {
+                string navTarget = PdfStudioService.IsPdfTarget(navigateTargetUrl)
+                    ? PdfStudioService.GetViewerUrl(navigateTargetUrl)
+                    : navigateTargetUrl;
+                tab.WebView.CoreWebView2.Navigate(navTarget);
             }
         }
         catch (Exception ex)
         {
+            if (tab.IsDisposed) return;
             tab.Title = "Error";
             MessageBox.Show(
                 $"Error al inicializar el motor de navegación:\n{ex.Message}",
                 "Lex Junior", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
 
-        return tab;
+    private async Task EnsureDeferredTabInitializedAndNavigateAsync(BrowserTab tab)
+    {
+        if (tab == null || tab.IsDisposed || tab.IsLazyInitInProgress || tab.WebView == null)
+            return;
+
+        if (tab.WebView.CoreWebView2 != null)
+        {
+            if (!string.IsNullOrWhiteSpace(tab.Url))
+            {
+                tab.IsLazyLoaded = false;
+                string navTarget = PdfStudioService.IsPdfTarget(tab.Url)
+                    ? PdfStudioService.GetViewerUrl(tab.Url)
+                    : tab.Url;
+                tab.WebView.CoreWebView2.Navigate(navTarget);
+            }
+            return;
+        }
+
+        tab.IsLazyInitInProgress = true;
+        tab.IsLazyLoaded = false;
+        try
+        {
+            await InitializeTabCoreWebViewAsync(
+                tab,
+                navigateTargetUrl: string.IsNullOrWhiteSpace(tab.Url) ? null : tab.Url,
+                navigateToNewTabPage: tab.IsNewTab);
+        }
+        finally
+        {
+            tab.IsLazyInitInProgress = false;
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -946,6 +1006,15 @@ public partial class MainWindow
         var core = tab.WebView.CoreWebView2;
         if (core == null) return;
 
+        tab.DetachWebViewHandlers();
+
+        tab.ServiceWorkerWatchdog?.Dispose();
+        tab.ServiceWorkerWatchdog = new ServiceWorkerTabWatchdog(
+            tab,
+            core,
+            () => (tab.OwnerWindow ?? this).Dispatcher,
+            () => (tab.OwnerWindow ?? this)._isWindowClosing);
+
         var controller = GetController(tab.WebView);
         try
         {
@@ -953,7 +1022,7 @@ public partial class MainWindow
             if (controller != null)
             {
                 controller.NotifyParentWindowPositionChanged();
-                controller.AcceleratorKeyPressed += (s, args) =>
+                EventHandler<CoreWebView2AcceleratorKeyPressedEventArgs> onAcceleratorKeyPressed = (s, args) =>
                 {
                     if (args.KeyEventKind != CoreWebView2KeyEventKind.KeyDown &&
                         args.KeyEventKind != CoreWebView2KeyEventKind.SystemKeyDown)
@@ -974,6 +1043,11 @@ public partial class MainWindow
                         args.Handled = true;
                     }
                 };
+                controller.AcceleratorKeyPressed += onAcceleratorKeyPressed;
+                tab.RegisterWebViewDetachHandler(() =>
+                {
+                    try { controller.AcceleratorKeyPressed -= onAcceleratorKeyPressed; } catch { }
+                });
             }
         }
         catch { }
@@ -991,7 +1065,7 @@ public partial class MainWindow
         }
 
         // Atajos nativos en WPF para cuando el foco está en el control contenedor de WebView
-        tab.WebView.PreviewKeyDown += (s, e) =>
+        KeyEventHandler onWebViewPreviewKeyDown = (s, e) =>
         {
             var win = tab.OwnerWindow ?? this;
             if (win.IsBrowserLockOverlayActive())
@@ -1006,9 +1080,14 @@ public partial class MainWindow
                 e.Handled = true;
             }
         };
+        tab.WebView.PreviewKeyDown += onWebViewPreviewKeyDown;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { tab.WebView.PreviewKeyDown -= onWebViewPreviewKeyDown; } catch { }
+        });
 
         // Zoom suave con Ctrl + Rueda del ratón cuando el cursor está sobre el WebView
-        tab.WebView.PreviewMouseWheel += (s, e) =>
+        MouseWheelEventHandler onPreviewMouseWheel = (s, e) =>
         {
             if (Keyboard.Modifiers == ModifierKeys.Control)
             {
@@ -1023,6 +1102,11 @@ public partial class MainWindow
                 }
             }
         };
+        tab.WebView.PreviewMouseWheel += onPreviewMouseWheel;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { tab.WebView.PreviewMouseWheel -= onPreviewMouseWheel; } catch { }
+        });
 
         // Puente síncrono COM para scriptlets/cosmética/CSP de LexShield Core antes de RefreshTabShieldScriptsAsync
         if (tab.ShieldBridge == null)
@@ -1047,7 +1131,8 @@ public partial class MainWindow
 
         try
         {
-            await core.AddScriptToExecuteOnDocumentCreatedAsync(PasswordManager.InjectedPasswordScript);
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                PasswordManager.BuildInjectedPasswordScript(tab.RuntimeMessageToken));
         }
         catch (Exception ex)
         {
@@ -1055,7 +1140,7 @@ public partial class MainWindow
         }
 
         // 1. MANEJO DE PANTALLA COMPLETA REAL DE LAPTOP (CERO FRANJAS VACÍAS Y RESTABLECIMIENTO DE ZOOM)
-        core.ContainsFullScreenElementChanged += (s, e) =>
+        EventHandler<object> onContainsFullScreenElementChanged = (s, e) =>
         {
             var win = tab.OwnerWindow ?? this;
             if (win._isWindowClosing || tab.IsDisposed) return;
@@ -1084,9 +1169,14 @@ public partial class MainWindow
                 }
             });
         };
+        core.ContainsFullScreenElementChanged += onContainsFullScreenElementChanged;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.ContainsFullScreenElementChanged -= onContainsFullScreenElementChanged; } catch { }
+        });
 
         // 2. ESCUDO ANTI-POPUNDERS + CONEXIÓN NATIVA DE VENTANAS EMERGENTES OAUTH
-        core.WindowCloseRequested += (s, e) =>
+        EventHandler<object> onWindowCloseRequested = (s, e) =>
         {
             var win = tab.OwnerWindow ?? this;
             if (win._isWindowClosing || tab.IsDisposed) return;
@@ -1098,8 +1188,13 @@ public partial class MainWindow
                 }
             });
         };
+        core.WindowCloseRequested += onWindowCloseRequested;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.WindowCloseRequested -= onWindowCloseRequested; } catch { }
+        });
 
-        core.NewWindowRequested += (s, e) =>
+        EventHandler<CoreWebView2NewWindowRequestedEventArgs> onNewWindowRequested = (s, e) =>
         {
             var win = tab.OwnerWindow ?? this;
             string url = e.Uri ?? string.Empty;
@@ -1273,6 +1368,11 @@ public partial class MainWindow
                 }
             });
         };
+        core.NewWindowRequested += onNewWindowRequested;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.NewWindowRequested -= onNewWindowRequested; } catch { }
+        });
 
         // 3. Filtro de red (bloqueo de recursos publicitarios y rastreadores)
         // Nota: Nunca registrar CoreWebView2WebResourceContext.Websocket (rompe silenciosamente WebResourceRequested en WebView2)
@@ -1296,7 +1396,7 @@ public partial class MainWindow
         {
             ShieldLogger.LogForTab(tab, "WEBRESOURCE_FILTER_ERROR", "Init", "", "LocalAll", $"{ex.GetType().Name}: {ex.Message}");
         }
-        core.WebResourceRequested += (s, e) =>
+        EventHandler<CoreWebView2WebResourceRequestedEventArgs> onWebResourceRequested = (s, e) =>
         {
             try
             {
@@ -1541,21 +1641,36 @@ public partial class MainWindow
                 ShieldLogger.LogForTab(tab, "WEBRESOURCE_REQUESTED_ERROR", tab.CurrentUri?.Host ?? "unknown", e.Request?.Uri ?? "", e.ResourceContext.ToString(), $"{ex.GetType().Name}: {ex.Message}");
             }
         };
+        core.WebResourceRequested += onWebResourceRequested;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.WebResourceRequested -= onWebResourceRequested; } catch { }
+        });
 
         // 3.1 Manejo granular de permisos (Notificaciones web nativas con control por sitio)
-        core.PermissionRequested += (s, e) =>
+        EventHandler<CoreWebView2PermissionRequestedEventArgs> onPermissionRequested = (s, e) =>
         {
             HandleCorePermissionRequested(tab, core, e);
         };
+        core.PermissionRequested += onPermissionRequested;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.PermissionRequested -= onPermissionRequested; } catch { }
+        });
 
         // 3.1b Despachador central de notificaciones W3C (Notification API)
-        core.NotificationReceived += (s, e) =>
+        EventHandler<CoreWebView2NotificationReceivedEventArgs> onNotificationReceived = (s, e) =>
         {
             NotificationManager.HandleNotificationReceived(tab, e);
         };
+        core.NotificationReceived += onNotificationReceived;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.NotificationReceived -= onNotificationReceived; } catch { }
+        });
 
         // 3.1c Menú contextual bajo demanda para "Leer texto seleccionado" (Windows SAPI local)
-        core.ContextMenuRequested += (s, e) =>
+        EventHandler<CoreWebView2ContextMenuRequestedEventArgs> onContextMenuRequested = (s, e) =>
         {
             if (tab.IsDisposed || !SettingsManager.Current.EnableReadAloud) return;
 
@@ -1619,9 +1734,14 @@ public partial class MainWindow
                 ShieldLogger.Log("READ_ALOUD_MENU_ERROR", "local", "", "ContextMenu", ex.Message);
             }
         };
+        core.ContextMenuRequested += onContextMenuRequested;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.ContextMenuRequested -= onContextMenuRequested; } catch { }
+        });
 
         // 3.2 Recuperación automática acotada si el proceso de renderizado o navegador falla inesperadamente
-        core.ProcessFailed += (s, e) =>
+        EventHandler<CoreWebView2ProcessFailedEventArgs> onProcessFailed = (s, e) =>
         {
             if (tab.IsDisposed) return;
             var win = tab.OwnerWindow ?? this;
@@ -1675,14 +1795,31 @@ public partial class MainWindow
                 });
             }
         };
+        core.ProcessFailed += onProcessFailed;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.ProcessFailed -= onProcessFailed; } catch { }
+        });
 
         // 3.3 Sincronización instantánea de iframes
-        core.FrameCreated += (s, e) =>
+        EventHandler<CoreWebView2FrameCreatedEventArgs> onFrameCreated = (s, e) =>
         {
             if (tab.IsDisposed) return;
             var frame = e.Frame;
             tab.ActiveFrames.TryAdd(frame, 0);
-            frame.Destroyed += (fs, fe) => tab.ActiveFrames.TryRemove(frame, out _);
+
+            EventHandler<CoreWebView2NavigationStartingEventArgs>? onFrameNavigationStarting = null;
+            EventHandler<object>? onFrameDestroyed = null;
+            onFrameDestroyed = (fs, fe) =>
+            {
+                tab.ActiveFrames.TryRemove(frame, out _);
+                try { frame.Destroyed -= onFrameDestroyed; } catch { }
+                if (onFrameNavigationStarting != null)
+                {
+                    try { frame.NavigationStarting -= onFrameNavigationStarting; } catch { }
+                }
+            };
+            frame.Destroyed += onFrameDestroyed;
 
             if (tab.ShieldBridge != null)
             {
@@ -1698,7 +1835,7 @@ public partial class MainWindow
 
             try
             {
-                frame.NavigationStarting += (fs, fe) =>
+                onFrameNavigationStarting = (fs, fe) =>
                 {
                     string fTabDesc = $"Tab:{tab.TabId} ({(tab.CurrentUri != null ? tab.CurrentUri.Host : "blank")})";
                     if (ShieldLogger.DiagnosticMode)
@@ -1770,6 +1907,15 @@ public partial class MainWindow
                         tab.RecordActiveSubframeHost(fUri.Host);
                     }
                 };
+                frame.NavigationStarting += onFrameNavigationStarting;
+                tab.RegisterWebViewDetachHandler(() =>
+                {
+                    try { frame.Destroyed -= onFrameDestroyed; } catch { }
+                    if (onFrameNavigationStarting != null)
+                    {
+                        try { frame.NavigationStarting -= onFrameNavigationStarting; } catch { }
+                    }
+                });
             }
             catch { }
 
@@ -1783,9 +1929,14 @@ public partial class MainWindow
                 catch { }
             }
         };
+        core.FrameCreated += onFrameCreated;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.FrameCreated -= onFrameCreated; } catch { }
+        });
 
         // Al iniciar una navegación en el frame principal, descartar subframes obsoletos y solicitudes pendientes
-        core.NavigationStarting += (s, e) =>
+        EventHandler<CoreWebView2NavigationStartingEventArgs> onResetSubframesNavigationStarting = (s, e) =>
         {
             tab.ActiveFrames.Clear();
             tab.ClearActiveSubframeHosts();
@@ -1816,17 +1967,23 @@ public partial class MainWindow
                 });
             }
         };
+        core.NavigationStarting += onResetSubframesNavigationStarting;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.NavigationStarting -= onResetSubframesNavigationStarting; } catch { }
+        });
 
         // Detección nativa de reproducción de audio para decidir si una pestaña puede suspenderse
-        core.IsDocumentPlayingAudioChanged += (s, e) =>
+        EventHandler<object> onIsDocumentPlayingAudioChanged = (s, e) =>
         {
             var win = tab.OwnerWindow ?? this;
+            if (win._isWindowClosing || tab.IsDisposed) return;
             _ = win.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
             {
-                if (tab.IsDisposed) return;
+                if (tab.IsDisposed || win._isWindowClosing) return;
                 bool isPlayingAudio = core.IsDocumentPlayingAudio;
                 tab.HasActiveMedia = isPlayingAudio;
-                if (!tab.IsSelected && (_pipWindow?.TargetTab != tab))
+                if (!tab.IsSelected && (win._pipWindow?.TargetTab != tab))
                 {
                     try
                     {
@@ -1847,9 +2004,14 @@ public partial class MainWindow
                 }
             });
         };
+        core.IsDocumentPlayingAudioChanged += onIsDocumentPlayingAudioChanged;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.IsDocumentPlayingAudioChanged -= onIsDocumentPlayingAudioChanged; } catch { }
+        });
 
         // 4. Escuchar mensajes del script inyectado
-        core.WebMessageReceived += (s, e) =>
+        EventHandler<CoreWebView2WebMessageReceivedEventArgs> onWebMessageReceived = (s, e) =>
         {
             if (tab.IsDisposed) return;
             var win = tab.OwnerWindow ?? this;
@@ -2205,8 +2367,11 @@ public partial class MainWindow
                 }
                 else if (type == "autofill_requested")
                 {
-                    // Auditoría E5: Validar origen real (e.Source) y pestaña activa antes de autocompletar
+                    // Auditoría E5 + P0: Exigir token secreto del runtime, origen real (e.Source) y pestaña activa antes de autocompletar
                     if (tab.IsIncognito || win._isGuestSession || win.IsLocked || !SettingsManager.Current.EnablePasswordManager)
+                        return;
+
+                    if (!IsAuthorizedRuntimeWebMessage(root, tab.RuntimeMessageToken, tab.ShieldBridge?.BridgeToken, e.Source))
                         return;
 
                     string actualSource = e.Source ?? string.Empty;
@@ -2234,6 +2399,9 @@ public partial class MainWindow
                 else if (type == "password_submitted")
                 {
                     if (tab.IsIncognito || win._isGuestSession || win.IsLocked || !SettingsManager.Current.EnablePasswordManager)
+                        return;
+
+                    if (!IsAuthorizedRuntimeWebMessage(root, tab.RuntimeMessageToken, tab.ShieldBridge?.BridgeToken, e.Source))
                         return;
 
                     string actualSource = e.Source ?? string.Empty;
@@ -2284,17 +2452,27 @@ public partial class MainWindow
             }
             catch { }
         };
+        core.WebMessageReceived += onWebMessageReceived;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.WebMessageReceived -= onWebMessageReceived; } catch { }
+        });
 
         // 5. Detector Multimedia de Red Bajo Demanda (inactivo cuando tab.IsMediaSnifferActive == false)
-        core.WebResourceResponseReceived += (s, e) =>
+        EventHandler<CoreWebView2WebResourceResponseReceivedEventArgs> onWebResourceResponseReceived = (s, e) =>
         {
             if (!tab.IsMediaSnifferActive || tab.IsDisposed) return;
             var win = tab.OwnerWindow ?? this;
             win.InspectNetworkMediaResponse(tab, e);
         };
+        core.WebResourceResponseReceived += onWebResourceResponseReceived;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.WebResourceResponseReceived -= onWebResourceResponseReceived; } catch { }
+        });
 
         // 6. Historial de Descargas en sesión
-        core.DownloadStarting += (s, e) =>
+        EventHandler<CoreWebView2DownloadStartingEventArgs> onDownloadStarting = (s, e) =>
         {
             try
             {
@@ -2486,21 +2664,33 @@ public partial class MainWindow
             }
             catch { }
         };
+        core.DownloadStarting += onDownloadStarting;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.DownloadStarting -= onDownloadStarting; } catch { }
+        });
 
         // Escuchar cambios de zoom en el WebView para actualizar el indicador en Omnibox
-        tab.WebView.ZoomFactorChanged += (s, e) =>
+        void OnZoomFactorChanged(object? s, object e)
         {
             var win = tab.OwnerWindow ?? this;
-            win.Dispatcher.Invoke(() =>
+            if (win._isWindowClosing || tab.IsDisposed) return;
+            _ = win.Dispatcher.BeginInvoke(() =>
             {
+                if (win._isWindowClosing || tab.IsDisposed) return;
                 if (win._activeTab == tab)
                 {
                     win.UpdateZoomIndicatorUI(showFloating: false);
                 }
             });
-        };
+        }
+        tab.WebView.ZoomFactorChanged += OnZoomFactorChanged;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { tab.WebView.ZoomFactorChanged -= OnZoomFactorChanged; } catch { }
+        });
 
-        core.NavigationStarting += (s, e) =>
+        EventHandler<CoreWebView2NavigationStartingEventArgs> onMainNavigationStarting = (s, e) =>
         {
             if (tab.IsDisposed) return;
             ReadAloudService.StopIfOwner(tab.TabId.ToString());
@@ -2519,12 +2709,19 @@ public partial class MainWindow
                 PdfStudioService.AuthorizeRemoteUrl(existingViewerTarget);
             }
 
+            void CleanupCancelledNavigation()
+            {
+                tab.PendingMainNavigationUri = null;
+                tab.ServiceWorkerWatchdog?.OnNavigationCompleted(e.NavigationId);
+            }
+
             // Redirección hacia Lex PDF Studio si el destino es un documento PDF
             if (PdfStudioService.IsPdfTarget(e.Uri))
             {
                 if (!tab.ConsumeBypassPdfRedirect(e.Uri))
                 {
                     e.Cancel = true;
+                    CleanupCancelledNavigation();
                     string viewerUrl = PdfStudioService.GetViewerUrl(e.Uri);
                     var winRef = tab.OwnerWindow ?? this;
                     _ = winRef.Dispatcher.BeginInvoke(new Action(() =>
@@ -2546,6 +2743,7 @@ public partial class MainWindow
             if (TvStudioService.IsTvShortcut(e.Uri))
             {
                 e.Cancel = true;
+                CleanupCancelledNavigation();
                 var winRef = tab.OwnerWindow ?? this;
                 _ = winRef.Dispatcher.BeginInvoke(new Action(() =>
                 {
@@ -2560,6 +2758,7 @@ public partial class MainWindow
             if (UI.Views.LexClassComingSoonDialog.IsLexClassUrl(e.Uri))
             {
                 e.Cancel = true;
+                CleanupCancelledNavigation();
                 var winRef = tab.OwnerWindow ?? this;
                 _ = winRef.Dispatcher.BeginInvoke(new Action(() =>
                 {
@@ -2581,6 +2780,7 @@ public partial class MainWindow
                         ShieldRouter.ShouldBlockUrl(targetUri, currentUri?.Host, originPolicy, CoreWebView2WebResourceContext.Document))
                     {
                         e.Cancel = true;
+                        CleanupCancelledNavigation();
                         ShieldLogger.LogForTab(tab, "NAVIGATION_CANCELLED", currentUri?.Host ?? "unknown", targetUri.AbsoluteUri, "MainFrame", "Blocked ad/malware domain on navigation", FormatTabDesc());
                         return;
                     }
@@ -2594,6 +2794,7 @@ public partial class MainWindow
                             (DateTime.UtcNow - tab.LastNewWindowRequestedTime.Value).TotalMilliseconds < 3500)
                         {
                             e.Cancel = true;
+                            CleanupCancelledNavigation();
                             ShieldLogger.LogForTab(tab, "TAB_UNDER_PREVENTED", currentUri?.Host ?? "unknown", targetUri.AbsoluteUri, "MainFrame", "Script navigation hijacked original tab after new window open", FormatTabDesc());
                             return;
                         }
@@ -2601,6 +2802,7 @@ public partial class MainWindow
                         if (ShieldRouter.ShouldBlockPopup(targetUri, currentUri, originPolicy, isFromSubframe: false, e.IsUserInitiated, out _))
                         {
                             e.Cancel = true;
+                            CleanupCancelledNavigation();
                             ShieldLogger.LogForTab(tab, "NAVIGATION_CANCELLED", currentUri?.Host ?? "unknown", targetUri.AbsoluteUri, "MainFrame", "Suspicious script-initiated cross-origin redirect", FormatTabDesc());
                             return;
                         }
@@ -2611,6 +2813,7 @@ public partial class MainWindow
                         SitePolicy.TryStripTrackingParameters(targetUri, out string cleanedUrl))
                     {
                         e.Cancel = true;
+                        CleanupCancelledNavigation();
                         ShieldLogger.LogForTab(tab, "TRACKING_PARAMS_STRIPPED", targetUri.Host, cleanedUrl, "MainFrame", "Removed tracking query parameters", FormatTabDesc());
                         var winClean = tab.OwnerWindow ?? this;
                         _ = winClean.Dispatcher.BeginInvoke(new Action(() =>
@@ -2631,10 +2834,15 @@ public partial class MainWindow
                  nextMainNavUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
             {
                 tab.PendingMainNavigationUri = nextMainNavUri;
+                tab.ServiceWorkerWatchdog?.OnNavigationStarting(e.NavigationId, nextMainNavUri);
             }
             else if (e.Cancel)
             {
-                tab.PendingMainNavigationUri = null;
+                CleanupCancelledNavigation();
+            }
+            else
+            {
+                tab.ServiceWorkerWatchdog?.OnNavigationCompleted(e.NavigationId);
             }
 
             var win = tab.OwnerWindow ?? this;
@@ -2673,16 +2881,27 @@ public partial class MainWindow
                 }
             });
         };
+        core.NavigationStarting += onMainNavigationStarting;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.NavigationStarting -= onMainNavigationStarting; } catch { }
+        });
 
-        core.FaviconChanged += (s, e) =>
+        EventHandler<object> onFaviconChanged = (s, e) =>
         {
             if (tab.IsDisposed) return;
             var win = tab.OwnerWindow ?? this;
             _ = win.UpdateTabFaviconAsync(tab);
         };
-
-        core.NavigationCompleted += (s, e) =>
+        core.FaviconChanged += onFaviconChanged;
+        tab.RegisterWebViewDetachHandler(() =>
         {
+            try { core.FaviconChanged -= onFaviconChanged; } catch { }
+        });
+
+        EventHandler<CoreWebView2NavigationCompletedEventArgs> onNavigationCompleted = (s, e) =>
+        {
+            tab.ServiceWorkerWatchdog?.OnNavigationCompleted(e.NavigationId);
             var win = tab.OwnerWindow ?? this;
             if (win._isWindowClosing || tab.IsDisposed) return;
             _ = win.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
@@ -2732,15 +2951,21 @@ public partial class MainWindow
                     HistoryManager.AddEntry(core.Source, core.DocumentTitle);
                 }
 
-                if (_pipWindow?.IsVisible == true && _pipWindow.TargetTab == tab)
+                if (win._pipWindow?.IsVisible == true && win._pipWindow.TargetTab == tab)
                     win.SetMediaProgressReporting(tab, true);
 
                 _ = win.UpdateTabFaviconAsync(tab);
                 _ = win.UpdateTranslateIndicatorUIAsync(tab);
+                win.SyncEmbeddedPdfTheme(tab, SettingsManager.Current.Theme);
             });
         };
+        core.NavigationCompleted += onNavigationCompleted;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.NavigationCompleted -= onNavigationCompleted; } catch { }
+        });
 
-        core.SourceChanged += (s, e) =>
+        EventHandler<CoreWebView2SourceChangedEventArgs> onSourceChanged = (s, e) =>
         {
             var win = tab.OwnerWindow ?? this;
             if (win._isWindowClosing || tab.IsDisposed) return;
@@ -2806,8 +3031,13 @@ public partial class MainWindow
                 }
             });
         };
+        core.SourceChanged += onSourceChanged;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.SourceChanged -= onSourceChanged; } catch { }
+        });
 
-        core.HistoryChanged += (s, e) =>
+        EventHandler<object> onHistoryChanged = (s, e) =>
         {
             var win = tab.OwnerWindow ?? this;
             _ = win.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
@@ -2821,8 +3051,13 @@ public partial class MainWindow
                 }
             });
         };
+        core.HistoryChanged += onHistoryChanged;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.HistoryChanged -= onHistoryChanged; } catch { }
+        });
 
-        core.DocumentTitleChanged += (s, e) =>
+        EventHandler<object> onDocumentTitleChanged = (s, e) =>
         {
             var win = tab.OwnerWindow ?? this;
             if (win._isWindowClosing || tab.IsDisposed) return;
@@ -2856,16 +3091,26 @@ public partial class MainWindow
                 }
             });
         };
+        core.DocumentTitleChanged += onDocumentTitleChanged;
+        tab.RegisterWebViewDetachHandler(() =>
+        {
+            try { core.DocumentTitleChanged -= onDocumentTitleChanged; } catch { }
+        });
     }
 
     private async Task UpdateTabFaviconAsync(BrowserTab tab)
     {
         if (tab?.WebView?.CoreWebView2 == null || tab.IsDisposed) return;
+        var ownerWin = tab.OwnerWindow ?? this;
+        if (ownerWin._isWindowClosing) return;
         try
         {
             if (tab.IsNewTab || string.IsNullOrWhiteSpace(tab.Url) || tab.Url == "about:blank")
             {
-                Dispatcher.Invoke(() => tab.FaviconImage = null);
+                _ = ownerWin.Dispatcher.BeginInvoke(() =>
+                {
+                    if (!tab.IsDisposed) tab.FaviconImage = null;
+                });
                 return;
             }
 
@@ -2889,9 +3134,10 @@ public partial class MainWindow
                 try { stream.Dispose(); } catch { }
             }
 
-            if (icon != null && !tab.IsDisposed)
+            var currentOwner = tab.OwnerWindow ?? ownerWin;
+            if (icon != null && !tab.IsDisposed && !currentOwner._isWindowClosing)
             {
-                Dispatcher.Invoke(() =>
+                _ = currentOwner.Dispatcher.BeginInvoke(() =>
                 {
                     if (!tab.IsDisposed)
                     {
@@ -2982,7 +3228,8 @@ public partial class MainWindow
             }
 
             _activeTab = tab;
-            if (PopupAutofillPicker != null) PopupAutofillPicker.IsOpen = false;
+            CloseOpenToolbarPopups();
+            if (PopupZoomWidget != null) PopupZoomWidget.IsOpen = false;
 
             if (tab?.WebView != null)
             {
@@ -3034,16 +3281,20 @@ public partial class MainWindow
                 });
             }
 
-            if (tab != null && tab.IsLazyLoaded && !string.IsNullOrWhiteSpace(tab.Url))
+            if (tab != null && (tab.IsLazyLoaded || tab.WebView?.CoreWebView2 == null) && !string.IsNullOrWhiteSpace(tab.Url) && !tab.IsLazyInitInProgress)
             {
-                tab.IsLazyLoaded = false;
                 if (tab.WebView?.CoreWebView2 != null)
                 {
+                    tab.IsLazyLoaded = false;
                     // Auditoría L7: Redirigir PDFs restaurados perezosamente por PdfStudioService
                     string navTarget = PdfStudioService.IsPdfTarget(tab.Url)
                         ? PdfStudioService.GetViewerUrl(tab.Url)
                         : tab.Url;
                     tab.WebView.CoreWebView2.Navigate(navTarget);
+                }
+                else
+                {
+                    _ = EnsureDeferredTabInitializedAndNavigateAsync(tab);
                 }
             }
 
@@ -3268,7 +3519,7 @@ public partial class MainWindow
             {
                 PillTranslateIndicator.Visibility = Visibility.Visible;
                 TxtTranslateAction.Text = "Original";
-                PillTranslateIndicator.Background = s_translateActiveBgBrush;
+                PillTranslateIndicator.Background = TryFindResource("PanelInfoPillBg") as Brush ?? s_translateActiveBgBrush;
                 PillTranslateIndicator.ToolTip = "Página traducida (clic para cambiar idioma o restaurar)";
                 return;
             }
@@ -3278,7 +3529,7 @@ public partial class MainWindow
             bool isForeign = !string.IsNullOrEmpty(lang) && !lang.StartsWith(preferredLang, StringComparison.OrdinalIgnoreCase);
             PillTranslateIndicator.Visibility = isForeign ? Visibility.Visible : Visibility.Collapsed;
             TxtTranslateAction.Text = "Traducir";
-            PillTranslateIndicator.Background = s_translateDefaultBgBrush;
+            PillTranslateIndicator.Background = TryFindResource("UtilityBtnBg") as Brush ?? s_translateDefaultBgBrush;
             PillTranslateIndicator.ToolTip = string.IsNullOrEmpty(lang) ? "Traducir esta página" : $"Traducir página ({lang.ToUpperInvariant()})";
         }
         catch
@@ -3290,7 +3541,7 @@ public partial class MainWindow
     private void PillTranslate_Click(object sender, RoutedEventArgs e)
     {
         if (_activeTab?.WebView?.CoreWebView2 == null || _activeTab.IsDisposed) return;
-        PopupTranslate.IsOpen = !PopupTranslate.IsOpen;
+        ToggleToolbarPopup(PopupTranslate);
     }
 
     private void BtnCloseTranslatePopup_Click(object sender, RoutedEventArgs e)
@@ -3308,8 +3559,12 @@ public partial class MainWindow
         if (translated)
         {
             TxtTranslateAction.Text = "Original";
-            PillTranslateIndicator.Background = s_translateActiveBgBrush;
+            PillTranslateIndicator.Background = TryFindResource("PanelInfoPillBg") as Brush ?? s_translateActiveBgBrush;
             ShowToast($"🌐 Traduciendo página a {targetLang.ToUpperInvariant()}... Clic para opciones.");
+        }
+        else
+        {
+            ShowToast("⚠️ Este sitio restringe scripts de traducción (CSP).");
         }
     }
 
@@ -3320,7 +3575,7 @@ public partial class MainWindow
 
         await TranslationService.RestoreOriginalAsync(_activeTab.WebView.CoreWebView2);
         TxtTranslateAction.Text = "Traducir";
-        PillTranslateIndicator.Background = s_translateDefaultBgBrush;
+        PillTranslateIndicator.Background = TryFindResource("UtilityBtnBg") as Brush ?? s_translateDefaultBgBrush;
         ShowToast("Página restaurada al idioma original.");
     }
 
@@ -3655,11 +3910,17 @@ public partial class MainWindow
             double scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
             newWin.Left = (pt.x / scaleX) - 140;
             newWin.Top = (pt.y / scaleY) - 18;
+            var workArea = UI.WindowScreenHelper.GetWorkAreaForDipPoint(newWin.Left + newWin.Width * 0.5, newWin.Top + newWin.Height * 0.5, this);
+            newWin.Left = Math.Clamp(newWin.Left, workArea.Left, Math.Max(workArea.Left, workArea.Right - newWin.Width));
+            newWin.Top = Math.Clamp(newWin.Top, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - newWin.Height));
         }
         else
         {
-            newWin.Left = (WindowState == WindowState.Maximized ? 80 : Left + 36);
-            newWin.Top = (WindowState == WindowState.Maximized ? 60 : Top + 36);
+            var workArea = UI.WindowScreenHelper.GetWorkAreaForWindow(this);
+            double targetLeft = WindowState == WindowState.Maximized ? workArea.Left + 80 : Left + 36;
+            double targetTop = WindowState == WindowState.Maximized ? workArea.Top + 60 : Top + 36;
+            newWin.Left = Math.Clamp(targetLeft, workArea.Left, Math.Max(workArea.Left, workArea.Right - newWin.Width));
+            newWin.Top = Math.Clamp(targetTop, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - newWin.Height));
         }
 
         newWin.Show();
@@ -3728,16 +3989,12 @@ public partial class MainWindow
     {
         if (BorderCurrentTabBookmark == null || TxtCurrentTabBookmarkIcon == null || TxtCurrentTabBookmarkTitle == null) return;
 
-        var defaultBorder = TryFindResource("BorderDark") as Brush ?? s_bookmarkDefaultBorderBrush;
-        var defaultBg = TryFindResource("BookmarkItemBg") as Brush ?? s_bookmarkDefaultBgBrush;
-        var mutedFg = TryFindResource("TextMuted") as Brush ?? s_bookmarkNormalIconBrush;
-
         if (_activeTab == null || string.IsNullOrWhiteSpace(_activeTab.Url) || _activeTab.IsNewTab)
         {
-            BorderCurrentTabBookmark.BorderBrush = defaultBorder;
-            BorderCurrentTabBookmark.Background = defaultBg;
+            BorderCurrentTabBookmark.SetResourceReference(Border.BorderBrushProperty, "BorderDark");
+            BorderCurrentTabBookmark.SetResourceReference(Border.BackgroundProperty, "BookmarkItemBg");
             TxtCurrentTabBookmarkIcon.Text = "＋";
-            TxtCurrentTabBookmarkIcon.Foreground = TryFindResource("TextMuted") as Brush ?? s_bookmarkMutedIconBrush;
+            TxtCurrentTabBookmarkIcon.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
             TxtCurrentTabBookmarkTitle.Text = "Anclar página";
             return;
         }
@@ -3746,18 +4003,18 @@ public partial class MainWindow
 
         if (isBookmarked)
         {
-            BorderCurrentTabBookmark.BorderBrush = TryFindResource("AccentColor") as Brush ?? defaultBorder;
-            BorderCurrentTabBookmark.Background = TryFindResource("BookmarkActiveBg") as Brush ?? s_bookmarkActiveBgBrush;
+            BorderCurrentTabBookmark.SetResourceReference(Border.BorderBrushProperty, "AccentColor");
+            BorderCurrentTabBookmark.SetResourceReference(Border.BackgroundProperty, "BookmarkActiveBg");
             TxtCurrentTabBookmarkIcon.Text = "★";
-            TxtCurrentTabBookmarkIcon.Foreground = TryFindResource("AccentHover") as Brush ?? mutedFg;
+            TxtCurrentTabBookmarkIcon.SetResourceReference(TextBlock.ForegroundProperty, "AccentHover");
             TxtCurrentTabBookmarkTitle.Text = string.IsNullOrWhiteSpace(_activeTab.Title) ? "Anclado" : _activeTab.Title;
         }
         else
         {
-            BorderCurrentTabBookmark.BorderBrush = defaultBorder;
-            BorderCurrentTabBookmark.Background = defaultBg;
+            BorderCurrentTabBookmark.SetResourceReference(Border.BorderBrushProperty, "BorderDark");
+            BorderCurrentTabBookmark.SetResourceReference(Border.BackgroundProperty, "BookmarkItemBg");
             TxtCurrentTabBookmarkIcon.Text = "＋";
-            TxtCurrentTabBookmarkIcon.Foreground = mutedFg;
+            TxtCurrentTabBookmarkIcon.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
             TxtCurrentTabBookmarkTitle.Text = string.IsNullOrWhiteSpace(_activeTab.Title) ? "Anclar página" : $"Anclar {_activeTab.Title}";
         }
     }
@@ -3906,6 +4163,8 @@ public partial class MainWindow
         _preFullScreenZoomByTab.Remove(tabToClose);
         tabToClose.CorsUnlocker?.Dispose();
         tabToClose.CorsUnlocker = null;
+        tabToClose.ServiceWorkerWatchdog?.Dispose();
+        tabToClose.ServiceWorkerWatchdog = null;
         tabToClose.ClearDetectedMedia();
         tabToClose.ActiveFrames.Clear();
         tabToClose.RecentReloadTimesUtc.Clear();
@@ -3975,6 +4234,7 @@ public partial class MainWindow
             BrowserContainer.Children.Remove(tabToClose.WebView);
         }
 
+        tabToClose.DetachWebViewHandlers();
         _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
         {
             try { tabToClose.WebView?.Dispose(); } catch { }
@@ -4020,10 +4280,13 @@ public partial class MainWindow
         {
             int targetIndex = Tabs.IndexOf(tab) + 1;
             var duplicated = await AddNewTabAsync(tab.Url, isIncognito: tab.IsIncognito, insertIndex: targetIndex);
+            if (duplicated == null) return;
 
             if (tab.IsPinned)
             {
                 duplicated.PinMode = tab.PinMode;
+                UpdateTabWidths();
+                ScheduleSessionSave();
             }
         }, "MenuDuplicateTab_Click");
     }

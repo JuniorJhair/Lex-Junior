@@ -14,7 +14,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         WindowStartupLocation="CenterOwner"
-        Icon="pack://application:,,,/Assets/logo.png">
+        Icon="pack://application:,,,/LexBrowser;component/Assets/logo.png">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="42" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0"/>
@@ -115,7 +115,7 @@
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border CornerRadius="6" Width="22" Height="22" Margin="0,0,9,0" ClipToBounds="True">
-                        <Image Source="pack://application:,,,/Assets/logo.png" Stretch="UniformToFill"/>
+                        <Image Source="pack://application:,,,/LexBrowser;component/Assets/logo.png" Stretch="UniformToFill"/>
                     </Border>
                     <TextBlock Text="LEX JUNIOR · Privacidad y seguridad" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource PanelTextStrong}" VerticalAlignment="Center"/>
                 </StackPanel>

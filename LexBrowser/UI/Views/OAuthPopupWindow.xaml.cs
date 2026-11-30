@@ -17,6 +17,7 @@ namespace LexBrowser.UI.Views;
 public partial class OAuthPopupWindow : Window
 {
     private readonly bool _isIncognito;
+    private readonly string _runtimeToken = Guid.NewGuid().ToString("N");
     private CoreWebView2? _popupCore;
     private string? _oauthAutofillSourceUrl;
     public event Action<string, string, string>? PasswordSubmittedInPopup;
@@ -25,6 +26,7 @@ public partial class OAuthPopupWindow : Window
     {
         _isIncognito = isIncognito;
         InitializeComponent();
+        UpdateThemeStyles(SettingsManager.Current?.Theme);
 
         if (!string.IsNullOrWhiteSpace(initialUrl))
         {
@@ -40,6 +42,9 @@ public partial class OAuthPopupWindow : Window
             Height = requestedHeight.Value;
         }
     }
+
+    public void UpdateThemeStyles(string? theme = null)
+        => BrowserThemeManager.ApplyThemeToWindow(this, theme);
 
     public async Task<CoreWebView2> InitializePopupCoreAsync()
     {
@@ -61,7 +66,7 @@ public partial class OAuthPopupWindow : Window
         // Inyectar captura pasiva de contraseñas por si el usuario escribe su cuenta en la ventana emergente
         try
         {
-            await core.AddScriptToExecuteOnDocumentCreatedAsync(PasswordManager.InjectedPasswordScript);
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(PasswordManager.BuildInjectedPasswordScript(_runtimeToken));
         }
         catch { }
 
@@ -110,6 +115,8 @@ public partial class OAuthPopupWindow : Window
 
                 using var doc = System.Text.Json.JsonDocument.Parse(raw);
                 var root = doc.RootElement;
+                if (!MainWindow.IsAuthorizedRuntimeWebMessage(root, _runtimeToken, messageSource: actualSource))
+                    return;
                 if (!root.TryGetProperty("type", out var tProp)) return;
                 string msgType = tProp.GetString() ?? "";
 

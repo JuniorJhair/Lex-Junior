@@ -153,14 +153,12 @@ public partial class MainWindow : Window
             HideToast();
             HideFullScreenExitPopupImmediate();
             CloseSnapLayoutsPopupImmediate();
-            if (PopupOmniboxSuggestions != null && PopupOmniboxSuggestions.IsOpen)
-                PopupOmniboxSuggestions.IsOpen = false;
+            CloseOpenToolbarPopups();
         };
         LocationChanged += (_, _) =>
         {
             CloseSnapLayoutsPopupImmediate();
-            if (PopupOmniboxSuggestions != null && PopupOmniboxSuggestions.IsOpen)
-                PopupOmniboxSuggestions.IsOpen = false;
+            CloseOpenToolbarPopups();
         };
         StateChanged += (_, _) =>
         {
@@ -168,6 +166,7 @@ public partial class MainWindow : Window
             {
                 HideToast();
                 HideFullScreenExitPopupImmediate();
+                CloseOpenToolbarPopups();
             }
         };
 
@@ -610,7 +609,8 @@ public partial class MainWindow : Window
                 var validTabs = Tabs
                     .Where(t => !t.IsIncognito && !t.IsDisposed && !string.IsNullOrWhiteSpace(t.Url) &&
                                 !t.Url.StartsWith("data:", StringComparison.OrdinalIgnoreCase) &&
-                                t.Url != "about:blank" && !t.IsNewTab)
+                                t.Url != "about:blank" && !t.IsNewTab &&
+                                !LexClassStudioService.IsClassUrl(t.Url))
                     .ToList();
 
                 int activeIdx = _activeTab != null ? validTabs.IndexOf(_activeTab) : 0;
@@ -698,7 +698,9 @@ public partial class MainWindow : Window
             }
             catch { }
 
-            if (remainingWindows == 0)
+            if (remainingWindows == 0 &&
+                Application.Current != null &&
+                Application.Current.ShutdownMode != ShutdownMode.OnExplicitShutdown)
             {
                 try { ReadAloudService.Dispose(); } catch { }
                 try { SingleInstanceIpc.Release(); } catch { }
@@ -735,10 +737,21 @@ public partial class MainWindow : Window
                     var item = savedSession.Tabs[i];
                     bool isActive = (i == activeIndex && string.IsNullOrWhiteSpace(launchUrl));
 
-                    var tab = await AddNewTabAsync(item.Url, isIncognito: false, skipInitialNavigate: !isActive, bypassLockCheck: true);
+                    var tab = await AddNewTabAsync(
+                        item.Url,
+                        isIncognito: false,
+                        skipInitialNavigate: !isActive,
+                        bypassLockCheck: true,
+                        deferWebViewInit: !isActive);
+                    if (tab == null) continue;
                     if (!string.IsNullOrWhiteSpace(item.Title))
                     {
                         tab.Title = item.Title;
+                    }
+                    if (!isActive)
+                    {
+                        tab.IsLazyLoaded = true;
+                        tab.FaviconImage = FaviconService.GetCachedFavicon(item.Url);
                     }
                     if (item.IsPinned)
                     {
@@ -991,7 +1004,7 @@ public partial class MainWindow : Window
 
         // Mostrar / Ocultar Barra de Accesos Directos (en Modo Invitado siempre mostramos el banner de invitado)
         bool showBar = s.ShowBookmarksBar || _isGuestSession;
-        RowBookmarksBar.Height = showBar ? new GridLength(34) : new GridLength(0);
+        RowBookmarksBar.Height = _isGuestSession ? GridLength.Auto : (showBar ? new GridLength(34) : new GridLength(0));
         RowBookmarksGrid.Visibility = showBar ? Visibility.Visible : Visibility.Collapsed;
         if (BorderGuestSessionBanner != null)
         {
@@ -1040,7 +1053,8 @@ public partial class MainWindow : Window
             Foreground = fgBrush;
         }
 
-        // Refrescar cualquier pestaña que esté en Nueva Pestaña (lex://newtab)
+        // Refrescar cualquier pestaña que esté en Nueva Pestaña (lex://newtab) o Lex PDF Studio
+        string resolvedTheme = BrowserThemeManager.NormalizeTheme(theme ?? SettingsManager.Current.Theme);
         foreach (var tab in Tabs)
         {
             if (tab.IsNewTab && !tab.IsDisposed && tab.WebView?.CoreWebView2 != null)
@@ -1051,13 +1065,67 @@ public partial class MainWindow : Window
                 }
                 catch { }
             }
+            else
+            {
+                SyncEmbeddedPdfTheme(tab, resolvedTheme);
+            }
         }
 
         UpdateShieldBadgeText();
         UpdateVolumeBoosterUI();
         UpdateMediaSnifferUI();
+        UpdateDirectDownloadToggleUI();
+        RefreshDownloadsPopupUI();
+        RenderNotificationCenterItems();
         UpdateCurrentTabBookmarkUI();
         UpdateTabWidths();
+    }
+
+    internal void SyncEmbeddedPdfTheme(BrowserTab? tab, string? theme)
+    {
+        if (tab == null || tab.IsDisposed || tab.WebView?.CoreWebView2 == null)
+            return;
+
+        string source = tab.WebView.CoreWebView2.Source ?? string.Empty;
+        string normalized = BrowserThemeManager.NormalizeTheme(theme ?? SettingsManager.Current.Theme);
+        string webTheme = string.Equals(normalized, BrowserThemeManager.Light, StringComparison.OrdinalIgnoreCase)
+            ? "light"
+            : (string.Equals(normalized, BrowserThemeManager.Classic, StringComparison.OrdinalIgnoreCase) ? "classic" : "dark");
+
+        if (LexBrowser.Core.Pdf.PdfStudioService.IsInternalViewerPage(source))
+        {
+            string themeArg = System.Text.Json.JsonSerializer.Serialize(normalized);
+            try
+            {
+                _ = tab.WebView.CoreWebView2.ExecuteScriptAsync(
+                    $"window.__lexSetPdfTheme && window.__lexSetPdfTheme({themeArg});");
+            }
+            catch { }
+            return;
+        }
+
+        if (LexBrowser.Core.Tv.TvStudioService.IsTvUrl(source))
+        {
+            string webArg = System.Text.Json.JsonSerializer.Serialize(webTheme);
+            try
+            {
+                _ = tab.WebView.CoreWebView2.ExecuteScriptAsync(
+                    $"window.LexTheme && window.LexTheme.set({webArg}, true);");
+            }
+            catch { }
+            return;
+        }
+
+        if (source.StartsWith("https://class.lex.local/", StringComparison.OrdinalIgnoreCase))
+        {
+            string webArg = System.Text.Json.JsonSerializer.Serialize(webTheme);
+            try
+            {
+                _ = tab.WebView.CoreWebView2.ExecuteScriptAsync(
+                    $"(function(){{ if (window.__lexSetLexClassTheme) window.__lexSetLexClassTheme({webArg}); else if (document.documentElement) document.documentElement.setAttribute('data-theme', {webArg}); }})();");
+            }
+            catch { }
+        }
     }
 
     private Action? _toastActionCallback;
@@ -1137,11 +1205,46 @@ public partial class MainWindow : Window
         yield return PopupVolumeBooster;
         yield return PopupMediaSniffer;
         yield return PopupNotifications;
+        yield return PopupNotificationPermission;
         yield return PopupTranslate;
         yield return PopupOmniboxSuggestions;
         yield return PopupZoomWidget;
         yield return PopupAutofillPicker;
+        yield return PopupSavePassword;
         yield return PopupSnapLayouts;
+    }
+
+    private readonly Dictionary<System.Windows.Controls.Primitives.Popup, long> _toolbarPopupClosedTicks = new();
+
+    private void HookToolbarPopupCloseGuard(System.Windows.Controls.Primitives.Popup? popup)
+    {
+        if (popup == null || _toolbarPopupClosedTicks.ContainsKey(popup)) return;
+        _toolbarPopupClosedTicks[popup] = 0;
+        popup.Closed += (_, _) => _toolbarPopupClosedTicks[popup] = Environment.TickCount64;
+    }
+
+    internal bool ToggleToolbarPopup(System.Windows.Controls.Primitives.Popup? target, Action? beforeOpen = null)
+    {
+        if (target == null) return false;
+        HookToolbarPopupCloseGuard(target);
+
+        if (target.IsOpen)
+        {
+            target.IsOpen = false;
+            return false;
+        }
+
+        if (_toolbarPopupClosedTicks.TryGetValue(target, out long closedAt) &&
+            closedAt > 0 &&
+            (Environment.TickCount64 - closedAt) < 250)
+        {
+            return false;
+        }
+
+        CloseOpenToolbarPopups();
+        beforeOpen?.Invoke();
+        target.IsOpen = true;
+        return true;
     }
 
     internal bool HasOpenToolbarPopups()
@@ -1263,6 +1366,11 @@ public partial class MainWindow : Window
 
         if (key == Key.Escape && modifiers == ModifierKeys.None)
         {
+            if (TxtUrl != null && TxtUrl.IsKeyboardFocusWithin && PopupOmniboxSuggestions != null && PopupOmniboxSuggestions.IsOpen)
+            {
+                return false;
+            }
+
             bool hasPopups = HasOpenToolbarPopups();
             bool shouldExitFs = ShouldExitFullScreenOnEscape(
                 _fullScreenChromeActive || _pendingBrowserFullScreenEnter,
@@ -1471,8 +1579,8 @@ public partial class MainWindow : Window
         {
             RunShortcutAction(deferWindowMutations, () =>
             {
-                TxtUrl.Focus();
-                TxtUrl.SelectAll();
+                TxtUrl?.Focus();
+                TxtUrl?.SelectAll();
             });
             return true;
         }
@@ -1480,6 +1588,7 @@ public partial class MainWindow : Window
         // 10. Ctrl + ,: Abrir Configuración
         if (modifiers == ModifierKeys.Control && key == Key.OemComma)
         {
+            if (isRepeat || !AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
             RunShortcutAction(deferWindowMutations, () => OpenSettings("General"));
             return true;
         }
@@ -1487,14 +1596,23 @@ public partial class MainWindow : Window
         // 10.1 Ctrl + H: Abrir Historial de Navegación y Limpieza
         if (modifiers == ModifierKeys.Control && key == Key.H)
         {
+            if (isRepeat || !AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
             RunShortcutAction(deferWindowMutations, OpenHistory);
             return true;
         }
 
-        // 10.1b Ctrl + J: Abrir Historial de Descargas
+        // 10.1b Ctrl + J: Abrir Historial de Descargas rápido; Ctrl + Shift + J: Vista completa
+        if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.J)
+        {
+            if (isRepeat || !AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
+            RunShortcutAction(deferWindowMutations, OpenDownloadsWindow);
+            return true;
+        }
+
         if (modifiers == ModifierKeys.Control && key == Key.J)
         {
-            RunShortcutAction(deferWindowMutations, OpenDownloadsPopup);
+            if (isRepeat || !AcceptShortcutOnce(key, modifiers, isRepeat)) return true;
+            RunShortcutAction(deferWindowMutations, () => OpenDownloadsPopup(fromKeyboardShortcut: true));
             return true;
         }
 
@@ -1506,14 +1624,14 @@ public partial class MainWindow : Window
         }
 
         // 10.3 Ctrl + +: Aumentar zoom
-        if (modifiers == ModifierKeys.Control && (key == Key.OemPlus || key == Key.Add || key == Key.Oem1 || key == Key.Oem6))
+        if (modifiers == ModifierKeys.Control && (key == Key.OemPlus || key == Key.Add))
         {
             RunShortcutAction(deferWindowMutations, ZoomIn);
             return true;
         }
 
         // 10.4 Ctrl + -: Reducir zoom
-        if (modifiers == ModifierKeys.Control && (key == Key.OemMinus || key == Key.Subtract || key == Key.OemQuestion || key == Key.OemPeriod))
+        if (modifiers == ModifierKeys.Control && (key == Key.OemMinus || key == Key.Subtract))
         {
             RunShortcutAction(deferWindowMutations, ZoomOut);
             return true;

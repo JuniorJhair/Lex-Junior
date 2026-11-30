@@ -147,7 +147,7 @@ public static class NotificationManager
             DisplayHost = displayHost,
             Title = cleanTitle,
             Body = cleanBody,
-            IconUrl = notif.IconUri,
+            IconUrl = SanitizeIconUri(notif.IconUri),
             RequiresInteraction = notif.RequiresInteraction,
             ReceivedAt = DateTime.UtcNow,
             IsRead = false
@@ -159,11 +159,11 @@ public static class NotificationManager
             lock (_historyLock)
             {
                 _history.Insert(0, item);
-                if (_history.Count > MaxHistoryItems)
+                while (_history.Count > MaxHistoryItems)
                 {
                     _history.RemoveAt(_history.Count - 1);
                 }
-                _unreadCount++;
+                RecalculateUnreadCountLocked();
             }
         }
 
@@ -212,12 +212,44 @@ public static class NotificationManager
         }
     }
 
+    internal static void AddHistoryEntryForTest(NotificationItem item)
+    {
+        lock (_historyLock)
+        {
+            _history.Insert(0, item);
+            RecalculateUnreadCountLocked();
+        }
+    }
+
     public static int GetUnreadCount()
     {
         lock (_historyLock)
         {
             return _unreadCount;
         }
+    }
+
+    private static void RecalculateUnreadCountLocked()
+    {
+        int count = 0;
+        foreach (var entry in _history)
+        {
+            if (!entry.IsRead) count++;
+        }
+        _unreadCount = count;
+    }
+
+    private static string SanitizeIconUri(string? iconUri)
+    {
+        if (string.IsNullOrWhiteSpace(iconUri)) return string.Empty;
+        string trimmed = iconUri.Trim();
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+            (uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+             uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        {
+            return uri.AbsoluteUri;
+        }
+        return string.Empty;
     }
 
     public static void MarkAllAsRead()
@@ -228,7 +260,7 @@ public static class NotificationManager
             {
                 item.IsRead = true;
             }
-            _unreadCount = 0;
+            RecalculateUnreadCountLocked();
         }
         OnNotificationsChanged?.Invoke();
     }
@@ -238,7 +270,7 @@ public static class NotificationManager
         lock (_historyLock)
         {
             _history.Clear();
-            _unreadCount = 0;
+            RecalculateUnreadCountLocked();
         }
         OnNotificationsChanged?.Invoke();
     }
@@ -250,8 +282,8 @@ public static class NotificationManager
             var item = _history.FirstOrDefault(x => x.Id == id);
             if (item != null)
             {
-                if (!item.IsRead && _unreadCount > 0) _unreadCount--;
                 _history.Remove(item);
+                RecalculateUnreadCountLocked();
             }
         }
         OnNotificationsChanged?.Invoke();

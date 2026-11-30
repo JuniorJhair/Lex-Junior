@@ -15,13 +15,30 @@ public partial class LexPlayerSetupDialog : Window
     public LexPlayerSetupDialog()
     {
         InitializeComponent();
+        UpdateThemeStyles(SettingsManager.Current?.Theme);
         if (LexPlayerLauncher.FindLocalPlayerSetupExe() != null)
         {
             BtnInstall.Content = "🚀 Sí, instalar Lex Player ahora";
             TxtStatus.Text = "Instalador ya disponible localmente. ¿Deseas abrir el asistente de instalación?";
         }
         Closing += (_, _) => _cts?.Cancel();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                if (_isWorking)
+                {
+                    _cts?.Cancel();
+                    return;
+                }
+                Close();
+            }
+        };
     }
+
+    public void UpdateThemeStyles(string? theme = null)
+        => BrowserThemeManager.ApplyThemeToWindow(this, theme);
 
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {

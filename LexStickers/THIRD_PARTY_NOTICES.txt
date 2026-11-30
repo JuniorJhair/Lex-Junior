@@ -1,0 +1,50 @@
+================================================================================
+LEXSTICKER - AVISOS DE TERCEROS Y LICENCIAS DE CODIGO ABIERTO
+================================================================================
+Modulo:     LexSticker (Web Frontend + Node.js API Server)
+Creador:    Junior Pacherrez
+Copyright:  Copyright (c) 2026 Junior Pacherrez
+Repositorio: https://github.com/JuniorJhair/Lex-Junior
+
+Este directorio agrupa el modulo cliente web (`LexStickers/web`) y servidor auxiliar
+(`LexStickers/server`) para recorte de media en 512x512 y envio opcional por WhatsApp.
+
+--------------------------------------------------------------------------------
+A. DEPENDENCIAS DE SERVIDOR (`LexStickers/server/package.json`)
+--------------------------------------------------------------------------------
+1. @whiskeysockets/baileys
+   Licencia: MIT License
+   Uso: Conexion opcional al protocolo WhatsApp Web mediante enlace QR / codigo.
+
+2. @wppconnect/wa-proto
+   Licencia: Apache License, Version 2.0
+
+3. express (^4.21.2), cors (^2.8.5), multer (^1.4.5-lts.2), pino (^9.6.0), qrcode (^1.5.4)
+   Licencia: MIT License (cada paquete con su copyright original en node_modules).
+
+4. yt-dlp-wrap (^2.3.12)
+   Licencia: MIT License
+   Nota: Ejecuta binarios de yt-dlp (Unlicense / dominio publico) si el usuario
+         los instala o descarga explicitamente para fuentes externas.
+
+5. ffmpeg-static (^5.2.0) y FFmpeg del sistema (Dockerfile / servidor)
+   Licencia de ffmpeg-static (wrapper npm): MIT License.
+   Licencia de FFmpeg (binario compilado): GNU LGPL v2.1+ o GNU GPL v2+/v3+
+   segun los codecs habilitados en la compilacion (e.g. libwebp / libx264 / libvpx).
+   En distribuciones basadas en contenedor/Debian que instalen `ffmpeg` o redistribuyan
+   el binario estatico GPL de `ffmpeg-static`, deben mantenerse intactos los avisos GPL/LGPL
+   correspondientes y la oferta de codigo fuente de FFmpeg (`https://ffmpeg.org/`).
+
+--------------------------------------------------------------------------------
+B. DEPENDENCIAS DE FRONTEND (`LexStickers/web/package.json`)
+--------------------------------------------------------------------------------
+1. react (^18.3.1), react-dom (^18.3.1) - MIT License (Meta Platforms, Inc. and affiliates)
+2. lucide-react (^0.469.0) - ISC License (Lucide Contributors)
+3. vite (^6.0.3), @vitejs/plugin-react (^4.3.4) - MIT License (devDependencies)
+
+--------------------------------------------------------------------------------
+EXENCION DE RESPONSABILIDAD
+--------------------------------------------------------------------------------
+LexSticker se proporciona "TAL CUAL" ("AS IS"), sin afiliacion ni respaldo oficial
+de WhatsApp LLC / Meta Platforms, Inc. El usuario es responsable del cumplimiento
+de los terminos del servicio y derechos de autor de los medios procesados.

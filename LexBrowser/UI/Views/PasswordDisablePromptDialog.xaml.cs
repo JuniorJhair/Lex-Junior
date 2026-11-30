@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using LexBrowser.Core;
 
 namespace LexBrowser.UI.Views;
@@ -17,6 +18,15 @@ public partial class PasswordDisablePromptDialog : Window
     public PasswordDisablePromptDialog()
     {
         InitializeComponent();
+        BrowserThemeManager.ApplyThemeToWindow(this, SettingsManager.Current?.Theme);
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                BtnCancel_Click(this, e);
+            }
+        };
         int count = PasswordManager.Store.GetTotalCount();
         TxtSavedCountInfo.Text = count == 1
             ? "Tienes 1 contraseña guardada en tu bóveda cifrada."

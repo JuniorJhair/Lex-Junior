@@ -1160,21 +1160,20 @@ public sealed class TvXtreamService : IDisposable
         conn = store.GetConnection(connId);
         creds = conn != null ? store.GetCredentials(connId) : null;
 
-        // Respaldo: si connId quedó huérfano por una reimportación previa, usar la primera conexión activa con credenciales.
-        if (conn == null || creds == null ||
-            string.IsNullOrWhiteSpace(creds.Username) ||
-            string.IsNullOrWhiteSpace(creds.Password))
+        // Respaldo acotado: únicamente cuando el connId ni siquiera existe en la tienda (entrada huérfana) y existe exactamente una conexión válida.
+        if (conn == null)
         {
-            foreach (var candidate in store.GetSummaries())
+            var summaries = store.GetSummaries();
+            if (summaries.Count == 1)
             {
-                var cCreds = store.GetCredentials(candidate.Id);
+                var single = summaries[0];
+                var cCreds = store.GetCredentials(single.Id);
                 if (cCreds != null &&
                     !string.IsNullOrWhiteSpace(cCreds.Username) &&
                     !string.IsNullOrWhiteSpace(cCreds.Password))
                 {
-                    conn = store.GetConnection(candidate.Id);
+                    conn = store.GetConnection(single.Id);
                     creds = cCreds;
-                    break;
                 }
             }
         }

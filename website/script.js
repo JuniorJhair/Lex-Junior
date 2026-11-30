@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// LEX JUNIOR BROWSER v2.8.5 — MULTI-ROUTE WEBSITE & INTERACTIVE SIMULATOR
+// LEX JUNIOR BROWSER v2.8.7 — MULTI-ROUTE WEBSITE & INTERACTIVE SIMULATOR
 // ═══════════════════════════════════════════════════════════════════════════
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -9,13 +9,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const navLinksContainer = document.getElementById('nav-links');
 
   const routeTitles = {
-    'inicio': 'Lex Junior Browser v2.8.5 — Navegador Privado, Rápido y Cero Telemetría',
-    'funciones': 'Funciones y Perfiles de Privacidad A/B/C — Lex Junior Browser v2.8.5',
+    'inicio': 'Lex Junior Browser v2.8.7 — Navegador Privado, Rápido y Sin Telemetría Propia',
+    'funciones': 'Funciones y Perfiles de Privacidad A/B/C — Lex Junior Browser v2.8.7',
     'lex-sticker': 'LexSticker — Estudio de Stickers con Audio para WhatsApp',
     'lex-class': 'Lex Junior Class — Academia Interactiva en Lex Junior',
-    'documentacion': 'Documentación Oficial y Manual Técnico — Lex Junior Browser v2.8.5',
-    'faq': 'Preguntas y Respuestas (FAQ) — Lex Junior Browser v2.8.5',
-    'novedades': 'Novedades y Changelog v2.8.5 — Lex Junior Browser'
+    'documentacion': 'Documentación Oficial y Manual Técnico — Lex Junior Browser v2.8.7',
+    'faq': 'Preguntas y Respuestas (FAQ) — Lex Junior Browser v2.8.7',
+    'novedades': 'Novedades y Changelog v2.8.7 — Lex Junior Browser'
   };
 
   const normalizeRoute = (rawHash) => {
@@ -125,13 +125,13 @@ document.addEventListener('DOMContentLoaded', () => {
       icon: '🎓',
       title: 'Lex Junior Class — Universo de Mundos',
       url: 'https://class.lex.local/index.html',
-      ads: '100 % Local · 0 Telemetría'
+      ads: 'Local · Sin telemetría propia'
     },
     'view-tv': {
       icon: '📺',
       title: 'Lex Media — Reproductor Multimedia Personal',
       url: 'https://tv.lex.local/index.html',
-      ads: '0 Telemetría · Bajo demanda'
+      ads: 'Sin telemetría propia · Bajo demanda'
     },
     'view-youtube': {
       icon: '▶',

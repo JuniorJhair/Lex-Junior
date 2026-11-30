@@ -98,9 +98,12 @@ public class HistoryEntry : INotifyPropertyChanged
         }
     }
 
+    private static readonly System.Globalization.CultureInfo EsCulture = new("es-ES");
+
     // Propiedades calculadas solo para la interfaz gráfica (no se guardan en disco)
     [JsonIgnore] public string DisplayTime => VisitedAt.ToString("HH:mm:ss");
     [JsonIgnore] public string DisplayDate => VisitedAt.ToString("dd/MM/yyyy");
+    [JsonIgnore] public string DisplayDateTime => VisitedAt.ToString("dd/MM/yyyy HH:mm");
     [JsonIgnore]
     public string DayGroup
     {
@@ -109,7 +112,20 @@ public class HistoryEntry : INotifyPropertyChanged
             var date = VisitedAt.Date;
             if (date == DateTime.Today) return "Hoy";
             if (date == DateTime.Today.AddDays(-1)) return "Ayer";
-            return VisitedAt.ToString("dddd, d 'de' MMMM 'de' yyyy");
+            return VisitedAt.ToString("dddd, d 'de' MMMM 'de' yyyy", EsCulture);
+        }
+    }
+
+    [JsonIgnore]
+    public string DayGroupHeader
+    {
+        get
+        {
+            var date = VisitedAt.Date;
+            string formatted = VisitedAt.ToString("dddd, d 'de' MMMM 'de' yyyy", EsCulture);
+            if (date == DateTime.Today) return $"Hoy — {formatted}";
+            if (date == DateTime.Today.AddDays(-1)) return $"Ayer — {formatted}";
+            return formatted;
         }
     }
 
@@ -162,7 +178,7 @@ public class HistoryEntry : INotifyPropertyChanged
         catch { }
     }
 
-    [JsonIgnore] public string FaviconUrl => "pack://application:,,,/Assets/logo.png";
+    [JsonIgnore] public string FaviconUrl => "pack://application:,,,/LexBrowser;component/Assets/logo.png";
 }
 
 public class DomainVisitStat
@@ -178,14 +194,30 @@ public class DomainVisitStat
 /// </summary>
 public static class HistoryManager
 {
-    private static readonly string HistoryFilePath = Path.Combine(
+    private static readonly string DefaultHistoryFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LexBrowser",
         "history.json"
     );
 
+    private static string ResolveConfiguredPath()
+    {
+        string? envOverride = Environment.GetEnvironmentVariable("LEX_TEST_HISTORY_PATH");
+        return !string.IsNullOrWhiteSpace(envOverride) ? envOverride : DefaultHistoryFilePath;
+    }
+
     private static readonly HistoryStore _store =
-        new(HistoryFilePath, () => SettingsManager.Current.EnableHistory);
+        new(ResolveConfiguredPath(), () => SettingsManager.Current.EnableHistory);
+
+    public static string HistoryPath => _store.FilePath;
+
+    public static string CustomHistoryPath
+    {
+        get => _store.FilePath;
+        set => _store.RebindFilePath(
+            string.IsNullOrWhiteSpace(value) ? DefaultHistoryFilePath : value,
+            reload: false);
+    }
 
     public static event Action? HistoryChanged
     {

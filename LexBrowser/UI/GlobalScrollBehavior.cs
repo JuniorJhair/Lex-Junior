@@ -482,6 +482,7 @@ public static class GlobalScrollBehavior
 
     private static void OnComboBoxMouseWheel(object sender, MouseWheelEventArgs e)
     {
+        if (e.Handled) return;
         if (sender is ComboBox cb && cb.IsDropDownOpen)
         {
             var sv = GetDropDownScrollViewer(cb);

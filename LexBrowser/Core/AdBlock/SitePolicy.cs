@@ -377,7 +377,15 @@ public static class SitePolicy
         {
             int eqIdx = pair.IndexOf('=');
             string key = eqIdx >= 0 ? pair.Substring(0, eqIdx) : pair;
-            string decodedKey = Uri.UnescapeDataString(key);
+            string decodedKey;
+            try
+            {
+                decodedKey = Uri.UnescapeDataString(key);
+            }
+            catch (UriFormatException)
+            {
+                decodedKey = key;
+            }
 
             if (SensitiveAuthOrSignedParams.Contains(decodedKey))
                 return false;
@@ -394,11 +402,18 @@ public static class SitePolicy
         if (!removedAny)
             return false;
 
-        var builder = new UriBuilder(uri)
+        try
         {
-            Query = keptPairs.Count > 0 ? string.Join("&", keptPairs) : string.Empty
-        };
-        cleanedUrl = builder.Uri.AbsoluteUri;
-        return !string.Equals(cleanedUrl, uri.AbsoluteUri, StringComparison.Ordinal);
+            var builder = new UriBuilder(uri)
+            {
+                Query = keptPairs.Count > 0 ? string.Join("&", keptPairs) : string.Empty
+            };
+            cleanedUrl = builder.Uri.AbsoluteUri;
+            return !string.Equals(cleanedUrl, uri.AbsoluteUri, StringComparison.Ordinal);
+        }
+        catch (UriFormatException)
+        {
+            return false;
+        }
     }
 }

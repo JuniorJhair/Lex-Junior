@@ -20,7 +20,7 @@ public sealed class HistoryStore : IDisposable
 {
     public const int DefaultMaxEntries = 50000;
 
-    private readonly string _filePath;
+    private string _filePath;
     private readonly Func<bool> _isEnabled;
     private readonly Func<DateTime> _clock;
     private readonly TimeSpan _saveDelay;
@@ -37,6 +37,8 @@ public sealed class HistoryStore : IDisposable
 
     public event Action? HistoryChanged;
 
+    public string FilePath => _filePath;
+
     public HistoryStore(
         string filePath,
         Func<bool>? isEnabled = null,
@@ -51,6 +53,20 @@ public sealed class HistoryStore : IDisposable
         _maxEntries = maxEntries > 0 ? maxEntries : DefaultMaxEntries;
         _saveTimer = new Timer(_ => Flush(), null, Timeout.Infinite, Timeout.Infinite);
         Load();
+    }
+
+    public void RebindFilePath(string filePath, bool reload = true)
+    {
+        lock (_lock)
+        {
+            _filePath = filePath;
+            _dirty = false;
+            _saveTimer.Change(Timeout.Infinite, Timeout.Infinite);
+            _entries.Clear();
+            RebuildSnapshotUnderLock();
+        }
+        if (reload)
+            Load();
     }
 
     private void RebuildSnapshotUnderLock()
@@ -79,7 +95,7 @@ public sealed class HistoryStore : IDisposable
                         foreach (var item in list)
                         {
                             if (item == null || string.IsNullOrWhiteSpace(item.Url)) continue;
-                            if (Tv.TvStudioService.IsTvUrl(item.Url)) continue;
+                            if (Tv.TvStudioService.IsTvUrl(item.Url) || LexClassStudioService.IsClassUrl(item.Url)) continue;
                             // Filtrar o desenvolver URLs internas del visor PDF que pudieran haberse guardado antes
                             if (Pdf.PdfStudioService.TryUnwrapInternalViewerUrl(item.Url, out string? unwrappedPdf))
                             {
@@ -131,9 +147,16 @@ public sealed class HistoryStore : IDisposable
                 string? dir = Path.GetDirectoryName(_filePath);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-                string tmp = _filePath + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(snapshot));
-                File.Move(tmp, _filePath, overwrite: true);
+                string tmp = $"{_filePath}.{Guid.NewGuid():N}.tmp";
+                try
+                {
+                    File.WriteAllText(tmp, JsonSerializer.Serialize(snapshot));
+                    File.Move(tmp, _filePath, overwrite: true);
+                }
+                finally
+                {
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                }
             }
             catch (Exception ex)
             {
@@ -182,7 +205,7 @@ public sealed class HistoryStore : IDisposable
             trimmed = externalPdfWebUrl;
         }
 
-        if (Tv.TvStudioService.IsTvUrl(trimmed))
+        if (Tv.TvStudioService.IsTvUrl(trimmed) || LexClassStudioService.IsClassUrl(trimmed))
         {
             return false;
         }

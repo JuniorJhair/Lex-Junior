@@ -512,7 +512,6 @@ public partial class MainWindow
     private static readonly SolidColorBrush BrushShieldOffText = CreateFrozenBrush(0x9C, 0xA3, 0xAF);
     private static readonly SolidColorBrush BrushShieldGreen = CreateFrozenBrush(0x10, 0xB9, 0x81);
     private bool _isUpdatingShieldPopupUI = false;
-    private long _lastShieldPopupClosedTick = 0;
 
     private void UpdateShieldBadgeText()
     {
@@ -562,27 +561,16 @@ public partial class MainWindow
 
     private void PopupShieldPanel_Closed(object? sender, EventArgs e)
     {
-        _lastShieldPopupClosedTick = Environment.TickCount64;
+        if (PopupShieldPanel != null)
+        {
+            _toolbarPopupClosedTicks[PopupShieldPanel] = Environment.TickCount64;
+        }
     }
 
     private void BorderShieldBadge_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if (PopupShieldPanel == null) return;
-
-        // Evitar rebote inmediato si StaysOpen="False" acaba de cerrar el popup al hacer clic sobre el propio botón
-        if (PopupShieldPanel.IsOpen)
-        {
-            PopupShieldPanel.IsOpen = false;
-            return;
-        }
-        if ((Environment.TickCount64 - _lastShieldPopupClosedTick) < 220)
-        {
-            return;
-        }
-
-        UpdateShieldPopupUI();
-        PopupShieldPanel.IsOpen = true;
+        ToggleToolbarPopup(PopupShieldPanel, UpdateShieldPopupUI);
     }
 
     private void BtnCloseShieldPopup_Click(object sender, RoutedEventArgs e)
@@ -790,7 +778,7 @@ public partial class MainWindow
         if (w < MinWidth || h < MinHeight || double.IsNaN(Left) || double.IsNaN(Top))
             return;
 
-        var workArea = SystemParameters.WorkArea;
+        var workArea = UI.WindowScreenHelper.GetWorkAreaForWindow(this);
         if (w >= workArea.Width - 4 && h >= workArea.Height - 4)
             return;
 
@@ -812,7 +800,7 @@ public partial class MainWindow
         _isApplyingNormalBounds = true;
         try
         {
-            var workArea = SystemParameters.WorkArea;
+            var workArea = UI.WindowScreenHelper.GetWorkAreaForWindow(this);
             var s = SettingsManager.Current;
 
             if (!s.HasCustomMainWindowBounds ||
@@ -840,6 +828,10 @@ public partial class MainWindow
             }
             else
             {
+                workArea = UI.WindowScreenHelper.GetWorkAreaForDipPoint(
+                    s.MainWindowLeft + Math.Max(MinWidth, s.MainWindowWidth) * 0.5,
+                    s.MainWindowTop + Math.Max(MinHeight, s.MainWindowHeight) * 0.5,
+                    this);
                 double savedW = Math.Clamp(s.MainWindowWidth, MinWidth, workArea.Width);
                 double savedH = Math.Clamp(s.MainWindowHeight, MinHeight, workArea.Height);
                 double savedLeft = Math.Clamp(s.MainWindowLeft, workArea.Left - savedW + 120, workArea.Right - 120);
@@ -909,7 +901,20 @@ public partial class MainWindow
             {
                 TxtFloatingZoomValue.Text = $"{percentage}%";
                 FloatingZoomWidget.Visibility = Visibility.Visible;
-                if (PopupZoomWidget != null) PopupZoomWidget.IsOpen = true;
+                FloatingZoomWidget.UpdateLayout();
+                if (PopupZoomWidget != null)
+                {
+                    PopupZoomWidget.IsOpen = false;
+                    Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+                    {
+                        if (_activeTab?.WebView != null &&
+                            Math.Abs(_activeTab.WebView.ZoomFactor - 1.0) >= 0.02 &&
+                            FloatingZoomWidget.Visibility == Visibility.Visible)
+                        {
+                            PopupZoomWidget.IsOpen = true;
+                        }
+                    }));
+                }
                 _zoomWidgetTimer.Stop();
                 _zoomWidgetTimer.Start();
             }
@@ -1044,29 +1049,7 @@ public partial class MainWindow
             {
                 Owner = this
             };
-            historyWin.UrlSelected += async (url) =>
-            {
-                if (IsSafeHttpUrl(url))
-                {
-                    bool isCurrentTabEmpty = _activeTab != null &&
-                        (_activeTab.IsNewTab ||
-                         string.IsNullOrWhiteSpace(_activeTab.Url) ||
-                         _activeTab.Url.Equals("about:blank", StringComparison.OrdinalIgnoreCase) ||
-                         _activeTab.Url.StartsWith("data:", StringComparison.OrdinalIgnoreCase));
-
-                    if (isCurrentTabEmpty && _activeTab?.WebView?.CoreWebView2 != null)
-                    {
-                        _activeTab.IsNewTab = false;
-                        _activeTab.Url = url;
-                        _activeTab.WebView.CoreWebView2.Navigate(url);
-                    }
-                    else
-                    {
-                        var newTab = await AddNewTabAsync(url);
-                        SelectTab(newTab, force: true);
-                    }
-                }
-            };
+            historyWin.UrlSelected += url => _ = OpenUrlFromChildDialogAsync(url);
             historyWin.ShowDialog();
         }
         catch (Exception ex)
@@ -1075,21 +1058,41 @@ public partial class MainWindow
         }
     }
 
+    private async Task OpenUrlFromChildDialogAsync(string url)
+    {
+        if (!IsSafeHttpUrl(url)) return;
+
+        bool isCurrentTabEmpty = _activeTab != null &&
+            (_activeTab.IsNewTab ||
+             string.IsNullOrWhiteSpace(_activeTab.Url) ||
+             _activeTab.Url.Equals("about:blank", StringComparison.OrdinalIgnoreCase) ||
+             _activeTab.Url.StartsWith("data:", StringComparison.OrdinalIgnoreCase));
+
+        if (isCurrentTabEmpty && _activeTab?.WebView?.CoreWebView2 != null)
+        {
+            _activeTab.IsNewTab = false;
+            _activeTab.Url = url;
+            _activeTab.WebView.CoreWebView2.Navigate(url);
+        }
+        else
+        {
+            var newTab = await AddNewTabAsync(url);
+            SelectTab(newTab, force: true);
+        }
+    }
+
     private void BtnLexHub_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
         if (IsLocked || PopupLexHub == null) return;
 
-        bool willOpen = !PopupLexHub.IsOpen;
-        if (willOpen)
+        ToggleToolbarPopup(PopupLexHub, () =>
         {
-            CloseOpenToolbarPopups();
             if (TxtLexPlayerMenuBadge != null)
             {
                 TxtLexPlayerMenuBadge.Text = LexPlayerLauncher.IsPlayerInstalled() ? "Abrir" : "Ver / Instalar";
             }
-        }
-        PopupLexHub.IsOpen = willOpen;
+        });
     }
 
     private void BtnLexMenuClass_Click(object sender, RoutedEventArgs e)
@@ -1227,6 +1230,8 @@ public partial class MainWindow
             {
                 Owner = this
             };
+            settingsWin.ClipboardShieldActivated += ActivateClipboardShield;
+            settingsWin.UrlSelected += url => _ = OpenUrlFromChildDialogAsync(url);
             settingsWin.OpenToSection(defaultSection);
             settingsWin.ShowDialog();
             ApplySettings();

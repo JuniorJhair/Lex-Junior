@@ -15,8 +15,9 @@ public partial class PinPromptDialog : Window
     public PinPromptDialog(string? actionDescription = null)
     {
         InitializeComponent();
+        UpdateThemeStyles(SettingsManager.Current?.Theme);
 
-        MaxHeight = SystemParameters.WorkArea.Height * 0.85;
+        MaxHeight = WindowScreenHelper.GetWorkAreaForWindow(this).Height * 0.85;
         MinHeight = 360;
 
         if (!string.IsNullOrWhiteSpace(actionDescription))
@@ -39,6 +40,9 @@ public partial class PinPromptDialog : Window
             }
         };
     }
+
+    public void UpdateThemeStyles(string? theme = null)
+        => BrowserThemeManager.ApplyThemeToWindow(this, theme);
 
     private void ShowPinFailure()
     {

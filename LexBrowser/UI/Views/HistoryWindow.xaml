@@ -11,7 +11,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         WindowStartupLocation="CenterOwner"
-        Icon="pack://application:,,,/Assets/logo.png">
+        Icon="pack://application:,,,/LexBrowser;component/Assets/logo.png">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="42" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0"/>
@@ -86,7 +86,7 @@
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border CornerRadius="6" Width="20" Height="20" Margin="0,0,8,0" ClipToBounds="True">
-                        <Image Source="pack://application:,,,/Assets/logo.png" Stretch="UniformToFill"/>
+                        <Image Source="pack://application:,,,/LexBrowser;component/Assets/logo.png" Stretch="UniformToFill"/>
                     </Border>
                     <TextBlock Text="Historial y Limpieza Avanzada de Navegación" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource PanelTextSoft}" VerticalAlignment="Center"/>
                 </StackPanel>
@@ -111,8 +111,8 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="b" Property="Background" Value="#E11D48"/>
-                                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                                <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelCloseHoverBg}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource PanelCloseHoverFg}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -133,14 +133,14 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Guardar historial de navegación" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource PanelTextStrong}" Margin="0,0,8,0"/>
                         <Border x:Name="BadgeHistoryStatus" Background="{DynamicResource HistoryStatusActiveBg}" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
                             <TextBlock x:Name="TxtHistoryStatus" Text="ACTIVO" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource HistoryStatusActiveFg}"/>
                         </Border>
                     </StackPanel>
-                    <TextBlock Text="Si está desactivado, el navegador no guarda páginas ni rutas visitadas ni registra nuevas entradas en disco." FontSize="11" Foreground="{DynamicResource PanelTextSubtle}" Margin="0,2,0,0"/>
+                    <TextBlock Text="Si está desactivado, el navegador no guarda páginas ni rutas visitadas ni registra nuevas entradas en disco." FontSize="11" Foreground="{DynamicResource PanelTextSubtle}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0">
@@ -211,10 +211,10 @@
                         </Grid>
 
                         <!-- Filtro por dominio inteligente -->
-                        <ComboBox x:Name="CboDomainFilter" Grid.Column="1" Style="{StaticResource DarkCombo}" Margin="0,0,10,0" SelectionChanged="CboDomainFilter_SelectionChanged"/>
+                        <ComboBox x:Name="CboDomainFilter" Grid.Column="1" Style="{StaticResource DarkCombo}" MinHeight="34" Margin="0,0,10,0" SelectionChanged="CboDomainFilter_SelectionChanged"/>
 
                         <!-- Filtro predefinido por fecha -->
-                        <ComboBox x:Name="CboDateFilter" Grid.Column="2" Style="{StaticResource DarkCombo}" Margin="0,0,10,0" SelectionChanged="CboDateFilter_SelectionChanged">
+                        <ComboBox x:Name="CboDateFilter" Grid.Column="2" Style="{StaticResource DarkCombo}" MinHeight="34" Margin="0,0,10,0" SelectionChanged="CboDateFilter_SelectionChanged">
                             <ComboBoxItem Content="Todas las fechas" IsSelected="True"/>
                             <ComboBoxItem Content="Hoy"/>
                             <ComboBoxItem Content="Ayer"/>
@@ -234,16 +234,34 @@
                 </Grid>
             </Border>
 
-            <!-- Lista / Tabla de Historial Virtualizada con Desplazamiento Suave en Píxeles -->
+            <!-- Lista / Tabla de Historial Virtualizada con Agrupación por Día y Fecha/Hora -->
             <ListView x:Name="LstHistory" Grid.Row="1" Background="{DynamicResource PanelListBg}" BorderThickness="0" Foreground="{DynamicResource PanelTextBody}"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       ScrollViewer.VerticalScrollBarVisibility="Auto"
                       ScrollViewer.CanContentScroll="True"
                       VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                       VirtualizingPanel.ScrollUnit="Pixel"
                       VirtualizingPanel.VirtualizationMode="Recycling"
                       KeyDown="LstHistory_KeyDown"
                       PreviewMouseWheel="LstHistory_PreviewMouseWheel">
+                <ListView.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource PanelChromeBg}" BorderBrush="{DynamicResource PanelBorderSubtle}" BorderThickness="0,1,0,1" Padding="16,7">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="📅" FontSize="11.5" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource PanelTextStrong}" VerticalAlignment="Center"/>
+                                        <Border Background="{DynamicResource PanelInfoPillBg}" BorderBrush="{DynamicResource PanelInfoPillBorder}" BorderThickness="1" CornerRadius="8" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ItemCount}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource PanelInfoPillFg}"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListView.GroupStyle>
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem">
                         <Setter Property="Background" Value="Transparent"/>
@@ -276,8 +294,8 @@
                     <DataTemplate>
                         <Grid ToolTip="Clic para seleccionar • Doble clic o Enter para abrir">
                             <Grid.ColumnDefinitions>
-                                <!-- Hora -->
-                                <ColumnDefinition Width="70"/>
+                                <!-- Fecha y Hora -->
+                                <ColumnDefinition Width="96"/>
                                 <!-- Favicon -->
                                 <ColumnDefinition Width="28"/>
                                 <!-- Título, URL y Dominio -->
@@ -289,8 +307,11 @@
                             <!-- Zona clickeable completa que cubre toda la fila excepto los botones de acción -->
                             <Border Grid.Column="0" Grid.ColumnSpan="3" Background="Transparent" Cursor="Hand" MouseLeftButtonDown="HistoryRow_Click"/>
 
-                            <!-- Hora -->
-                            <TextBlock Grid.Column="0" Text="{Binding DisplayTime}" Foreground="{DynamicResource PanelTextMuted}" FontSize="11" VerticalAlignment="Center" FontFamily="Consolas, Segoe UI" IsHitTestVisible="False"/>
+                            <!-- Hora y Fecha exactas -->
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock Text="{Binding DisplayTime}" Foreground="{DynamicResource PanelTextPrimary}" FontSize="11.5" FontWeight="SemiBold" FontFamily="Consolas, Segoe UI"/>
+                                <TextBlock Text="{Binding DisplayDate}" Foreground="{DynamicResource PanelTextSubtle}" FontSize="10" FontFamily="Consolas, Segoe UI" Margin="0,1,0,0"/>
+                            </StackPanel>
 
                             <!-- Favicon / Ícono Oficial -->
                             <Border Grid.Column="1" Width="20" Height="20" CornerRadius="4" Background="{DynamicResource PanelFaviconBg}" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
@@ -340,8 +361,8 @@
                     <!-- Lado Izquierdo: Contador y Selector por página -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="TxtHistoryCount" Text="Cargando historial..." FontSize="11" Foreground="{DynamicResource PanelTextMuted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                        <TextBlock Text="Mostrar:" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <ComboBox x:Name="CmbPageSize" Width="64" Height="26" FontSize="11" VerticalContentAlignment="Center" SelectionChanged="CmbPageSize_SelectionChanged">
+                        <TextBlock Text="Mostrar:" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <ComboBox x:Name="CmbPageSize" Width="80" MinHeight="30" Height="30" FontSize="11" VerticalContentAlignment="Center" SelectionChanged="CmbPageSize_SelectionChanged">
                             <ComboBoxItem Content="50" IsSelected="True"/>
                             <ComboBoxItem Content="100"/>
                             <ComboBoxItem Content="200"/>

@@ -399,6 +399,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   }
 
   async function probeStream(url) {
+    if (!url || typeof url !== 'string') {
+      return { kind: 'unknown', status: 0, errorClass: '', errorMessage: '' };
+    }
     const q = `/api/probe?u=${encodeURIComponent(url)}`;
     try {
       const resp = await fetch(q);
@@ -1743,6 +1746,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     else pool = state.catalog;
 
     const sample = pool.slice(0, count);
+    if (sample.length === 0) {
+      els.diagProgressText.textContent = 'No hay canales en el ámbito seleccionado.';
+      return;
+    }
+
+    const runId = (state.diagRunId = (state.diagRunId || 0) + 1);
     state.diagRunning = true;
     state.diagStopFlag = false;
     state.diagResults = [];
@@ -1765,39 +1774,43 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     };
     updateCounts(0);
 
-    for (let i = 0; i < sample.length; i++) {
-      if (state.diagStopFlag) break;
-      const r = await testOneChannelForDiag(sample[i]);
-      if (!r || state.diagStopFlag) break;
-      state.diagResults.push(r);
+    try {
+      for (let i = 0; i < sample.length; i++) {
+        if (state.diagStopFlag || state.diagRunId !== runId) break;
+        const r = await testOneChannelForDiag(sample[i]);
+        if (!r || state.diagStopFlag || state.diagRunId !== runId) break;
+        state.diagResults.push(r);
 
-      if (r.status === 'ok') ok++;
-      else if (r.category === 'restricted' || r.category === 'blocked') auth++;
-      else if (r.category === 'codec') codec++;
-      else if (r.category === 'offline' || r.category === 'dns' || r.category === 'tls' || r.category === 'parsing') dead++;
-      else other++;
+        if (r.status === 'ok') ok++;
+        else if (r.category === 'restricted' || r.category === 'blocked') auth++;
+        else if (r.category === 'codec') codec++;
+        else if (r.category === 'offline' || r.category === 'dns' || r.category === 'tls' || r.category === 'parsing') dead++;
+        else other++;
 
-      const tr = document.createElement('tr');
-      for (const val of [r.number, r.name, r.status.toUpperCase(), r.category, r.engine, r.ms]) {
-        const td = document.createElement('td');
-        td.textContent = String(val);
-        tr.appendChild(td);
+        const tr = document.createElement('tr');
+        for (const val of [r.number, r.name, r.status.toUpperCase(), r.category, r.engine, r.ms]) {
+          const td = document.createElement('td');
+          td.textContent = String(val);
+          tr.appendChild(td);
+        }
+        els.diagTableBody.appendChild(tr);
+        updateCounts(i + 1);
       }
-      els.diagTableBody.appendChild(tr);
-      updateCounts(i + 1);
+    } finally {
+      if (state.diagRunId === runId) {
+        state.diagRunning = false;
+        els.btnDiagRun.classList.remove('hidden');
+        els.btnDiagStop.classList.add('hidden');
+        const hasResults = state.diagResults.length > 0;
+        els.btnDiagJson.disabled = !hasResults;
+        els.btnDiagCsv.disabled = !hasResults;
+        els.btnDiagSave.disabled = !hasResults;
+        els.btnDiagApply.disabled = !hasResults;
+        els.diagProgressText.textContent = state.diagStopFlag
+          ? `Detenido tras ${state.diagResults.length}/${sample.length}.`
+          : `Completado: ${state.diagResults.length} canales evaluados.`;
+      }
     }
-
-    state.diagRunning = false;
-    els.btnDiagRun.classList.remove('hidden');
-    els.btnDiagStop.classList.add('hidden');
-    const hasResults = state.diagResults.length > 0;
-    els.btnDiagJson.disabled = !hasResults;
-    els.btnDiagCsv.disabled = !hasResults;
-    els.btnDiagSave.disabled = !hasResults;
-    els.btnDiagApply.disabled = !hasResults;
-    els.diagProgressText.textContent = state.diagStopFlag
-      ? `Detenido tras ${state.diagResults.length}/${sample.length}.`
-      : `Completado: ${state.diagResults.length} canales evaluados.`;
   }
 
   function downloadBlob(name, content, mime) {

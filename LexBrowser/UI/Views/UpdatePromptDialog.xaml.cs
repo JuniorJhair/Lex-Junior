@@ -81,6 +81,14 @@ public partial class UpdatePromptDialog : Window
                 Close();
             }
         };
+
+        Closing += (_, e) =>
+        {
+            if (_isDownloading)
+            {
+                e.Cancel = true;
+            }
+        };
     }
 
     public void UpdateThemeStyles(string? theme = null)

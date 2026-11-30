@@ -54,7 +54,12 @@ public sealed class CorsMediaUnlocker : IDisposable
             }
 
             await AttachIframesAsync();   // se repite en cada llamada: cubre iframes creados después
-            return !_disposed;
+            if (_disposed)
+            {
+                CleanupTargetsAndFetchLocked();
+                return false;
+            }
+            return true;
         }
         catch (Exception ex)
         {
@@ -190,14 +195,58 @@ public sealed class CorsMediaUnlocker : IDisposable
         _disposed = true;
 
         try { if (_rx != null) _rx.DevToolsProtocolEventReceived -= OnPaused; } catch { }
-        try { _ = _wv.CallDevToolsProtocolMethodAsync("Fetch.disable", "{}"); } catch { }
+        _rx = null;
 
-        foreach (var sid in _sessionByTarget.Values.Where(s => s.Length > 0))
+        if (_gate.Wait(0))
+        {
+            try
+            {
+                CleanupTargetsAndFetchLocked();
+            }
+            finally
+            {
+                try { _gate.Release(); } catch { }
+            }
+        }
+        else
+        {
+            _ = DisposeDeferredAsync();
+        }
+    }
+
+    private async Task DisposeDeferredAsync()
+    {
+        try
+        {
+            await _gate.WaitAsync();
+            try
+            {
+                CleanupTargetsAndFetchLocked();
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+        catch { }
+    }
+
+    private void CleanupTargetsAndFetchLocked()
+    {
+        try { if (_rx != null) _rx.DevToolsProtocolEventReceived -= OnPaused; } catch { }
+        _rx = null;
+
+        if (_mainEnabled)
+        {
+            _mainEnabled = false;
+            try { _ = _wv.CallDevToolsProtocolMethodAsync("Fetch.disable", "{}"); } catch { }
+        }
+
+        foreach (var sid in _sessionByTarget.Values.Where(s => s.Length > 0).ToArray())
         {
             try { _ = _wv.CallDevToolsProtocolMethodForSessionAsync(sid, "Fetch.disable", "{}"); } catch { }
             try { _ = _wv.CallDevToolsProtocolMethodAsync("Target.detachFromTarget", JsonSerializer.Serialize(new { sessionId = sid })); } catch { }
         }
         _sessionByTarget.Clear();
-        _rx = null;
     }
 }

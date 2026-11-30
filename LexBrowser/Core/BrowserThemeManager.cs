@@ -48,6 +48,54 @@ public static class BrowserThemeManager
                 {
                     hw.UpdateThemeStyles(target);
                 }
+                else if (win is UI.Views.DownloadsWindow dw)
+                {
+                    dw.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.PasswordVaultWindow pvw)
+                {
+                    pvw.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.FloatingPipWindow fpw)
+                {
+                    fpw.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.PinPromptDialog ppd)
+                {
+                    ppd.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.InstallerWindow iw)
+                {
+                    iw.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.NotificationToastWindow ntw)
+                {
+                    ntw.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.OAuthPopupWindow oaw)
+                {
+                    oaw.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.LexClassUpdateDialog lcud)
+                {
+                    lcud.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.LexClassComingSoonDialog lccsd)
+                {
+                    lccsd.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.LexPlayerSetupDialog lpsd)
+                {
+                    lpsd.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.ImportWizardWindow iww)
+                {
+                    iww.UpdateThemeStyles(target);
+                }
+                else if (win is UI.Views.UpdatePromptDialog upd)
+                {
+                    upd.UpdateThemeStyles(target);
+                }
                 else if (win is UI.Views.PrivacyProfileSetupWindow pw)
                 {
                     pw.UpdateThemeStyles(target);
@@ -60,16 +108,24 @@ public static class BrowserThemeManager
                 {
                     vw.UpdateThemeStyles(target);
                 }
+                else if (win is UI.Views.LexClassWindow lcw)
+                {
+                    lcw.SyncThemeWithBrowser();
+                }
             }
         };
 
-        if (Application.Current.Dispatcher.CheckAccess())
+        var dispatcher = Application.Current.Dispatcher;
+        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            return;
+
+        if (dispatcher.CheckAccess())
         {
             action();
         }
         else
         {
-            Application.Current.Dispatcher.Invoke(action);
+            dispatcher.Invoke(action);
         }
     }
 
@@ -191,10 +247,6 @@ public static class BrowserThemeManager
     {
         string target = NormalizeTheme(theme ?? SettingsManager.Current?.Theme);
         ApplyThemePalette(window.Resources, target);
-        if (Application.Current != null)
-        {
-            ApplyThemePalette(Application.Current.Resources, target);
-        }
         return target;
     }
 
@@ -215,9 +267,9 @@ public static class BrowserThemeManager
         SetBrush(res, "TelemetryBadgeFg", isLight ? Color.FromRgb(0x0F, 0x17, 0x2A) : Color.FromRgb(0xA1, 0xA1, 0xAA));
         SetBrush(res, "TelemetryDotFg", isLight ? Color.FromRgb(0x05, 0x96, 0x69) : Color.FromRgb(0x10, 0xB9, 0x81));
 
-        SetBrush(res, "BookmarkActiveBg", isLight ? Color.FromRgb(0xEF, 0xF6, 0xFF) : Color.FromRgb(0x22, 0x22, 0x38));
-        SetBrush(res, "VolumeBoostedBg", isLight ? Color.FromRgb(0xE0, 0xE7, 0xFF) : Color.FromRgb(0x31, 0x2E, 0x81));
-        SetBrush(res, "VolumeBoostedFg", isLight ? Color.FromRgb(0x37, 0x30, 0xA3) : Color.FromRgb(0xF4, 0xF4, 0xF5));
+        SetBrush(res, "BookmarkActiveBg", isLight ? Color.FromRgb(0xEF, 0xF6, 0xFF) : (isClassic ? Color.FromRgb(0x2E, 0x1B, 0x0E) : Color.FromRgb(0x22, 0x22, 0x38)));
+        SetBrush(res, "VolumeBoostedBg", isLight ? Color.FromRgb(0xE0, 0xE7, 0xFF) : (isClassic ? Color.FromRgb(0x43, 0x14, 0x07) : Color.FromRgb(0x31, 0x2E, 0x81)));
+        SetBrush(res, "VolumeBoostedFg", isLight ? Color.FromRgb(0x37, 0x30, 0xA3) : (isClassic ? Color.FromRgb(0xFD, 0xBA, 0x74) : Color.FromRgb(0xF4, 0xF4, 0xF5)));
         SetBrush(res, "SnifferActiveBg", isLight ? Color.FromRgb(0xD1, 0xFA, 0xE5) : Color.FromRgb(0x1E, 0x3A, 0x3A));
         SetBrush(res, "SnifferActiveFg", isLight ? Color.FromRgb(0x06, 0x5F, 0x46) : Color.FromRgb(0xF4, 0xF4, 0xF5));
         SetBrush(res, "SnifferActiveDot", isLight ? Color.FromRgb(0x05, 0x96, 0x69) : Color.FromRgb(0x10, 0xB9, 0x81));
@@ -311,6 +363,31 @@ public static class BrowserThemeManager
             SetBrush(res, "PanelWarningBadgeFg", Color.FromRgb(0xB4, 0x53, 0x09));
             SetBrush(res, "PanelCloseHoverBg", Color.FromRgb(0xE1, 0x1D, 0x48));
             SetBrush(res, "PanelCloseHoverFg", Color.FromRgb(0xFF, 0xFF, 0xFF));
+            SetBrush(res, "PanelPopupBg", Color.FromRgb(0xFF, 0xFF, 0xFF));
+            SetBrush(res, "PanelPopupBorder", Color.FromRgb(0xCB, 0xD5, 0xE1));
+            SetBrush(res, "PanelPopupInnerBg", Color.FromRgb(0xF8, 0xFA, 0xFC));
+            SetBrush(res, "PanelPopupCardBg", Color.FromRgb(0xFF, 0xFF, 0xFF));
+            SetBrush(res, "PanelPopupCardBorder", Color.FromRgb(0xE2, 0xE8, 0xF0));
+            SetBrush(res, "PanelPopupControlBg", Color.FromRgb(0xF1, 0xF5, 0xF9));
+            SetBrush(res, "PanelSuccessBadgeBg", Color.FromRgb(0xDC, 0xFC, 0xE7));
+            SetBrush(res, "PanelSuccessBadgeFg", Color.FromRgb(0x15, 0x80, 0x3D));
+            SetBrush(res, "PanelMissingBadgeBg", Color.FromRgb(0xFF, 0xED, 0xD5));
+            SetBrush(res, "PanelMissingBadgeFg", Color.FromRgb(0xC2, 0x41, 0x0C));
+            SetBrush(res, "PanelMissingCardBorder", Color.FromRgb(0xFD, 0xBA, 0x74));
+            SetBrush(res, "PanelDangerCardBg", Color.FromRgb(0xFE, 0xF2, 0xF2));
+            SetBrush(res, "PanelDangerCardBorder", Color.FromRgb(0xFE, 0xCA, 0xCA));
+            SetBrush(res, "PanelDangerCardFg", Color.FromRgb(0x99, 0x1B, 0x1B));
+            SetBrush(res, "PanelGuestBannerBg", Color.FromRgb(0xE0, 0xF2, 0xFE));
+            SetBrush(res, "PanelGuestBannerBorder", Color.FromRgb(0x02, 0x84, 0xC7));
+            SetBrush(res, "PanelGuestBannerFg", Color.FromRgb(0x03, 0x69, 0xA1));
+            SetBrush(res, "PanelInfoPillBg", Color.FromRgb(0xEF, 0xF6, 0xFF));
+            SetBrush(res, "PanelInfoPillBorder", Color.FromRgb(0x93, 0xC5, 0xFD));
+            SetBrush(res, "PanelInfoPillFg", Color.FromRgb(0x1D, 0x4E, 0xD8));
+            SetBrush(res, "PanelLockOverlayBg", Color.FromRgb(0xF1, 0xF5, 0xF9));
+            SetBrush(res, "PanelBookmarkHoverBg", Color.FromRgb(0xE2, 0xE8, 0xF0));
+            SetBrush(res, "PanelBookmarkHoverBorder", Color.FromRgb(0xCB, 0xD5, 0xE1));
+            SetBrush(res, "PanelToolTipBg", Color.FromRgb(0xFF, 0xFF, 0xFF));
+            SetBrush(res, "PanelToolTipFg", Color.FromRgb(0x0F, 0x17, 0x2A));
             return;
         }
 
@@ -394,6 +471,71 @@ public static class BrowserThemeManager
         SetBrush(res, "PanelWarningBadgeFg", Color.FromRgb(0xFB, 0xBF, 0x24));
         SetBrush(res, "PanelCloseHoverBg", Color.FromRgb(0xE1, 0x1D, 0x48));
         SetBrush(res, "PanelCloseHoverFg", Color.FromRgb(0xFF, 0xFF, 0xFF));
+        SetBrush(res, "PanelPopupBg", isClassic ? Color.FromRgb(0x12, 0x12, 0x16) : Color.FromRgb(0x18, 0x18, 0x22));
+        SetBrush(res, "PanelPopupBorder", isClassic ? Color.FromRgb(0x7C, 0x2D, 0x12) : Color.FromRgb(0x31, 0x2E, 0x81));
+        SetBrush(res, "PanelPopupInnerBg", isClassic ? Color.FromRgb(0x0B, 0x0B, 0x0F) : Color.FromRgb(0x12, 0x12, 0x1A));
+        SetBrush(res, "PanelPopupCardBg", isClassic ? Color.FromRgb(0x16, 0x16, 0x1B) : Color.FromRgb(0x1B, 0x1B, 0x26));
+        SetBrush(res, "PanelPopupCardBorder", isClassic ? Color.FromRgb(0x2A, 0x22, 0x1C) : Color.FromRgb(0x2A, 0x2A, 0x3C));
+        SetBrush(res, "PanelPopupControlBg", isClassic ? Color.FromRgb(0x1D, 0x18, 0x14) : Color.FromRgb(0x22, 0x22, 0x30));
+        SetBrush(res, "PanelSuccessBadgeBg", Color.FromRgb(0x14, 0x23, 0x1A));
+        SetBrush(res, "PanelSuccessBadgeFg", Color.FromRgb(0x34, 0xD3, 0x99));
+        SetBrush(res, "PanelMissingBadgeBg", Color.FromRgb(0x3B, 0x1D, 0x14));
+        SetBrush(res, "PanelMissingBadgeFg", Color.FromRgb(0xFD, 0xBA, 0x74));
+        SetBrush(res, "PanelMissingCardBorder", Color.FromRgb(0x5C, 0x2D, 0x1B));
+        SetBrush(res, "PanelDangerCardBg", Color.FromRgb(0x1F, 0x12, 0x18));
+        SetBrush(res, "PanelDangerCardBorder", Color.FromRgb(0x7F, 0x1D, 0x1D));
+        SetBrush(res, "PanelDangerCardFg", Color.FromRgb(0xFC, 0xA5, 0xA5));
+        SetBrush(res, "PanelGuestBannerBg", Color.FromRgb(0x0C, 0x15, 0x24));
+        SetBrush(res, "PanelGuestBannerBorder", Color.FromRgb(0x02, 0x84, 0xC7));
+        SetBrush(res, "PanelGuestBannerFg", Color.FromRgb(0x7D, 0xD3, 0xFC));
+        SetBrush(res, "PanelInfoPillBg", isClassic ? Color.FromRgb(0x2A, 0x1A, 0x10) : Color.FromRgb(0x1E, 0x1B, 0x4B));
+        SetBrush(res, "PanelInfoPillBorder", isClassic ? Color.FromRgb(0xFF, 0x6B, 0x00) : Color.FromRgb(0x4F, 0x46, 0xE5));
+        SetBrush(res, "PanelInfoPillFg", isClassic ? Color.FromRgb(0xFD, 0xBA, 0x74) : Color.FromRgb(0xA5, 0xB4, 0xFC));
+        SetBrush(res, "PanelLockOverlayBg", isClassic ? Color.FromRgb(0x09, 0x09, 0x0C) : Color.FromRgb(0x0C, 0x0C, 0x12));
+        SetBrush(res, "PanelBookmarkHoverBg", isClassic ? Color.FromRgb(0x24, 0x1A, 0x12) : Color.FromRgb(0x22, 0x22, 0x30));
+        SetBrush(res, "PanelBookmarkHoverBorder", isClassic ? Color.FromRgb(0x5C, 0x34, 0x18) : Color.FromRgb(0x35, 0x35, 0x4A));
+        SetBrush(res, "PanelToolTipBg", isClassic ? Color.FromRgb(0x14, 0x14, 0x18) : Color.FromRgb(0x1C, 0x1C, 0x28));
+        SetBrush(res, "PanelToolTipFg", Color.FromRgb(0xF4, 0xF4, 0xF5));
+    }
+
+    /// <summary>
+    /// Lee el tema guardado desde disco en modo solo lectura sin inicializar SettingsManager
+    /// ni crear archivos/carpetas (seguro durante instalación o desinstalación).
+    /// </summary>
+    public static string TryReadSavedThemeReadOnly(string? settingsPath = null)
+    {
+        try
+        {
+            string path = string.IsNullOrWhiteSpace(settingsPath)
+                ? System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "LexBrowser",
+                    "settings.json")
+                : settingsPath;
+
+            if (!System.IO.File.Exists(path))
+                return Dark;
+
+            string json = System.IO.File.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(json))
+                return Dark;
+
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, "Theme", StringComparison.OrdinalIgnoreCase) &&
+                        prop.Value.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        return NormalizeTheme(prop.Value.GetString());
+                    }
+                }
+            }
+        }
+        catch { }
+
+        return Dark;
     }
 
     private static void SetLinearGradient(ResourceDictionary res, string key, Color startColor, Color endColor)

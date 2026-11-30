@@ -35,11 +35,7 @@ public static class MediaExtractorService
         AutomaticDecompression = System.Net.DecompressionMethods.All,
         AllowAutoRedirect = true,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        MaxConnectionsPerServer = 16,
-        SslOptions = new System.Net.Security.SslClientAuthenticationOptions
-        {
-            RemoteCertificateValidationCallback = (_, _, _, _) => true
-        }
+        MaxConnectionsPerServer = 16
     })
     {
         Timeout = TimeSpan.FromMinutes(30)
@@ -994,69 +990,89 @@ public static class MediaExtractorService
             {
                 const long chunkSize = 10 * 1024 * 1024; // 10 MB por bloque (idéntico a download_worker/main.js de VDH)
                 long downloaded = 0;
+                string partPath = $"{destinationPath}.{Guid.NewGuid():N}.part";
 
-                await using var outStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-                byte[] buffer = new byte[65536];
-
-                while (downloaded < totalSize)
+                try
                 {
-                    long end = Math.Min(downloaded + chunkSize - 1, totalSize - 1);
-                    string sep = cleanUrl.Contains('?') ? "&" : "?";
-                    string chunkUrl = $"{cleanUrl}{sep}range={downloaded}-{end}";
-
-                    long chunkBytesRead = 0;
-                    Exception? lastChunkEx = null;
-
-                    for (int attempt = 0; attempt < 3; attempt++)
+                    await using (var outStream = new FileStream(partPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
                     {
-                        try
+                        byte[] buffer = new byte[65536];
+
+                        while (downloaded < totalSize)
                         {
-                            using var req = new HttpRequestMessage(HttpMethod.Get, chunkUrl);
-                            req.Headers.TryAddWithoutValidation("User-Agent", userAgent);
-                            req.Headers.TryAddWithoutValidation("Accept", "*/*");
+                            long end = Math.Min(downloaded + chunkSize - 1, totalSize - 1);
+                            string sep = cleanUrl.Contains('?') ? "&" : "?";
+                            string chunkUrl = $"{cleanUrl}{sep}range={downloaded}-{end}";
 
-                            using var resp = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-                            resp.EnsureSuccessStatusCode();
+                            long chunkBytesRead = 0;
+                            Exception? lastChunkEx = null;
 
-                            await using var netStream = await resp.Content.ReadAsStreamAsync(ct);
-                            int read;
-                            while ((read = await netStream.ReadAsync(buffer.AsMemory(0, buffer.Length), ct)) > 0)
+                            for (int attempt = 0; attempt < 3; attempt++)
                             {
-                                await outStream.WriteAsync(buffer.AsMemory(0, read), ct);
-                                downloaded += read;
-                                chunkBytesRead += read;
-                                onProgress?.Invoke(downloaded, totalSize);
+                                try
+                                {
+                                    using var req = new HttpRequestMessage(HttpMethod.Get, chunkUrl);
+                                    req.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+                                    req.Headers.TryAddWithoutValidation("Accept", "*/*");
+
+                                    using var resp = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+                                    resp.EnsureSuccessStatusCode();
+
+                                    await using var netStream = await resp.Content.ReadAsStreamAsync(ct);
+                                    int read;
+                                    while ((read = await netStream.ReadAsync(buffer.AsMemory(0, buffer.Length), ct)) > 0)
+                                    {
+                                        await outStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                                        downloaded += read;
+                                        chunkBytesRead += read;
+                                        onProgress?.Invoke(downloaded, totalSize);
+                                    }
+
+                                    lastChunkEx = null;
+                                    break;
+                                }
+                                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                                {
+                                    throw;
+                                }
+                                catch (Exception ex)
+                                {
+                                    lastChunkEx = ex;
+                                    if (chunkBytesRead > 0)
+                                    {
+                                        // Si ya avanzó parcialmente este bloque, continuar desde el nuevo offset 'downloaded'
+                                        lastChunkEx = null;
+                                        break;
+                                    }
+                                    await Task.Delay(250 * (attempt + 1), ct);
+                                }
                             }
 
-                            lastChunkEx = null;
-                            break;
-                        }
-                        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                        {
-                            throw;
-                        }
-                        catch (Exception ex)
-                        {
-                            lastChunkEx = ex;
-                            if (chunkBytesRead > 0)
+                            if (lastChunkEx != null)
+                                throw lastChunkEx;
+
+                            if (chunkBytesRead == 0)
                             {
-                                // Si ya avanzó parcialmente este bloque, continuar desde el nuevo offset 'downloaded'
-                                lastChunkEx = null;
+                                if (downloaded < totalSize)
+                                    throw new IOException($"La descarga por rangos se interrumpió antes de completarse ({downloaded} / {totalSize} bytes).");
                                 break;
                             }
-                            await Task.Delay(250 * (attempt + 1), ct);
                         }
+
+                        await outStream.FlushAsync(ct);
                     }
 
-                    if (lastChunkEx != null)
-                        throw lastChunkEx;
+                    if (downloaded < totalSize)
+                        throw new IOException($"Descarga incompleta ({downloaded} / {totalSize} bytes).");
 
-                    // Evitar bucle infinito si el servidor cerró el flujo al llegar al final real del archivo
-                    if (chunkBytesRead == 0)
-                        break;
+                    File.Move(partPath, destinationPath, overwrite: true);
+                    return downloaded;
                 }
-
-                return downloaded;
+                catch
+                {
+                    try { if (File.Exists(partPath)) File.Delete(partPath); } catch { }
+                    throw;
+                }
             }
         }
 
@@ -1098,20 +1114,37 @@ public static class MediaExtractorService
 
                 long totalLen = stdResp.Content.Headers.ContentLength ?? knownTotalSize;
                 long received = 0;
+                string partPath = $"{destinationPath}.{Guid.NewGuid():N}.part";
 
-                await using var stream = await stdResp.Content.ReadAsStreamAsync(ct);
-                await using var fileStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-
-                byte[] buf = new byte[65536];
-                int bytesRead;
-                while ((bytesRead = await stream.ReadAsync(buf.AsMemory(0, buf.Length), ct)) > 0)
+                try
                 {
-                    await fileStream.WriteAsync(buf.AsMemory(0, bytesRead), ct);
-                    received += bytesRead;
-                    onProgress?.Invoke(received, totalLen);
-                }
+                    await using (var stream = await stdResp.Content.ReadAsStreamAsync(ct))
+                    await using (var fileStream = new FileStream(partPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                    {
+                        byte[] buf = new byte[65536];
+                        int bytesRead;
+                        while ((bytesRead = await stream.ReadAsync(buf.AsMemory(0, buf.Length), ct)) > 0)
+                        {
+                            await fileStream.WriteAsync(buf.AsMemory(0, bytesRead), ct);
+                            received += bytesRead;
+                            onProgress?.Invoke(received, totalLen);
+                        }
+                        await fileStream.FlushAsync(ct);
+                    }
 
-                return received;
+                    if (stdResp.Content.Headers.ContentLength is long contentLen && contentLen > 0 && received < contentLen)
+                    {
+                        throw new IOException($"La descarga se interrumpió antes de completarse ({received} / {contentLen} bytes).");
+                    }
+
+                    File.Move(partPath, destinationPath, overwrite: true);
+                    return received;
+                }
+                catch
+                {
+                    try { if (File.Exists(partPath)) File.Delete(partPath); } catch { }
+                    throw;
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -1183,7 +1216,14 @@ public static class MediaExtractorService
         foreach (var rawLine in lines)
         {
             string line = rawLine.Trim();
-            if (line.StartsWith("#EXT-X-MAP:", StringComparison.OrdinalIgnoreCase))
+            if (line.StartsWith("#EXT-X-KEY:", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!line.Contains("METHOD=NONE", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("El stream HLS está cifrado (#EXT-X-KEY) y no puede ensamblarse directamente.");
+                }
+            }
+            else if (line.StartsWith("#EXT-X-MAP:", StringComparison.OrdinalIgnoreCase))
             {
                 var uriMatch = Regex.Match(line, "URI=\"([^\"]+)\"", RegexOptions.IgnoreCase);
                 if (uriMatch.Success && Uri.TryCreate(manifestUri, uriMatch.Groups[1].Value, out var mapUri))
@@ -1204,34 +1244,47 @@ public static class MediaExtractorService
             throw new InvalidOperationException("El manifiesto HLS no contiene segmentos descargables.");
 
         long totalWritten = 0;
-        await using var outStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-
-        if (!string.IsNullOrWhiteSpace(initMapUrl))
+        string partPath = $"{destinationPath}.{Guid.NewGuid():N}.part";
+        try
         {
-            byte[] initBytes = await FetchSegmentBytesAsync(initMapUrl, referer, ua, cookieHeader, originHeader, ct);
-            await outStream.WriteAsync(initBytes, ct);
-            totalWritten += initBytes.Length;
-        }
-
-        // Descargar en lotes de 4 segmentos en paralelo manteniendo el orden exacto
-        const int batchSize = 4;
-        for (int i = 0; i < segmentUrls.Count; i += batchSize)
-        {
-            var batch = segmentUrls.Skip(i).Take(batchSize).ToArray();
-            var tasks = batch.Select(u => FetchSegmentBytesAsync(u, referer, ua, cookieHeader, originHeader, ct)).ToArray();
-            byte[][] results = await Task.WhenAll(tasks);
-
-            foreach (var segBytes in results)
+            await using (var outStream = new FileStream(partPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             {
-                await outStream.WriteAsync(segBytes, ct);
-                totalWritten += segBytes.Length;
+                if (!string.IsNullOrWhiteSpace(initMapUrl))
+                {
+                    byte[] initBytes = await FetchSegmentBytesAsync(initMapUrl, referer, ua, cookieHeader, originHeader, ct);
+                    await outStream.WriteAsync(initBytes, ct);
+                    totalWritten += initBytes.Length;
+                }
+
+                // Descargar en lotes de 4 segmentos en paralelo manteniendo el orden exacto
+                const int batchSize = 4;
+                for (int i = 0; i < segmentUrls.Count; i += batchSize)
+                {
+                    var batch = segmentUrls.Skip(i).Take(batchSize).ToArray();
+                    var tasks = batch.Select(u => FetchSegmentBytesAsync(u, referer, ua, cookieHeader, originHeader, ct)).ToArray();
+                    byte[][] results = await Task.WhenAll(tasks);
+
+                    foreach (var segBytes in results)
+                    {
+                        await outStream.WriteAsync(segBytes, ct);
+                        totalWritten += segBytes.Length;
+                    }
+
+                    long estimatedTotal = (long)((double)totalWritten / Math.Min(i + batch.Length, segmentUrls.Count) * segmentUrls.Count);
+                    onProgress?.Invoke(totalWritten, Math.Max(totalWritten, estimatedTotal));
+                }
+
+                await outStream.FlushAsync(ct);
             }
 
-            long estimatedTotal = (long)((double)totalWritten / Math.Min(i + batch.Length, segmentUrls.Count) * segmentUrls.Count);
-            onProgress?.Invoke(totalWritten, Math.Max(totalWritten, estimatedTotal));
+            File.Move(partPath, destinationPath, overwrite: true);
+            return totalWritten;
         }
-
-        return totalWritten;
+        catch
+        {
+            try { if (File.Exists(partPath)) File.Delete(partPath); } catch { }
+            throw;
+        }
     }
 
     private static async Task<byte[]> FetchSegmentBytesAsync(
@@ -1242,18 +1295,39 @@ public static class MediaExtractorService
         string? originHeader,
         CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.TryAddWithoutValidation("User-Agent", userAgent);
-        if (!string.IsNullOrWhiteSpace(referer))
-            req.Headers.TryAddWithoutValidation("Referer", referer);
-        if (!string.IsNullOrWhiteSpace(cookieHeader))
-            req.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
-        if (!string.IsNullOrWhiteSpace(originHeader))
-            req.Headers.TryAddWithoutValidation("Origin", originHeader);
+        Exception? lastEx = null;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+                if (!string.IsNullOrWhiteSpace(referer))
+                    req.Headers.TryAddWithoutValidation("Referer", referer);
+                if (!string.IsNullOrWhiteSpace(cookieHeader))
+                    req.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
+                if (!string.IsNullOrWhiteSpace(originHeader))
+                    req.Headers.TryAddWithoutValidation("Origin", originHeader);
 
-        using var resp = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-        resp.EnsureSuccessStatusCode();
-        return await resp.Content.ReadAsByteArrayAsync(ct);
+                using var resp = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+                resp.EnsureSuccessStatusCode();
+                return await resp.Content.ReadAsByteArrayAsync(ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                lastEx = ex;
+                if (attempt < 2)
+                {
+                    await Task.Delay(250 * (attempt + 1), ct);
+                }
+            }
+        }
+
+        throw lastEx ?? new IOException("No se pudo descargar un segmento HLS.");
     }
 
     // ─────────────────────────────────────────────────────────────────────

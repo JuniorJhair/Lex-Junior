@@ -33,6 +33,7 @@ public partial class NotificationToastWindow : Window
     public NotificationToastWindow(NotificationItem item, CoreWebView2Notification? nativeNotif, BrowserTab? tab)
     {
         InitializeComponent();
+        UpdateThemeStyles(SettingsManager.Current?.Theme);
         _item = item;
         _nativeNotif = nativeNotif;
         _tab = tab;
@@ -82,6 +83,9 @@ public partial class NotificationToastWindow : Window
             _autoCloseTimer.Start();
         }
     }
+
+    public void UpdateThemeStyles(string? theme = null)
+        => BrowserThemeManager.ApplyThemeToWindow(this, theme);
 
     protected override void OnSourceInitialized(EventArgs e)
     {

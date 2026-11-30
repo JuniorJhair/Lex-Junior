@@ -2,6 +2,24 @@
 
 Todos los cambios notables de **Lex Junior Browser** se documentan en este archivo usando [Semantic Versioning](https://semver.org/).
 
+## [2.8.7] - 2026-11-30
+
+### Correcciones Críticas, Diseño, Seguridad y Licencias
+- **Recuperación automática de Gmail (`/mail/u/0/`) ante Service Workers bloqueados (`ServiceWorkerRecoveryService`)**:
+  - Supervisión vía CDP para detectar Service Workers atascados en estado `starting` y desbloquear la navegación sin borrar cookies ni cerrar sesión del usuario.
+- **Unificación total de Temas (`Oscuro` / `Claro` / `Clásico`), marcadores y soporte multimonitor (`BrowserThemeManager`, `Theme.xaml`, `WindowScreenHelper`)**:
+  - Migración integral a `DynamicResource` de `MainWindow`, popups (`Detector Multimedia`, `+Lex`, `LexShield`, `Descargas`, `Notificaciones`), barra de marcadores (hover de alto contraste + `ToolTip` completo con título y URL), menús contextuales y ventanas secundarias (`DownloadsWindow`, `HistoryWindow`, `SettingsWindow`, `PasswordVaultWindow`, `FloatingPipWindow`, `PinPromptDialog`, `InstallerWindow`, `LexClassUpdateDialog`, `LexClassWindow`, `NotificationToastWindow`, etc.), corrigiendo también la mutación global de recursos en `ApplyThemeToWindow`.
+  - Alineación por columnas en paneles de Configuración y Toast (`Licencias y créditos`), `ScrollViewer` en `BrowserLockOverlay` y cálculo correcto del área útil por monitor (`GetWorkAreaForDipPoint`).
+- **Descargas e Historial estilo Brave (`DownloadManager`, `DownloadsWindow`, `HistoryWindow`)**:
+  - `Ctrl + J` reclama foco Win32 para permanecer abierto de forma estable; nueva ventana completa **`DownloadsWindow`** (`Ctrl + Shift + J`, `📋 Ver todo` y `lex://downloads`) con filtros, búsqueda y agrupación por día.
+  - Archivos eliminados o movidos mostrados tachados, atenuados y con insignia `Eliminado`, fecha y hora (`dd/MM/yyyy HH:mm`), enlace directo de origen y limpieza selectiva (`Quitar eliminados` / `Borrar todo`).
+  - `HistoryWindow` (`Ctrl + H` y `lex://history`) muestra hora y fecha completa y agrupa visitas por día (`DayGroupHeader`) con virtualización de grupos.
+- **Lex PDF Studio (`viewer.html`, `PdfStudioService`)**:
+  - Capa dedicada `.pdf-link-layer` con enlaces clicables externos (ej. YouTube), selección normal de texto activada al inicio, preservación de trazos/texto/Unicode/Undo al cambiar zoom o DPI y encabezados CSP/frame-ancestors reforzados.
+- **Instalador, Actualizador, Seguridad y Licencias (`InstallerService`, `MediaExtractorService`, `PasswordManager`, `TvJellyfinService`, `LICENSE`, `THIRD_PARTY_NOTICES.txt`)**:
+  - Eliminación de clave duplicada `LexThemedScrollBar` en `Theme.xaml` (fallo de arranque del instalador) y sustitución real del binario por verificación de `SHA-256` aun dentro de la misma versión.
+  - Validación TLS estricta en `MediaExtractorService`, carga diferida DPAPI de Bóveda hasta desbloqueo + `__lexApplyAutofill` sellado con `Object.defineProperty`, aislamiento DPAPI en `TvJellyfinService`, lazy-loading real de pestañas restauradas y cumplimiento completo **GPL-3.0** + avisos legales empaquetados (incluido consentimiento Android SDK en `Lex Junior Player`).
+
 ## [2.8.6] - 2026-11-29
 
 ### Visor PDF y Usabilidad

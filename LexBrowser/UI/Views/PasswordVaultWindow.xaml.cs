@@ -92,7 +92,14 @@ public sealed class CredentialViewModel : INotifyPropertyChanged
         : "••••••••••••";
     public string PeekButtonText => _isRevealed ? "🙈 Ocultar" : "👁️ Ver (5s)";
     public string PeekStatusBadge => _isRevealed ? $"👁️ {_secondsRemaining}s" : string.Empty;
-    public Brush PasswordBrush => _isRevealed ? BrushPasswordRevealed : BrushPasswordHidden;
+    public Brush PasswordBrush => _isRevealed
+        ? BrowserThemeManager.GetThemeBrush(Application.Current?.MainWindow, "PanelSuccessFg", BrushPasswordRevealed)
+        : BrowserThemeManager.GetThemeBrush(Application.Current?.MainWindow, "PanelTextMuted", BrushPasswordHidden);
+
+    internal void NotifyThemeChanged()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PasswordBrush)));
+    }
 
     private void NotifyAll()
     {
@@ -117,6 +124,7 @@ public partial class PasswordVaultWindow : Window
     public PasswordVaultWindow(string initialTab = "Vault")
     {
         InitializeComponent();
+        UpdateThemeStyles(SettingsManager.Current?.Theme);
 
         _peekCountdownTimer.Tick += PeekCountdownTimer_Tick;
         _bannerTimer.Tick += (_, _) =>
@@ -131,6 +139,15 @@ public partial class PasswordVaultWindow : Window
         if (string.Equals(initialTab, "Lock", StringComparison.OrdinalIgnoreCase))
         {
             TabBrowserLock.IsChecked = true;
+        }
+    }
+
+    public void UpdateThemeStyles(string? theme = null)
+    {
+        BrowserThemeManager.ApplyThemeToWindow(this, theme);
+        foreach (var vm in _currentItems)
+        {
+            vm.NotifyThemeChanged();
         }
     }
 

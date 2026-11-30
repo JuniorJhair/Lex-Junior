@@ -20,6 +20,18 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+:root[data-theme="dark"],
+:root[data-theme="classic"] {
+  --bg: #1b1640;
+  --card: #2a2360;
+  --ink: #f1eeff;
+  --panel: #2f2868;
+  --sub: #b9b1ee;
+  --op-sym: #ff5c77;
+  --op-par: #fbbf24;
+  --op-pot: #38bdf8;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #1b1640;

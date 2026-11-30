@@ -24,6 +24,8 @@
     <Resource Include="..\Assets\lex_junior_player.ico">
       <Link>Assets\lex_junior_player.ico</Link>
     </Resource>
+    <EmbeddedResource Include="..\..\THIRD_PARTY_NOTICES.txt" LogicalName="THIRD_PARTY_NOTICES.txt" />
+    <None Include="..\..\THIRD_PARTY_NOTICES.txt" Link="THIRD_PARTY_NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

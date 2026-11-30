@@ -320,6 +320,25 @@ public class PdfStudioServiceTests
     }
 
     [Fact]
+    public void EmbeddedViewerHtml_DefaultsToTextSelectionAndSupportsUnderlineMarkup()
+    {
+        using var stream = typeof(PdfStudioService).Assembly.GetManifestResourceStream("LexBrowser.Assets.pdf.viewer.html");
+        Assert.NotNull(stream);
+        using var reader = new System.IO.StreamReader(stream!, Encoding.UTF8);
+        string html = reader.ReadToEnd();
+
+        Assert.Contains("activeTool: 'select'", html, StringComparison.Ordinal);
+        Assert.Contains("class=\"btn-tool active\" id=\"tool-select\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"btn-tool active\" id=\"tool-pen\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"tool-underline\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"selection-action-bar\"", html, StringComparison.Ordinal);
+        Assert.Contains("pdfjsLib.renderTextLayer", html, StringComparison.Ordinal);
+        Assert.Contains("--scale-factor", html, StringComparison.Ordinal);
+        Assert.Contains("mergeSelectionLineRects", html, StringComparison.Ordinal);
+        Assert.Contains("pointToSegmentDistance", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TryResolveNativePdfNavigationTarget_ValidatesRemoteAndAuthorizedLocalTargets()
     {
         Assert.True(PdfStudioService.TryResolveNativePdfNavigationTarget("https://example.com/manual.pdf", out string? remoteUri));

@@ -99,7 +99,8 @@ public static class MediaRuntime
             if (window === window.top) {
                 if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(Object.assign({}, payload, { type: type, token: __LEX_HOST_TOKEN }));
             } else {
-                window.top.postMessage({ __lex_cmd: 'to_host', type: type, payload: payload, token: __LEX_HOST_TOKEN }, '*');
+                const targetOrigin = (window.location && window.location.origin && window.location.origin !== 'null') ? '*' : '*';
+                window.top.postMessage({ __lex_cmd: 'to_host', type: type, payload: payload, token: __LEX_HOST_TOKEN }, targetOrigin);
             }
         } catch(_) {}
     };
@@ -347,8 +348,8 @@ public static class MediaRuntime
         const p = lexClamp(percent);
         trackMedia(el);
         try {
-            if (p === 0) { el.muted = true; window.__lexMutedByZeroVol = true; return; }
-            if (el.muted && window.__lexMutedByZeroVol) { el.muted = false; window.__lexMutedByZeroVol = false; }
+            if (p === 0) { el.muted = true; el.__lexMutedByZeroVol = true; return; }
+            if (el.muted && el.__lexMutedByZeroVol) { el.muted = false; el.__lexMutedByZeroVol = false; }
             if (p <= 100) {
                 el.volume = p / 100.0;
                 if (el.__lexState === 'routed') { setChain(el, false); setGain(el, 1.0); }
@@ -362,6 +363,22 @@ public static class MediaRuntime
     };
 
     let _lexMediaObserver = null;
+    let _lexMediaScanTimer = null;
+    const _lexPendingMediaRoots = new Set();
+    const flushPendingMediaScan = () => {
+        _lexMediaScanTimer = null;
+        if (window.__lexVolumePercent <= 100) { _lexPendingMediaRoots.clear(); return; }
+        _lexPendingMediaRoots.forEach(node => {
+            try {
+                if (node.tagName === 'VIDEO' || node.tagName === 'AUDIO') {
+                    applyToElement(node, window.__lexVolumePercent);
+                } else if (node.querySelectorAll) {
+                    node.querySelectorAll('video, audio').forEach(m => applyToElement(m, window.__lexVolumePercent));
+                }
+            } catch (_) {}
+        });
+        _lexPendingMediaRoots.clear();
+    };
     const updateObserverState = (percent) => {
         try {
             if (percent > 100) {
@@ -371,19 +388,18 @@ public static class MediaRuntime
                             const added = mutations[i].addedNodes;
                             for (let j = 0; j < added.length; j++) {
                                 const node = added[j];
-                                if (node.nodeType === 1) {
-                                    if (node.tagName === 'VIDEO' || node.tagName === 'AUDIO') {
-                                        applyToElement(node, window.__lexVolumePercent);
-                                    } else if (node.querySelectorAll) {
-                                        node.querySelectorAll('video, audio').forEach(m => applyToElement(m, window.__lexVolumePercent));
-                                    }
-                                }
+                                if (node.nodeType === 1) _lexPendingMediaRoots.add(node);
                             }
+                        }
+                        if (_lexPendingMediaRoots.size > 0 && !_lexMediaScanTimer) {
+                            _lexMediaScanTimer = setTimeout(flushPendingMediaScan, 80);
                         }
                     });
                     _lexMediaObserver.observe(document.documentElement, { childList: true, subtree: true });
                 }
             } else {
+                if (_lexMediaScanTimer) { clearTimeout(_lexMediaScanTimer); _lexMediaScanTimer = null; }
+                _lexPendingMediaRoots.clear();
                 if (_lexMediaObserver) {
                     _lexMediaObserver.disconnect();
                     _lexMediaObserver = null;
@@ -396,11 +412,10 @@ public static class MediaRuntime
         armMediaPrototypes();
         const p = lexClamp(percent);
         window.__lexVolumePercent = p;
-        if (p === 0) window.__lexMutedByZeroVol = true;
         updateObserverState(p);
         collectAllMedia().forEach(el => applyToElement(el, p));
         document.querySelectorAll('iframe').forEach(ifr => {
-            try { if (ifr.contentWindow) ifr.contentWindow.postMessage({ __lex_cmd: 'set_volume_boost', percent: p }, '*'); } catch(_) {}
+            try { if (ifr.contentWindow) ifr.contentWindow.postMessage({ __lex_cmd: 'set_volume_boost', percent: p, token: __LEX_HOST_TOKEN }, '*'); } catch(_) {}
         });
     };
 
@@ -410,10 +425,10 @@ public static class MediaRuntime
 
     try {
         if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ __lex_cmd: 'req_volume_boost' }, '*');
+            window.parent.postMessage({ __lex_cmd: 'req_volume_boost', token: __LEX_HOST_TOKEN }, '*');
         }
         if (window.top && window.top !== window && window.top !== window.parent) {
-            window.top.postMessage({ __lex_cmd: 'req_volume_boost' }, '*');
+            window.top.postMessage({ __lex_cmd: 'req_volume_boost', token: __LEX_HOST_TOKEN }, '*');
         }
     } catch (_) {}
 
@@ -506,7 +521,7 @@ public static class MediaRuntime
             document.querySelectorAll('iframe').forEach(ifr => {
                 try {
                     if (ifr.contentWindow) {
-                        ifr.contentWindow.postMessage({ __lex_cmd: 'scan_page_media' }, '*');
+                        ifr.contentWindow.postMessage({ __lex_cmd: 'scan_page_media', token: __LEX_HOST_TOKEN }, '*');
                     }
                 } catch (_) {}
             });
@@ -516,19 +531,21 @@ public static class MediaRuntime
     window.addEventListener('message', (e) => {
         try {
             if (!e.data || typeof e.data !== 'object') return;
-            if (e.data.__lex_cmd === 'set_volume_boost') {
-                applyVolumeBoostAll(e.data.percent);
-            } else if (e.data.__lex_cmd === 'req_volume_boost') {
+            const d = e.data;
+            if (!d.__lex_cmd) return;
+            if (__LEX_HOST_TOKEN && d.token !== __LEX_HOST_TOKEN) return;
+
+            if (d.__lex_cmd === 'set_volume_boost') {
+                applyVolumeBoostAll(d.percent);
+            } else if (d.__lex_cmd === 'req_volume_boost') {
                 if (e.source && typeof window.__lexVolumePercent === 'number' && window.__lexVolumePercent !== 100) {
                     try {
-                        e.source.postMessage({ __lex_cmd: 'set_volume_boost', percent: window.__lexVolumePercent }, '*');
+                        e.source.postMessage({ __lex_cmd: 'set_volume_boost', percent: window.__lexVolumePercent, token: __LEX_HOST_TOKEN }, '*');
                     } catch (_) {}
                 }
-            } else if (e.data.__lex_cmd === 'scan_page_media') {
+            } else if (d.__lex_cmd === 'scan_page_media') {
                 scanPageMediaOnDemand();
-            } else if (e.data.__lex_cmd === 'to_host' && window === window.top) {
-                const d = e.data;
-                if (__LEX_HOST_TOKEN && d.token !== __LEX_HOST_TOKEN) return;
+            } else if (d.__lex_cmd === 'to_host' && window === window.top) {
                 if ((d.type === 'audio_status' || d.type === 'cors_unlock_req') && window.chrome && window.chrome.webview) {
                     window.chrome.webview.postMessage(Object.assign({}, d.payload, { type: d.type, token: __LEX_HOST_TOKEN }));
                 }

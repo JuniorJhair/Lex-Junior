@@ -8,11 +8,11 @@
         WindowStartupLocation="CenterOwner"
         WindowStyle="None"
         AllowsTransparency="False"
-        Background="#0F0F14"
-        Foreground="#E4E4E7"
+        Background="{DynamicResource PanelWindowBg}"
+        Foreground="{DynamicResource PanelTextBody}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        Icon="pack://application:,,,/Assets/logo.png">
+        Icon="pack://application:,,,/LexBrowser;component/Assets/logo.png">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="38" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0"/>
@@ -29,7 +29,7 @@
         </Grid.RowDefinitions>
 
         <!-- Barra de título -->
-        <Border Grid.Row="0" Background="#14141C" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+        <Border Grid.Row="0" Background="{DynamicResource PanelChromeBg}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
             <Grid Margin="12,0,4,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -38,44 +38,58 @@
                 </Grid.ColumnDefinitions>
 
                 <Border Grid.Column="0" CornerRadius="5" Width="18" Height="18" Margin="0,0,8,0" ClipToBounds="True" VerticalAlignment="Center">
-                    <Image Source="pack://application:,,,/Assets/logo.png" Stretch="UniformToFill"/>
+                    <Image Source="pack://application:,,,/LexBrowser;component/Assets/logo.png" Stretch="UniformToFill"/>
                 </Border>
 
                 <TextBlock x:Name="TxtPopupTitle" Grid.Column="1" Text="Conectando cuenta..." FontSize="12" FontWeight="SemiBold"
-                           Foreground="#E4E4E7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                           Foreground="{DynamicResource PanelTextStrong}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Content="─" Width="36" Height="32" Background="Transparent" BorderThickness="0"
-                            Foreground="#A1A1AA" Cursor="Hand" Click="BtnMinimize_Click"/>
+                            Foreground="{DynamicResource PanelTextMuted}" Cursor="Hand" Click="BtnMinimize_Click"/>
                     <Button Content="□" Width="36" Height="32" Background="Transparent" BorderThickness="0"
-                            Foreground="#A1A1AA" Cursor="Hand" Click="BtnMaximize_Click"/>
+                            Foreground="{DynamicResource PanelTextMuted}" Cursor="Hand" Click="BtnMaximize_Click"/>
                     <Button Content="✕" Width="38" Height="32" Background="Transparent" BorderThickness="0"
-                            Foreground="#F4F4F5" Cursor="Hand" Click="BtnClose_Click"/>
+                            Foreground="{DynamicResource PanelTextPrimary}" Cursor="Hand" Click="BtnClose_Click">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="b" CornerRadius="6" Background="{TemplateBinding Background}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelCloseHoverBg}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource PanelCloseHoverFg}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- Barra de URL segura de solo lectura en ventanas de OAuth -->
-        <Border Grid.Row="1" Background="#1B1B26" BorderBrush="#2A2A3C" BorderThickness="0,1,0,1" Padding="12,0">
+        <Border Grid.Row="1" Background="{DynamicResource PanelCardBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="0,1,0,1" Padding="12,0">
             <Grid VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="TxtPopupLockIcon" Grid.Column="0" Text="🔒" FontSize="11" Foreground="#10B981" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtPopupLockIcon" Grid.Column="0" Text="🔒" FontSize="11" Foreground="{DynamicResource PanelSuccessFg}" Margin="0,0,6,0" VerticalAlignment="Center"/>
                 <TextBlock x:Name="TxtPopupUrl" Grid.Column="1" Text="https://accounts.google.com/..." FontSize="11.5"
-                           Foreground="#A1A1AA" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                           Foreground="{DynamicResource PanelTextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </Grid>
         </Border>
 
         <!-- WebView2 de la ventana emergente -->
-        <Grid x:Name="PopupWebViewHost" Grid.Row="2" Background="#0A0A0E">
+        <Grid x:Name="PopupWebViewHost" Grid.Row="2" Background="{DynamicResource PanelWindowBg}">
             <wv2:WebView2 x:Name="PopupWebView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
             <Popup x:Name="PopupOAuthAutofillPicker" PlacementTarget="{Binding ElementName=PopupWebViewHost}" Placement="Relative"
                    StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-                <Border Background="#161622" BorderBrush="#4F46E5" BorderThickness="1.5" CornerRadius="10" Padding="10,8" Width="280">
+                <Border Background="{DynamicResource PanelPopupBg}" BorderBrush="{DynamicResource PanelPopupBorder}" BorderThickness="1.5" CornerRadius="10" Padding="10,8" Width="280">
                     <StackPanel>
-                        <TextBlock Text="🔑 Elegir cuenta guardada" FontSize="12" FontWeight="Bold" Foreground="#F4F4F5" Margin="0,0,0,6"/>
+                        <TextBlock Text="🔑 Elegir cuenta guardada" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource PanelTextStrong}" Margin="0,0,0,6"/>
                         <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
                             <ItemsControl x:Name="ItemsOAuthAutofillAccounts">
                                 <ItemsControl.ItemTemplate>
@@ -84,23 +98,23 @@
                                                 HorizontalContentAlignment="Stretch" Cursor="Hand" BorderThickness="0" Padding="0" Background="Transparent">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="Card" Background="#1F1F2E" BorderBrush="#2D2D42" BorderThickness="1" CornerRadius="7" Padding="8,6">
+                                                    <Border x:Name="Card" Background="{DynamicResource PanelPopupCardBg}" BorderBrush="{DynamicResource PanelPopupCardBorder}" BorderThickness="1" CornerRadius="7" Padding="8,6">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*"/>
                                                                 <ColumnDefinition Width="Auto"/>
                                                             </Grid.ColumnDefinitions>
                                                             <StackPanel Grid.Column="0" Margin="0,0,6,0">
-                                                                <TextBlock Text="{Binding DisplayUsername}" Foreground="#F4F4F5" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                                <TextBlock Text="{Binding OriginHost}" Foreground="#9CA3AF" FontSize="9.5" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding DisplayUsername}" Foreground="{DynamicResource PanelTextPrimary}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding OriginHost}" Foreground="{DynamicResource PanelTextMuted}" FontSize="9.5" TextTrimming="CharacterEllipsis"/>
                                                             </StackPanel>
-                                                            <TextBlock Grid.Column="1" Text="Usar →" Foreground="#818CF8" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="1" Text="Usar →" Foreground="{DynamicResource PanelAccentFg}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                         </Grid>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Card" Property="Background" Value="#2A2A40"/>
-                                                            <Setter TargetName="Card" Property="BorderBrush" Value="#6366F1"/>
+                                                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource PanelRowHoverBg}"/>
+                                                            <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource PanelAccentFg}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>

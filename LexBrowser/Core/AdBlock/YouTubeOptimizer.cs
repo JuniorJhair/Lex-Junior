@@ -674,8 +674,19 @@ public static class YouTubeOptimizer
         });
     };
 
+    const clearObservers = function() {
+        stopSkipPoll();
+        Object.keys(watchSlots).forEach(function(k) {
+            const slot = watchSlots[k];
+            if (slot.obs) { try { slot.obs.disconnect(); } catch (_) {} slot.obs = null; }
+            slot.el = null;
+            slot.arming = false;
+        });
+    };
+
     attachYtStyle();
     if (document.addEventListener) {
+        document.addEventListener('yt-navigate-start', clearObservers, true);
         ['yt-navigate-finish', 'yt-page-data-updated'].forEach(function(evt) {
             document.addEventListener(evt, function() {
                 attachYtStyle();
@@ -684,6 +695,8 @@ public static class YouTubeOptimizer
                 armObservers();
             }, true);
         });
+
+        window.addEventListener('pagehide', clearObservers, { once: true });
 
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', armObservers, { once: true });

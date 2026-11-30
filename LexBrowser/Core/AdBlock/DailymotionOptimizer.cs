@@ -105,6 +105,7 @@ public static class DailymotionOptimizer
                 if (attachDmStyle()) dmStyleWait.disconnect();
             });
             dmStyleWait.observe(document, { childList: true });
+            setTimeout(() => { try { dmStyleWait.disconnect(); } catch(_) {} }, 10000);
         }
     } catch(_) {}
 
@@ -135,6 +136,7 @@ public static class DailymotionOptimizer
 
     function shutdownDefuser() {
         try {
+            _defuserStopped = true;
             if (_observer) {
                 try { _observer.disconnect(); } catch(_) {}
                 _observer = null;
@@ -145,6 +147,7 @@ public static class DailymotionOptimizer
                 document.removeEventListener('timeupdate', checkAndDefuseAd, true);
                 document.removeEventListener('loadedmetadata', checkAndDefuseAd, true);
             }
+            document.removeEventListener('loadstart', setupObserver, true);
         } catch(_) {}
     }
 

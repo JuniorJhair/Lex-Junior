@@ -22,9 +22,21 @@ public partial class ImportWizardWindow : Window
     public ImportWizardWindow()
     {
         InitializeComponent();
+        UpdateThemeStyles(SettingsManager.Current?.Theme);
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && !_isImporting && !GlobalScrollBehavior.HasAnyOpenComboBox())
+            {
+                e.Handled = true;
+                Close();
+            }
+        };
         Loaded += ImportWizardWindow_Loaded;
         Closing += ImportWizardWindow_Closing;
     }
+
+    public void UpdateThemeStyles(string? theme = null)
+        => BrowserThemeManager.ApplyThemeToWindow(this, theme);
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {

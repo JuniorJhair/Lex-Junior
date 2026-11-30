@@ -20,12 +20,30 @@ internal static class TestSettingsIsolation
         DefaultTestSettingsDir,
         "settings.json");
 
+    internal static readonly string DefaultTestDownloadsPath = Path.Combine(
+        DefaultTestSettingsDir,
+        "downloads.json");
+
+    internal static readonly string DefaultTestHistoryPath = Path.Combine(
+        DefaultTestSettingsDir,
+        "history.json");
+
+    internal static readonly string DefaultTestBookmarksPath = Path.Combine(
+        DefaultTestSettingsDir,
+        "bookmarks.json");
+
     [ModuleInitializer]
     internal static void Initialize()
     {
         Directory.CreateDirectory(DefaultTestSettingsDir);
         Environment.SetEnvironmentVariable("LEX_TEST_SETTINGS_PATH", DefaultTestSettingsPath);
+        Environment.SetEnvironmentVariable("LEX_TEST_DOWNLOADS_PATH", DefaultTestDownloadsPath);
+        Environment.SetEnvironmentVariable("LEX_TEST_HISTORY_PATH", DefaultTestHistoryPath);
+        Environment.SetEnvironmentVariable("LEX_TEST_BOOKMARKS_PATH", DefaultTestBookmarksPath);
         SettingsManager.CustomSettingsPath = DefaultTestSettingsPath;
+        DownloadManager.CustomDownloadsPath = DefaultTestDownloadsPath;
+        HistoryManager.CustomHistoryPath = DefaultTestHistoryPath;
+        BookmarkManager.CustomStoragePath = DefaultTestBookmarksPath;
         SettingsManager.Load();
     }
 
@@ -33,6 +51,9 @@ internal static class TestSettingsIsolation
     {
         Directory.CreateDirectory(DefaultTestSettingsDir);
         SettingsManager.CustomSettingsPath = DefaultTestSettingsPath;
+        DownloadManager.CustomDownloadsPath = DefaultTestDownloadsPath;
+        HistoryManager.CustomHistoryPath = DefaultTestHistoryPath;
+        BookmarkManager.CustomStoragePath = DefaultTestBookmarksPath;
         SettingsManager.Load();
     }
 }

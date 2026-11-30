@@ -17,24 +17,92 @@ public sealed class TvJellyfinConfig
 
 public sealed class TvJellyfinService
 {
-    private static readonly Lazy<HttpClient> SharedHttp = new(() => new HttpClient
+    private static readonly Lazy<HttpClient> SharedHttp = new(() => new HttpClient(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        ConnectCallback = null
+    })
     {
         Timeout = TimeSpan.FromSeconds(15)
     });
 
     public static TvJellyfinService Shared { get; } = new();
 
+    public static bool TryValidateServerUrl(string? rawServerUrl, out Uri? baseUri)
+    {
+        baseUri = null;
+        if (string.IsNullOrWhiteSpace(rawServerUrl) || rawServerUrl.Length > 2048) return false;
+        if (!Uri.TryCreate(rawServerUrl.Trim().TrimEnd('/'), UriKind.Absolute, out var u)) return false;
+        if (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps) return false;
+        if (!string.IsNullOrEmpty(u.UserInfo)) return false;
+        if (string.Equals(u.Host, TvUrlGuard.InternalHost, StringComparison.OrdinalIgnoreCase)) return false;
+        if (TvDenylist.IsDenylisted(u.AbsoluteUri, out _)) return false;
+        baseUri = u;
+        return true;
+    }
+
+    public static string ProtectApiKey(string? apiKey)
+        => string.IsNullOrWhiteSpace(apiKey) ? string.Empty : TvXtreamSecurity.Protect(apiKey.Trim());
+
+    public static string UnprotectApiKey(string? protectedApiKey)
+    {
+        if (string.IsNullOrWhiteSpace(protectedApiKey)) return string.Empty;
+        try { return TvXtreamSecurity.Unprotect(protectedApiKey); }
+        catch { return string.Empty; }
+    }
+
+    public static void SaveProtectedConfig(string directory, string serverUrl, string? apiKey, string? userId)
+    {
+        if (string.IsNullOrWhiteSpace(directory) || !TryValidateServerUrl(serverUrl, out var uri) || uri == null)
+            return;
+        try
+        {
+            System.IO.Directory.CreateDirectory(directory);
+            var payload = new
+            {
+                ServerUrl = uri.AbsoluteUri.TrimEnd('/'),
+                ProtectedApiKey = ProtectApiKey(apiKey),
+                UserId = (userId ?? string.Empty).Trim()
+            };
+            string path = System.IO.Path.Combine(directory, "jellyfin_config.json");
+            string tmp = path + $".tmp.{Guid.NewGuid():N}";
+            System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(payload));
+            System.IO.File.Move(tmp, path, overwrite: true);
+        }
+        catch { }
+    }
+
+    public static TvJellyfinConfig? LoadProtectedConfig(string directory)
+    {
+        try
+        {
+            string path = System.IO.Path.Combine(directory, "jellyfin_config.json");
+            if (!System.IO.File.Exists(path)) return null;
+            using var doc = JsonDocument.Parse(System.IO.File.ReadAllText(path));
+            string url = doc.RootElement.TryGetProperty("ServerUrl", out var sEl) ? (sEl.GetString() ?? "") : "";
+            string protKey = doc.RootElement.TryGetProperty("ProtectedApiKey", out var pEl) ? (pEl.GetString() ?? "") : "";
+            string uid = doc.RootElement.TryGetProperty("UserId", out var uEl) ? (uEl.GetString() ?? "") : "";
+            return new TvJellyfinConfig
+            {
+                ServerUrl = url,
+                ApiKey = UnprotectApiKey(protKey),
+                UserId = uid,
+                Enabled = !string.IsNullOrWhiteSpace(url)
+            };
+        }
+        catch { return null; }
+    }
+
     public async Task<bool> TestConnectionAsync(string serverUrl, string apiKey, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(serverUrl)) return false;
-        if (!Uri.TryCreate(serverUrl.Trim().TrimEnd('/'), UriKind.Absolute, out var baseUri))
+        if (!TryValidateServerUrl(serverUrl, out var baseUri) || baseUri == null)
             return false;
 
         string target = $"{baseUri.AbsoluteUri.TrimEnd('/')}/System/Info/Public";
         using var req = new HttpRequestMessage(HttpMethod.Get, target);
         if (!string.IsNullOrWhiteSpace(apiKey))
         {
-            req.Headers.TryAddWithoutValidation("X-Emby-Token", apiKey.Trim());
+            req.Headers.TryAddWithoutValidation("X-Emby-Token", TvUrlGuard.SanitizeHeaderValue(apiKey.Trim(), 256));
         }
 
         try
@@ -50,19 +118,18 @@ public sealed class TvJellyfinService
 
     public async Task<List<TvVodItem>> FetchItemsAsync(string serverUrl, string apiKey, string? userId, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(serverUrl)) return new List<TvVodItem>();
-        if (!Uri.TryCreate(serverUrl.Trim().TrimEnd('/'), UriKind.Absolute, out var baseUri))
+        if (!TryValidateServerUrl(serverUrl, out var baseUri) || baseUri == null)
             return new List<TvVodItem>();
 
         string cleanBase = baseUri.AbsoluteUri.TrimEnd('/');
         string endpoint = string.IsNullOrWhiteSpace(userId)
             ? $"{cleanBase}/Items?Recursive=true&IncludeItemTypes=Movie,Episode&Fields=Overview,Path"
-            : $"{cleanBase}/Users/{userId.Trim()}/Items?Recursive=true&IncludeItemTypes=Movie,Episode&Fields=Overview,Path";
+            : $"{cleanBase}/Users/{Uri.EscapeDataString(userId.Trim())}/Items?Recursive=true&IncludeItemTypes=Movie,Episode&Fields=Overview,Path";
 
         using var req = new HttpRequestMessage(HttpMethod.Get, endpoint);
         if (!string.IsNullOrWhiteSpace(apiKey))
         {
-            req.Headers.TryAddWithoutValidation("X-Emby-Token", apiKey.Trim());
+            req.Headers.TryAddWithoutValidation("X-Emby-Token", TvUrlGuard.SanitizeHeaderValue(apiKey.Trim(), 256));
         }
 
         using var resp = await SharedHttp.Value.SendAsync(req, ct).ConfigureAwait(false);

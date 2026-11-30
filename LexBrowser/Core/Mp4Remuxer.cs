@@ -143,11 +143,28 @@ public static class Mp4Remuxer
 
     // ───────────────────────── Lectura de fMP4 ─────────────────────────
 
-    private static uint U32(byte[] d, int p) => BinaryPrimitives.ReadUInt32BigEndian(d.AsSpan(p, 4));
+    private const long MaxMetadataBoxBytes = 64L * 1024 * 1024;
+
+    private static uint U32(byte[] d, int p)
+    {
+        if (p < 0 || p + 4 > d.Length)
+            throw new InvalidDataException("Caja fMP4 truncada al leer entero de 32 bits.");
+        return BinaryPrimitives.ReadUInt32BigEndian(d.AsSpan(p, 4));
+    }
+
+    private static ulong U64(byte[] d, int p)
+    {
+        if (p < 0 || p + 8 > d.Length)
+            throw new InvalidDataException("Caja fMP4 truncada al leer entero de 64 bits.");
+        return BinaryPrimitives.ReadUInt64BigEndian(d.AsSpan(p, 8));
+    }
+
     private static uint Rd(byte[] d, ref int p) { uint v = U32(d, p); p += 4; return v; }
 
     private static byte[] ReadAt(FileStream fs, long pos, int len)
     {
+        if (len < 0 || pos < 0 || pos > fs.Length - len)
+            throw new InvalidDataException("Rango de caja fMP4 fuera de los límites del archivo.");
         var b = new byte[len];
         fs.Position = pos;
         fs.ReadExactly(b, 0, len);
@@ -238,11 +255,15 @@ public static class Mp4Remuxer
             var mb = boxes.FirstOrDefault(b => b.Type == "moov");
             if (mb.Size == 0) throw new InvalidDataException($"Falta caja 'moov' en {Path.GetFileName(path)}.");
 
+            if (mb.Size <= 0 || mb.Size > MaxMetadataBoxBytes)
+                throw new InvalidDataException($"Tamaño de caja 'moov' inválido o excesivo ({mb.Size} bytes).");
             byte[] moov = ReadAt(t.Src, mb.Start, (int)mb.Size);
             var trak = Find(moov, "moov", "trak") ?? throw new InvalidDataException("Falta 'trak'.");
             t.Trak = Slice(moov, trak);
 
             var mdhd = Find(t.Trak, "trak", "mdia", "mdhd") ?? throw new InvalidDataException("Falta 'mdhd'.");
+            if (mdhd.Start + 8 >= t.Trak.Length)
+                throw new InvalidDataException("Caja 'mdhd' truncada.");
             int tsOff = mdhd.Start + 8 + 4 + (t.Trak[mdhd.Start + 8] == 1 ? 16 : 8);
             t.Timescale = Math.Max(1u, U32(t.Trak, tsOff));
 
@@ -269,6 +290,8 @@ public static class Mp4Remuxer
 
     private static void ParseMoof(Track t, FileBox mb)
     {
+        if (mb.Size <= 0 || mb.Size > MaxMetadataBoxBytes)
+            throw new InvalidDataException($"Tamaño de caja 'moof' inválido o excesivo ({mb.Size} bytes).");
         byte[] d = ReadAt(t.Src, mb.Start, (int)mb.Size);
         long fileLen = t.Src.Length;
 
@@ -281,35 +304,58 @@ public static class Mp4Remuxer
             foreach (var c in Kids(d, traf.Start + traf.Header, traf.Start + traf.Size))
             {
                 int p = c.Start + c.Header;
+                int boxEnd = c.Start + c.Size;
                 if (c.Type == "tfhd")
                 {
+                    if (p + 8 > boxEnd) continue;
                     uint fl = U32(d, p) & 0xFFFFFF; p += 8;
-                    if ((fl & 0x1) != 0) { baseOff = (long)BinaryPrimitives.ReadUInt64BigEndian(d.AsSpan(p, 8)); p += 8; }
-                    if ((fl & 0x2) != 0) p += 4;
-                    if ((fl & 0x8) != 0) defDur = Rd(d, ref p);
-                    if ((fl & 0x10) != 0) defSize = Rd(d, ref p);
-                    if ((fl & 0x20) != 0) defFlags = Rd(d, ref p);
+                    if ((fl & 0x1) != 0)
+                    {
+                        if (p + 8 > boxEnd) break;
+                        ulong rawBaseOff = U64(d, p);
+                        p += 8;
+                        if (rawBaseOff > (ulong)long.MaxValue) break;
+                        baseOff = (long)rawBaseOff;
+                    }
+                    if ((fl & 0x2) != 0) { if (p + 4 > boxEnd) break; p += 4; }
+                    if ((fl & 0x8) != 0) { if (p + 4 > boxEnd) break; defDur = Rd(d, ref p); }
+                    if ((fl & 0x10) != 0) { if (p + 4 > boxEnd) break; defSize = Rd(d, ref p); }
+                    if ((fl & 0x20) != 0) { if (p + 4 > boxEnd) break; defFlags = Rd(d, ref p); }
                 }
                 else if (c.Type == "trun")
                 {
+                    if (p + 8 > boxEnd) continue;
                     uint fl = U32(d, p) & 0xFFFFFF; p += 4;
                     uint n = Rd(d, ref p);
                     bool hasDo = (fl & 0x1) != 0, hasFf = (fl & 0x4) != 0;
                     long dataOff = 0;
-                    if (hasDo) { dataOff = (int)Rd(d, ref p); }
+                    if (hasDo)
+                    {
+                        if (p + 4 > boxEnd) continue;
+                        dataOff = (int)Rd(d, ref p);
+                    }
                     uint firstFlags = 0;
-                    if (hasFf) firstFlags = Rd(d, ref p);
+                    if (hasFf)
+                    {
+                        if (p + 4 > boxEnd) continue;
+                        firstFlags = Rd(d, ref p);
+                    }
 
-                    long cur = hasDo ? baseOff + dataOff : (runEnd >= 0 ? runEnd : baseOff);
+                    long cur = hasDo ? unchecked(baseOff + dataOff) : (runEnd >= 0 ? runEnd : baseOff);
+                    if (cur < 0 || cur > fileLen) continue;
                     for (uint i = 0; i < n; i++)
                     {
+                        if ((fl & 0x100) != 0 && p + 4 > boxEnd) break;
                         uint dur = (fl & 0x100) != 0 ? Rd(d, ref p) : defDur;
+                        if ((fl & 0x200) != 0 && p + 4 > boxEnd) break;
                         uint size = (fl & 0x200) != 0 ? Rd(d, ref p) : defSize;
+                        if ((fl & 0x400) != 0 && p + 4 > boxEnd) break;
                         uint sf = (fl & 0x400) != 0 ? Rd(d, ref p) : defFlags;
+                        if ((fl & 0x800) != 0 && p + 4 > boxEnd) break;
                         int cts = (fl & 0x800) != 0 ? (int)Rd(d, ref p) : 0;
                         if (i == 0 && hasFf) sf = firstFlags;
 
-                        if (cur + size > fileLen) return;
+                        if (cur < 0 || size > fileLen || cur > fileLen - size) return;
                         t.Samples.Add(new Sample { Offset = cur, Size = size, Duration = dur, Cts = cts, Sync = (sf & 0x10000) == 0 });
                         cur += size;
                     }

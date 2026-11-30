@@ -28,11 +28,11 @@ public sealed class TvDiagLog
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex LegacyXtreamSegmentRegex = new(
-        @"(https?://[^/?#\s]+)/[^/?#\s]+/[^/?#\s]+/(\d+(?:\.[a-z0-9]{1,5})?(?=[?#\s|,;]|$))",
+        @"(https?://[^/?#\s]+)/[^/?#\s]+/[^/?#\s]+/((?:\d+|[a-z0-9_.-]+)(?:\.[a-z0-9]{1,5})?(?=[?#\s|,;]|$))",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex QuerySecretRegex = new(
-        @"([?&](?:password|pass|pwd|username|user|token|secret|auth|api_key)=)[^&#\s]*",
+        @"([?&](?:password|pass|pwd|passkey|username|user|token|secret|auth|api_key|apikey|x-emby-token|access_token)=)[^&#\s]*",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex AuthorityCredRegex = new(

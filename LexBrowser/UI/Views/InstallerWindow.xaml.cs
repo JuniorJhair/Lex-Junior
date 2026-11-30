@@ -34,6 +34,7 @@ public partial class InstallerWindow : Window
             PanelUninstallOptions.Visibility = Visibility.Visible;
             BtnPrimaryAction.Content = "🗑️ Desinstalar ahora";
             BtnPrimaryAction.Background = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44));
+            BtnPrimaryAction.Foreground = Brushes.White;
         }
         else if (_isLexClassMode)
         {
@@ -43,7 +44,11 @@ public partial class InstallerWindow : Window
         {
             var prereq = InstallerService.InspectBrowserPrerequisites();
             TxtPrereqSummary.Text = prereq.SummaryLine;
-            if (prereq.BrowserInstalled && !prereq.BrowserSameOrNewerVersion)
+            if (prereq.BrowserInstalled && prereq.BinaryNeedsReplacement)
+            {
+                BtnPrimaryAction.Content = $"🔄 Actualizar compilación v{UpdateManager.CurrentVersionString}";
+            }
+            else if (prereq.BrowserInstalled && !prereq.BrowserSameOrNewerVersion)
             {
                 BtnPrimaryAction.Content = $"🔄 Actualizar a v{UpdateManager.CurrentVersionString}";
             }
@@ -54,13 +59,26 @@ public partial class InstallerWindow : Window
         }
     }
 
+    public void UpdateThemeStyles(string? theme = null)
+    {
+        BrowserThemeManager.ApplyThemeToWindow(this, theme);
+        if (_isUninstallMode)
+        {
+            BtnPrimaryAction.Foreground = Brushes.White;
+        }
+        else if (_isLexClassMode)
+        {
+            ApplyLexClassInstallerTheme();
+        }
+    }
+
     private void ApplyLexClassInstallerTheme()
     {
         Title = "Instalador de Lex Junior Class";
         try
         {
-            Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/lexclass.ico"));
-            ImgHeaderLogo.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/lexclass.png"));
+            Icon = BitmapFrame.Create(new Uri("pack://application:,,,/LexBrowser;component/Assets/lexclass.ico"));
+            ImgHeaderLogo.Source = new BitmapImage(new Uri("pack://application:,,,/LexBrowser;component/Assets/lexclass.png"));
         }
         catch { }
 

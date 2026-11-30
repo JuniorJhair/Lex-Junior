@@ -147,35 +147,93 @@ public static class LexPlayerLauncher
 
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
         client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "LexJuniorBrowser-PlayerFetch/1.0");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/vnd.github+json");
 
-        progress.Report((5, "Conectando con el lanzamiento oficial en GitHub..."));
-        using var resp = await client.GetAsync(PlayerSetupDownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-        resp.EnsureSuccessStatusCode();
+        progress.Report((3, "Verificando integridad oficial en GitHub Releases..."));
+        string tagApi = $"https://api.github.com/repos/{UpdateManager.GitHubOwner}/{UpdateManager.GitHubRepo}/releases/tags/{Uri.EscapeDataString(PlayerReleaseTag)}";
+        string downloadUrl = PlayerSetupDownloadUrl;
+        string? expectedSha256 = null;
+        long expectedSize = 0;
 
-        long total = resp.Content.Headers.ContentLength ?? 0;
-        await using (var net = await resp.Content.ReadAsStreamAsync(ct))
-        await using (var fs = File.Create(partPath))
+        using (var metaResp = await client.GetAsync(tagApi, HttpCompletionOption.ResponseContentRead, ct))
         {
-            var buf = new byte[65536];
-            long received = 0;
-            int read;
-            while ((read = await net.ReadAsync(buf, ct)) > 0)
+            metaResp.EnsureSuccessStatusCode();
+            string metaJson = await metaResp.Content.ReadAsStringAsync(ct);
+            using var doc = System.Text.Json.JsonDocument.Parse(metaJson);
+            if (doc.RootElement.TryGetProperty("assets", out var assetsProp) &&
+                assetsProp.ValueKind == System.Text.Json.JsonValueKind.Array)
             {
-                await fs.WriteAsync(buf.AsMemory(0, read), ct);
-                received += read;
-                if (total > 0)
+                foreach (var asset in assetsProp.EnumerateArray())
                 {
-                    int pct = 5 + (int)Math.Clamp(received * 90.0 / total, 0, 90);
-                    progress.Report((pct, $"Descargando LexJuniorPlayerSetup.exe: {received / (1024.0 * 1024.0):F1} / {total / (1024.0 * 1024.0):F1} MB..."));
+                    string assetName = asset.TryGetProperty("name", out var nProp) ? (nProp.GetString() ?? "") : "";
+                    if (!string.Equals(assetName.Trim(), "LexJuniorPlayerSetup.exe", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string? bUrl = asset.TryGetProperty("browser_download_url", out var bProp) ? bProp.GetString() : null;
+                    if (!string.IsNullOrWhiteSpace(bUrl))
+                        downloadUrl = bUrl;
+                    expectedSha256 = asset.TryGetProperty("digest", out var dProp)
+                        ? UpdateManager.ParseAssetSha256Digest(dProp.GetString())
+                        : null;
+                    if (asset.TryGetProperty("size", out var sProp) && sProp.TryGetInt64(out long sVal) && sVal > 0)
+                        expectedSize = sVal;
+                    break;
                 }
             }
         }
 
-        if (File.Exists(finalPath))
-            File.Delete(finalPath);
-        File.Move(partPath, finalPath);
+        if (!UpdateManager.IsTrustedGitHubReleaseDownloadUrl(downloadUrl) || string.IsNullOrEmpty(expectedSha256))
+        {
+            throw new InvalidOperationException("No se pudo obtener el digest SHA-256 oficial de LexJuniorPlayerSetup.exe desde GitHub.");
+        }
 
-        progress.Report((100, "Instalador descargado. Abriendo asistente inteligente..."));
-        return finalPath;
+        try
+        {
+            progress.Report((5, "Conectando con el lanzamiento oficial en GitHub..."));
+            using var resp = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+            resp.EnsureSuccessStatusCode();
+
+            long total = resp.Content.Headers.ContentLength ?? expectedSize;
+            await using (var net = await resp.Content.ReadAsStreamAsync(ct))
+            await using (var fs = new FileStream(partPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+            {
+                var buf = new byte[65536];
+                long received = 0;
+                int read;
+                while ((read = await net.ReadAsync(buf, ct)) > 0)
+                {
+                    await fs.WriteAsync(buf.AsMemory(0, read), ct);
+                    received += read;
+                    if (total > 0)
+                    {
+                        int pct = 5 + (int)Math.Clamp(received * 88.0 / total, 0, 88);
+                        progress.Report((pct, $"Descargando LexJuniorPlayerSetup.exe: {received / (1024.0 * 1024.0):F1} / {total / (1024.0 * 1024.0):F1} MB..."));
+                    }
+                }
+                await fs.FlushAsync(ct);
+            }
+
+            progress.Report((95, "Verificando firma SHA-256 del instalador descargado..."));
+            bool hashOk = await UpdateManager.VerifyDownloadedInstallerAsync(partPath, expectedSha256, expectedSize);
+            if (!hashOk)
+            {
+                throw new InvalidOperationException("El instalador descargado de Lex Junior Player no superó la verificación SHA-256.");
+            }
+
+            File.Move(partPath, finalPath, overwrite: true);
+            partPath = string.Empty;
+
+            progress.Report((100, "Instalador verificado y descargado. Abriendo asistente inteligente..."));
+            return finalPath;
+        }
+        finally
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(partPath) && File.Exists(partPath))
+                    File.Delete(partPath);
+            }
+            catch { }
+        }
     }
 }

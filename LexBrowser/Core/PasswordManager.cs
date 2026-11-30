@@ -57,6 +57,7 @@ public sealed class PasswordVaultStore
     private readonly string _vaultFilePath;
     private readonly List<SavedCredential> _credentials = new();
     private readonly HashSet<string> _excludedDomains = new(StringComparer.OrdinalIgnoreCase);
+    private bool _isLoaded;
 
     private static readonly byte[] VaultEntropy = Encoding.UTF8.GetBytes("LexJunior.Vault.DPAPI.v1");
 
@@ -77,10 +78,31 @@ public sealed class PasswordVaultStore
     /// <summary>Último error de lectura/escritura de la bóveda (null si todo está bien).</summary>
     public string? LastError { get; private set; }
 
-    public PasswordVaultStore(string vaultFilePath)
+    public PasswordVaultStore(string vaultFilePath, bool deferLoad = false)
     {
         _vaultFilePath = vaultFilePath;
-        Load();
+        if (!deferLoad)
+        {
+            EnsureLoadedLocked();
+        }
+    }
+
+    private void EnsureLoadedLocked()
+    {
+        if (!_isLoaded)
+        {
+            Load();
+        }
+    }
+
+    internal void UnloadFromMemory()
+    {
+        lock (_lock)
+        {
+            _credentials.Clear();
+            _excludedDomains.Clear();
+            _isLoaded = false;
+        }
     }
 
     /// <summary>
@@ -239,6 +261,7 @@ public sealed class PasswordVaultStore
     {
         lock (_lock)
         {
+            EnsureLoadedLocked();
             IEnumerable<SavedCredential> query = _credentials;
             if (!string.IsNullOrWhiteSpace(searchFilter))
             {
@@ -266,6 +289,7 @@ public sealed class PasswordVaultStore
 
         lock (_lock)
         {
+            EnsureLoadedLocked();
             // Priorizar coincidencia exacta de host primero, luego mismo dominio base (.com / .com.pe)
             return _credentials
                 .Where(c =>
@@ -291,6 +315,7 @@ public sealed class PasswordVaultStore
 
         lock (_lock)
         {
+            EnsureLoadedLocked();
             return _credentials
                 .Where(c => IsAutofillMatch(pageUrl, c))
                 .OrderByDescending(c => string.Equals(c.OriginHost, exactHost, StringComparison.OrdinalIgnoreCase))
@@ -309,6 +334,7 @@ public sealed class PasswordVaultStore
         string cleanUser = username.Trim();
         lock (_lock)
         {
+            EnsureLoadedLocked();
             var match = _credentials.FirstOrDefault(c =>
                 string.Equals(GetCredentialHostKey(c), hostKey, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(c.Username, cleanUser, StringComparison.OrdinalIgnoreCase));
@@ -321,6 +347,7 @@ public sealed class PasswordVaultStore
         if (string.IsNullOrWhiteSpace(id)) return null;
         lock (_lock)
         {
+            EnsureLoadedLocked();
             return _credentials.FirstOrDefault(c => c.Id == id)?.Password;
         }
     }
@@ -340,6 +367,7 @@ public sealed class PasswordVaultStore
 
         lock (_lock)
         {
+            EnsureLoadedLocked();
             var existing = _credentials.FirstOrDefault(c =>
                 string.Equals(GetCredentialHostKey(c), targetHostKey, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(c.Username, cleanUser, StringComparison.OrdinalIgnoreCase));
@@ -380,6 +408,7 @@ public sealed class PasswordVaultStore
         bool removed;
         lock (_lock)
         {
+            EnsureLoadedLocked();
             removed = _credentials.RemoveAll(c => c.Id == id) > 0;
             if (removed)
             {
@@ -394,6 +423,7 @@ public sealed class PasswordVaultStore
     {
         lock (_lock)
         {
+            EnsureLoadedLocked();
             _credentials.Clear();
             if (clearExcludedDomains)
             {
@@ -408,6 +438,7 @@ public sealed class PasswordVaultStore
     {
         lock (_lock)
         {
+            EnsureLoadedLocked();
             return _credentials.Count;
         }
     }
@@ -418,6 +449,7 @@ public sealed class PasswordVaultStore
         if (string.IsNullOrEmpty(baseDomain)) return false;
         lock (_lock)
         {
+            EnsureLoadedLocked();
             return _excludedDomains.Contains(baseDomain);
         }
     }
@@ -428,6 +460,7 @@ public sealed class PasswordVaultStore
         if (string.IsNullOrEmpty(baseDomain)) return;
         lock (_lock)
         {
+            EnsureLoadedLocked();
             if (_excludedDomains.Add(baseDomain))
             {
                 SaveInternal();
@@ -442,6 +475,7 @@ public sealed class PasswordVaultStore
         if (string.IsNullOrEmpty(baseDomain)) return;
         lock (_lock)
         {
+            EnsureLoadedLocked();
             if (_excludedDomains.Remove(baseDomain))
             {
                 SaveInternal();
@@ -454,6 +488,7 @@ public sealed class PasswordVaultStore
     {
         lock (_lock)
         {
+            EnsureLoadedLocked();
             return _excludedDomains.OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList();
         }
     }
@@ -462,6 +497,7 @@ public sealed class PasswordVaultStore
     {
         lock (_lock)
         {
+            _isLoaded = true;
             _credentials.Clear();
             _excludedDomains.Clear();
 
@@ -635,9 +671,16 @@ public sealed class PasswordVaultStore
                 return false;
             }
 
-            string tmpPath = _vaultFilePath + ".tmp";
-            File.WriteAllBytes(tmpPath, encryptedBytes);
-            File.Move(tmpPath, _vaultFilePath, overwrite: true);
+            string tmpPath = $"{_vaultFilePath}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                File.WriteAllBytes(tmpPath, encryptedBytes);
+                File.Move(tmpPath, _vaultFilePath, overwrite: true);
+            }
+            finally
+            {
+                try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+            }
             LastError = null;
             return true;
         }
@@ -674,6 +717,7 @@ public sealed class PasswordVaultStore
 
         lock (_lock)
         {
+            EnsureLoadedLocked();
             var existingKeys = new HashSet<(string HostKey, string Username)>(HostUserKeyComparer.Instance);
             foreach (var cred in _credentials)
             {
@@ -768,7 +812,7 @@ public static class PasswordManager
         "vault.dat"
     );
 
-    public static PasswordVaultStore Store { get; } = new(DefaultVaultPath);
+    public static PasswordVaultStore Store { get; } = new(DefaultVaultPath, deferLoad: true);
 
     public static (int Imported, int Duplicates, int Skipped, string? Error) ImportCredentials(
         IEnumerable<(string Url, string Username, string Password)> entries) => Store.ImportCredentials(entries);
@@ -811,8 +855,43 @@ public static class PasswordManager
     /// Calcula el identificador del arranque actual de Windows en O(1) (< 0.001 ms) sin leer disco ni abrir procesos.
     /// Si la PC se apaga o reinicia, este identificador cambia automáticamente.
     /// </summary>
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct SystemTimeOfDayInformation
+    {
+        public long BootTime;
+        public long CurrentTime;
+        public long TimeZoneBias;
+        public uint TimeZoneId;
+        public uint Reserved;
+        public ulong BootTimeBias;
+        public ulong SleepTimeBias;
+    }
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern int NtQuerySystemInformation(
+        int systemInformationClass,
+        ref SystemTimeOfDayInformation systemInformation,
+        int systemInformationLength,
+        out int returnLength);
+
     public static long GetCurrentWindowsBootId()
     {
+        try
+        {
+            var info = new SystemTimeOfDayInformation();
+            int status = NtQuerySystemInformation(
+                3,
+                ref info,
+                System.Runtime.InteropServices.Marshal.SizeOf<SystemTimeOfDayInformation>(),
+                out _);
+            if (status == 0 && info.BootTime > 116444736000000000L)
+            {
+                long unixBootSec = (info.BootTime - 116444736000000000L) / 10_000_000L;
+                return unixBootSec / 30L;
+            }
+        }
+        catch { }
+
         long bootEpochSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - (Environment.TickCount64 / 1000L);
         // Redondear a bloques de 30 segundos para absorber micro-ajustes de reloj NTP
         return bootEpochSeconds / 30L;
@@ -1309,6 +1388,10 @@ public static class PasswordManager
     try {{
         if (window.top !== window.self) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+        const d = Object.getOwnPropertyDescriptor(window, '__lexApplyAutofill');
+        if (!d || typeof d.value !== 'function' || d.writable || d.configurable || d.get || d.set) return;
+        const pwds = document.querySelectorAll('input[type=""password""]');
+        if (!pwds || pwds.length === 0) return;
         const u = {safeUserJson};
         const p = {safePassJson};
         if (typeof window.__lexApplyAutofill === 'function') {{
@@ -1316,6 +1399,12 @@ public static class PasswordManager
         }}
     }} catch (_) {{}}
 }})();";
+    }
+
+    public static string BuildInjectedPasswordScript(string? runtimeToken)
+    {
+        string tokenJson = JsonSerializer.Serialize(runtimeToken ?? string.Empty);
+        return InjectedPasswordScript.Replace("\"" + "__LEX_PWD_TOKEN__" + "\"", tokenJson, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1327,6 +1416,7 @@ public static class PasswordManager
     if (window.__lexPwdGuardActive) return;
     if (window.top !== window.self) return;
     window.__lexPwdGuardActive = true;
+    const __lexPwdToken = ""__LEX_PWD_TOKEN__"";
 
     let lastSentKey = '';
     let lastSentTime = 0;
@@ -1347,7 +1437,7 @@ public static class PasswordManager
     }
 
     function findUsernameField(pwdInput) {
-        const container = pwdInput.closest('form') || pwdInput.closest('div[role=""dialog""], main, section, body') || document.body;
+        const container = pwdInput.closest('form') || pwdInput.closest('div[role=""dialog""], [class*=""login"" i], [class*=""signin"" i], [class*=""auth"" i], main, section') || document.body;
         if (!container) return null;
 
         const inputs = Array.from(container.querySelectorAll('input:not([type=""hidden""]):not([type=""password""]):not([type=""submit""]):not([type=""button""]):not([type=""checkbox""]):not([type=""radio""])'));
@@ -1368,6 +1458,21 @@ public static class PasswordManager
         return best;
     }
 
+    function pickSubmittedPasswordInput(pwdInputs) {
+        const filled = pwdInputs.filter(p => p && p.value && p.value.length > 0);
+        if (filled.length === 0) return null;
+        if (filled.length === 1) return filled[0];
+
+        const newPwd = filled.find(p => {
+            const ac = (p.autocomplete || '').toLowerCase();
+            const meta = ((p.name || '') + ' ' + (p.id || '')).toLowerCase();
+            return ac.includes('new-password') || /\b(new|nuevo|nueva)\b/.test(meta);
+        });
+        if (newPwd) return newPwd;
+
+        return filled[filled.length - 1];
+    }
+
     function captureCredentialsFromNode(rootNode) {
         try {
             if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
@@ -1375,13 +1480,7 @@ public static class PasswordManager
             const pwdInputs = Array.from(scope.querySelectorAll('input[type=""password""]'));
             if (pwdInputs.length === 0) return;
 
-            let targetPwd = null;
-            for (const p of pwdInputs) {
-                if (p.value && p.value.length > 0) {
-                    targetPwd = p;
-                    break;
-                }
-            }
+            const targetPwd = pickSubmittedPasswordInput(pwdInputs);
             if (!targetPwd) return;
 
             const userField = findUsernameField(targetPwd);
@@ -1407,12 +1506,28 @@ public static class PasswordManager
             if (window.chrome && window.chrome.webview) {
                 window.chrome.webview.postMessage({
                     type: 'password_submitted',
+                    token: __lexPwdToken,
                     url: location.href,
                     username: username,
                     password: password
                 });
             }
         } catch (_) {}
+    }
+
+    function isLikelyNonSubmitControl(btn) {
+        const tag = (btn.tagName || '').toLowerCase();
+        const type = (btn.getAttribute('type') || '').toLowerCase();
+        if (tag === 'input' && type === 'submit') return false;
+
+        const hint = ((btn.getAttribute('aria-label') || '') + ' ' +
+                      (btn.getAttribute('title') || '') + ' ' +
+                      (btn.className || '') + ' ' +
+                      (btn.textContent || '')).toLowerCase();
+        if (/\b(ver|mostrar|ocultar|show|hide|toggle|eye|reveal|cancel|cerrar|olvid|forgot|back|atr[aá]s)\b/i.test(hint)) {
+            return true;
+        }
+        return tag === 'button' && type === 'button' && !/\b(login|sign|iniciar|entrar|continu|next|siguiente|guard|save|submit|enviar|acceder|registr)\b/i.test(hint);
     }
 
     window.addEventListener('submit', function(e) {
@@ -1429,7 +1544,9 @@ public static class PasswordManager
         if (!e.target || !e.target.closest) return;
         const btn = e.target.closest('button, input[type=""submit""], [role=""button""]');
         if (btn) {
-            captureCredentialsFromNode(btn.closest('form') || document);
+            if (!isLikelyNonSubmitControl(btn)) {
+                captureCredentialsFromNode(btn.closest('form') || document);
+            }
             return;
         }
         if (e.target.tagName === 'INPUT' && document.activeElement === e.target) {
@@ -1446,8 +1563,8 @@ public static class PasswordManager
             const type = (el.type || 'text').toLowerCase();
             let isLoginInput = (type === 'password');
             if (!isLoginInput && (type === 'email' || type === 'text' || type === 'tel')) {
-                const container = el.closest('form') || el.closest('div[role=""dialog""], main, section, body') || document;
-                const pwdField = container.querySelector('input[type=""password""]');
+                const container = el.closest('form') || el.closest('div[role=""dialog""], [class*=""login"" i], [class*=""signin"" i], [class*=""auth"" i]');
+                const pwdField = container ? container.querySelector('input[type=""password""]') : null;
                 if (pwdField && isElementActuallyVisible(pwdField)) {
                     isLoginInput = true;
                 }
@@ -1463,6 +1580,7 @@ public static class PasswordManager
             if (window.chrome && window.chrome.webview) {
                 window.chrome.webview.postMessage({
                     type: 'autofill_requested',
+                    token: __lexPwdToken,
                     rect: {
                         left: r.left,
                         top: r.top,
@@ -1491,7 +1609,7 @@ public static class PasswordManager
         input.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    window.__lexApplyAutofill = function(username, password, forceReplace) {
+    const applyAutofillFn = function(username, password, forceReplace) {
         try {
             const allowReplace = forceReplace === true;
             if (!allowReplace && navigator.userActivation && !navigator.userActivation.isActive) return;
@@ -1507,7 +1625,7 @@ public static class PasswordManager
                 if ((lastField.type || '').toLowerCase() === 'password') {
                     targetPwd = lastField;
                 } else {
-                    const lastScope = lastField.closest('form') || lastField.closest('div[role=""dialog""], main, section, body') || document;
+                    const lastScope = lastField.closest('form') || lastField.closest('div[role=""dialog""], [class*=""login"" i], [class*=""signin"" i], [class*=""auth"" i], main, section') || document;
                     const scopedPwd = lastScope.querySelector('input[type=""password""]');
                     if (scopedPwd && isElementActuallyVisible(scopedPwd)) {
                         targetPwd = scopedPwd;
@@ -1518,7 +1636,7 @@ public static class PasswordManager
             const candidates = targetPwd ? [targetPwd, ...visiblePwds.filter(p => p !== targetPwd)] : visiblePwds;
             for (const pwd of candidates) {
                 const userInp = findUsernameField(pwd);
-                const formScope = pwd.closest('form') || pwd.closest('div[role=""dialog""], main, section, body');
+                const formScope = pwd.closest('form') || pwd.closest('div[role=""dialog""], [class*=""login"" i], [class*=""signin"" i], [class*=""auth"" i], main, section');
                 if (!allowReplace &&
                     activeEl && activeEl !== document.body && activeEl !== document.documentElement &&
                     activeEl !== pwd && activeEl !== userInp &&
@@ -1536,6 +1654,16 @@ public static class PasswordManager
             }
         } catch (_) {}
     };
+
+    try {
+        Object.defineProperty(window, '__lexApplyAutofill', {
+            value: applyAutofillFn,
+            writable: false,
+            configurable: false,
+            enumerable: false
+        });
+    } catch (_) {
+    }
 })();
 ";
 }

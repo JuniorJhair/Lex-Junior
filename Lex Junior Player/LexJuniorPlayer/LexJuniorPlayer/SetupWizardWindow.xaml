@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Instalador y Requisitos · Lex Junior Player"
-        Width="700" Height="640"
-        MinWidth="640" MinHeight="560"
+        Width="700" Height="690"
+        MinWidth="640" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Background="#090D16"
         Foreground="#F8FAFC">
@@ -112,6 +112,26 @@
                               Content="Agregar al Menú Inicio de Windows"/>
                     <CheckBox x:Name="LaunchAfterCheck" IsChecked="True" Foreground="#E2E8F0" FontSize="12"
                               Content="Abrir Lex Junior Player al finalizar"/>
+                    <Border x:Name="SdkLicensePanel" Margin="0,10,0,0" Padding="10,8"
+                            Background="#09101D" BorderBrush="#1F3354" BorderThickness="1" CornerRadius="8"
+                            Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="AcceptSdkLicenseCheck" Grid.Column="0" IsChecked="False"
+                                      Foreground="#E2E8F0" FontSize="11.5" VerticalContentAlignment="Center"
+                                      Checked="AcceptSdkLicenseCheck_Changed" Unchecked="AcceptSdkLicenseCheck_Changed">
+                                <TextBlock TextWrapping="Wrap"
+                                           Text="Acepto los términos de la Licencia del Android SDK de Google LLC para descargar e instalar los componentes faltantes."/>
+                            </CheckBox>
+                            <Button x:Name="ViewSdkLicenseBtn" Grid.Column="1" Content="📄 Ver licencia SDK"
+                                    Style="{StaticResource SecondaryBtn}" Padding="10,5" FontSize="11"
+                                    Margin="10,0,0,0" VerticalAlignment="Center"
+                                    Click="ViewSdkLicenseBtn_Click"/>
+                        </Grid>
+                    </Border>
                 </StackPanel>
                 <StackPanel x:Name="UninstallOptionsPanel" Visibility="Collapsed">
                     <CheckBox x:Name="DeleteDataCheck" IsChecked="False" Foreground="#FCA5A5" FontSize="12"

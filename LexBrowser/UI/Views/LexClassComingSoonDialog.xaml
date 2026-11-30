@@ -14,7 +14,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         WindowStartupLocation="CenterOwner"
-        Icon="pack://application:,,,/Assets/lexclass.ico">
+        Icon="pack://application:,,,/LexBrowser;component/Assets/lexclass.ico">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="42" ResizeBorderThickness="4" CornerRadius="0" GlassFrameThickness="0"/>
@@ -110,7 +110,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Image Source="pack://application:,,,/Assets/lexclass.png" Width="20" Height="20" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <Image Source="pack://application:,,,/LexBrowser;component/Assets/lexclass.png" Width="20" Height="20" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock Text="Lex Junior Class · Bienvenida al Prototipo" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource PanelTextStrong}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Button x:Name="BtnClose" Grid.Column="1" Content="✕" Click="BtnClose_Click" Width="34" Height="30"
@@ -218,7 +218,7 @@
                                         <GradientStop Color="#90A855F7" Offset="1"/>
                                     </LinearGradientBrush>
                                 </Border.BorderBrush>
-                                <Image Source="pack://application:,,,/Assets/lexclass.png" Width="110" Height="110"
+                                <Image Source="pack://application:,,,/LexBrowser;component/Assets/lexclass.png" Width="110" Height="110"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Border>

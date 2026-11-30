@@ -574,34 +574,75 @@ public partial class MainWindow
             : $"{summary.ActiveCount} {(summary.ActiveCount == 1 ? "descarga activa" : "descargas activas")} · {summary.TotalProgressPercent}% (Ctrl+J)";
     }
 
+    private DateTime _lastDownloadsPopupClosedUtc = DateTime.MinValue;
+    private DateTime _lastDownloadsShortcutOpenedUtc = DateTime.MinValue;
+
     private void BtnDownloads_Click(object sender, RoutedEventArgs e)
     {
-        OpenDownloadsPopup();
+        if ((DateTime.UtcNow - _lastDownloadsPopupClosedUtc).TotalMilliseconds < 250)
+        {
+            return;
+        }
+        OpenDownloadsPopup(fromKeyboardShortcut: false);
     }
 
-    internal void OpenDownloadsPopup()
+    internal void OpenDownloadsPopup() => OpenDownloadsPopup(fromKeyboardShortcut: false);
+
+    internal void OpenDownloadsPopup(bool fromKeyboardShortcut)
     {
-        if (IsLocked) return;
+        if (IsLocked || PopupDownloads == null) return;
         if (_isGuestSession)
         {
             _ = ExecuteWithOwnerUnlockAsync(
                 "Desbloquea con tu PIN para ver el Historial de Descargas",
                 owner =>
                 {
-                    owner.OpenDownloadsPopup();
+                    owner.OpenDownloadsPopup(fromKeyboardShortcut);
                     return Task.CompletedTask;
                 });
             return;
         }
 
+        if (PopupDownloads.IsOpen)
+        {
+            if (fromKeyboardShortcut &&
+                (DateTime.UtcNow - _lastDownloadsShortcutOpenedUtc).TotalMilliseconds < 350)
+            {
+                return;
+            }
+            PopupDownloads.IsOpen = false;
+            return;
+        }
+
+        CloseOpenToolbarPopups();
+        SyncAllTrackedDownloadsOnUi();
         RefreshDownloadsPopupUI();
-        PopupDownloads.IsOpen = !PopupDownloads.IsOpen;
+
+        // Recuperar foco Win32 desde el HWND de Chromium para que StaysOpen="False" no se descarte tras Ctrl+J
+        UI.WindowInputFocusHelper.ReclaimWin32KeyboardFocus(this);
+        if (fromKeyboardShortcut)
+        {
+            _lastDownloadsShortcutOpenedUtc = DateTime.UtcNow;
+        }
+        PopupDownloads.IsOpen = true;
     }
 
     private void PopupDownloads_Opened(object? sender, EventArgs e)
     {
         SyncAllTrackedDownloadsOnUi();
         RefreshDownloadsPopupUI();
+
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (_isWindowClosing || PopupDownloads == null || !PopupDownloads.IsOpen || BorderDownloadsPopup == null)
+                return;
+            System.Windows.Input.Keyboard.Focus(BorderDownloadsPopup);
+        });
+    }
+
+    private void PopupDownloads_Closed(object? sender, EventArgs e)
+    {
+        _lastDownloadsPopupClosedUtc = DateTime.UtcNow;
     }
 
     private void BtnToggleDirectDownload_Click(object sender, RoutedEventArgs e)
@@ -619,7 +660,7 @@ public partial class MainWindow
         if (askWhere)
         {
             TxtDownloadSaveModeLabel.Text = "📁 Guardar como: elige dónde guardar cada archivo";
-            TxtDownloadSaveModeLabel.Foreground = CreateFrozenBrush(0xA1, 0xA1, 0xAA);
+            TxtDownloadSaveModeLabel.Foreground = Core.BrowserThemeManager.GetThemeBrush(this, "PanelTextMuted", CreateFrozenBrush(0xA1, 0xA1, 0xAA));
             BtnToggleDirectDownload.Content = "⚡ Descarga directa: OFF";
         }
         else
@@ -627,12 +668,12 @@ public partial class MainWindow
             string dirName = Path.GetFileName(SettingsManager.GetEffectiveDownloadDirectory().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             if (string.IsNullOrWhiteSpace(dirName)) dirName = "Descargas";
             TxtDownloadSaveModeLabel.Text = $"⚡ Descarga directa: guarda automático en «{dirName}»";
-            TxtDownloadSaveModeLabel.Foreground = BrushDownloadActive;
+            TxtDownloadSaveModeLabel.Foreground = Core.BrowserThemeManager.GetThemeBrush(this, "PanelSuccessFg", BrushDownloadActive);
             BtnToggleDirectDownload.Content = "⚡ Descarga directa: ON";
         }
     }
 
-    private void RefreshDownloadsPopupUI()
+    internal void RefreshDownloadsPopupUI()
     {
         if (ItemsDownloadsHistory == null || TxtDownloadsEmptyState == null || ScrollDownloadsHistory == null)
             return;
@@ -667,19 +708,52 @@ public partial class MainWindow
                 _downloadsObservable.Add(entries[i]);
         }
 
+        int missingCount = entries.Count(e => e.IsFileMissing);
+        int finishedCount = entries.Count(e => !e.IsActive);
+
         if (TxtDownloadsCountSubtitle != null)
         {
             var summary = DownloadManager.GetActiveSummary();
+            string missingSuffix = missingCount > 0 ? $" · {missingCount} eliminado(s)" : string.Empty;
             if (summary.HasActive)
             {
-                TxtDownloadsCountSubtitle.Text = $"{summary.ActiveCount} {(summary.ActiveCount == 1 ? "activa" : "activas")} · {entries.Count} total";
+                TxtDownloadsCountSubtitle.Text = $"{summary.ActiveCount} {(summary.ActiveCount == 1 ? "activa" : "activas")} · {entries.Count} total{missingSuffix}";
             }
             else
             {
                 TxtDownloadsCountSubtitle.Text = entries.Count == 0
-                    ? "Solo en esta sesión · Inactivo"
-                    : $"{entries.Count} {(entries.Count == 1 ? "archivo registrado" : "archivos registrados")} · Solo en esta sesión";
+                    ? "Historial local guardado · Sin descargas"
+                    : $"{entries.Count} {(entries.Count == 1 ? "archivo" : "archivos")} · Historial guardado{missingSuffix}";
             }
+        }
+
+        if (TxtDownloadsMissingHint != null)
+        {
+            if (missingCount > 0)
+            {
+                TxtDownloadsMissingHint.Text = $"{missingCount} {(missingCount == 1 ? "archivo no encontrado" : "archivos no encontrados")} en disco";
+                TxtDownloadsMissingHint.Foreground = Core.BrowserThemeManager.GetThemeBrush(this, "PanelWarningBadgeFg", CreateFrozenBrush(0xFB, 0xBF, 0x24));
+            }
+            else
+            {
+                TxtDownloadsMissingHint.Text = entries.Count == 0
+                    ? "Historial limpio"
+                    : "Archivos verificados en disco";
+                TxtDownloadsMissingHint.Foreground = Core.BrowserThemeManager.GetThemeBrush(this, "PanelTextMuted", CreateFrozenBrush(0x8B, 0x8B, 0x96));
+            }
+        }
+
+        if (BtnRemoveMissingDownloads != null)
+        {
+            BtnRemoveMissingDownloads.IsEnabled = missingCount > 0;
+            BtnRemoveMissingDownloads.Content = missingCount > 0
+                ? $"🧹 Quitar eliminados ({missingCount})"
+                : "🧹 Quitar eliminados";
+        }
+
+        if (BtnClearDownloadsHistory != null)
+        {
+            BtnClearDownloadsHistory.IsEnabled = finishedCount > 0;
         }
 
         if (entries.Count == 0)
@@ -728,6 +802,54 @@ public partial class MainWindow
         catch { }
     }
 
+    private void BtnOpenDownloadsWindow_Click(object sender, RoutedEventArgs e)
+    {
+        if (PopupDownloads != null) PopupDownloads.IsOpen = false;
+        OpenDownloadsWindow();
+    }
+
+    internal void OpenDownloadsWindow()
+    {
+        if (IsLocked) return;
+        if (_isGuestSession)
+        {
+            _ = ExecuteWithOwnerUnlockAsync(
+                "Desbloquea con tu PIN para ver el Historial de Descargas",
+                owner =>
+                {
+                    owner.OpenDownloadsWindow();
+                    return Task.CompletedTask;
+                });
+            return;
+        }
+
+        try
+        {
+            var existing = Application.Current?.Windows.OfType<UI.Views.DownloadsWindow>().FirstOrDefault();
+            if (existing != null)
+            {
+                if (existing.WindowState == WindowState.Minimized)
+                    existing.WindowState = WindowState.Normal;
+                existing.Activate();
+                return;
+            }
+
+            var win = new UI.Views.DownloadsWindow { Owner = this };
+            win.UrlRequested += url => _ = AddNewTabAsync(url);
+            win.Show();
+        }
+        catch { }
+    }
+
+    private void BtnOpenDownloadOrigin_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: DownloadEntry entry } && entry.HasSourceUrl)
+        {
+            if (PopupDownloads != null) PopupDownloads.IsOpen = false;
+            _ = AddNewTabAsync(entry.Url);
+        }
+    }
+
     private void BtnOpenDownloadsFolder_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -742,10 +864,22 @@ public partial class MainWindow
         catch { }
     }
 
+    private void BtnRemoveMissingDownloads_Click(object sender, RoutedEventArgs e)
+    {
+        int removed = DownloadManager.RemoveMissingCompletedEntries();
+        RefreshDownloadsPopupUI();
+        ShowToast(removed > 0
+            ? $"Se quitaron {removed} {(removed == 1 ? "registro sin archivo" : "registros sin archivo")} del historial."
+            : "No hay descargas eliminadas o movidas por quitar.");
+    }
+
     private void BtnClearDownloadsHistory_Click(object sender, RoutedEventArgs e)
     {
-        DownloadManager.ClearAll();
+        int cleared = DownloadManager.ClearFinishedHistory();
         RefreshDownloadsPopupUI();
+        ShowToast(cleared > 0
+            ? "Historial de descargas finalizadas limpiado (tus archivos en disco se conservan)."
+            : "No hay registros finalizados por limpiar.");
     }
 
     private void BtnOpenDownloadedFile_Click(object sender, RoutedEventArgs e)
@@ -835,8 +969,14 @@ public partial class MainWindow
                 update,
                 pct =>
                 {
-                    _isDownloadingBrowserUpdate = pct > 0 && pct < 100;
-                    TxtUpdateAvailableLabel.Text = $"Descargando {pct}%";
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        _isDownloadingBrowserUpdate = pct > 0 && pct < 100;
+                        if (TxtUpdateAvailableLabel != null)
+                        {
+                            TxtUpdateAvailableLabel.Text = $"Descargando {pct}%";
+                        }
+                    });
                 })
             {
                 Owner = this

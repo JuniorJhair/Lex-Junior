@@ -28,6 +28,8 @@ public class SessionTabItem
 /// </summary>
 public static class SessionManager
 {
+    private static readonly object _writeLock = new();
+
     private static string SessionFilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LexBrowser", "session_tabs.json");
 
@@ -88,9 +90,19 @@ public static class SessionManager
             string dir = Path.GetDirectoryName(SessionFilePath)!;
             Directory.CreateDirectory(dir);
 
-            string tmp = SessionFilePath + ".tmp";
-            File.WriteAllText(tmp, json);
-            File.Move(tmp, SessionFilePath, overwrite: true);
+            string tmp = $"{SessionFilePath}.{Guid.NewGuid():N}.tmp";
+            lock (_writeLock)
+            {
+                try
+                {
+                    File.WriteAllText(tmp, json);
+                    File.Move(tmp, SessionFilePath, overwrite: true);
+                }
+                finally
+                {
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                }
+            }
         }
         catch { }
     }

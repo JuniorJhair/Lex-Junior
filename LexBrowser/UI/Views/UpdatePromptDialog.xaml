@@ -15,7 +15,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         WindowStartupLocation="CenterOwner"
-        Icon="pack://application:,,,/Assets/logo.png">
+        Icon="pack://application:,,,/LexBrowser;component/Assets/logo.png">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="44" ResizeBorderThickness="4" CornerRadius="0" GlassFrameThickness="0"/>
@@ -74,7 +74,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Image Source="pack://application:,,,/Assets/logo.png" Width="18" Height="18" Margin="0,0,9,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <Image Source="pack://application:,,,/LexBrowser;component/Assets/logo.png" Width="18" Height="18" Margin="0,0,9,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock Text="Actualización de Lex Junior Browser" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource PanelTextStrong}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Button x:Name="BtnClose" Grid.Column="1" Content="✕" Click="BtnLater_Click" Width="34" Height="30"
@@ -109,7 +109,7 @@
 
                     <Border Grid.Column="0" Width="46" Height="46" CornerRadius="12" Margin="0,0,14,0"
                             Background="{DynamicResource PanelCardSubtleBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
-                        <Image Source="pack://application:,,,/Assets/logo.png" Width="30" Height="30"
+                        <Image Source="pack://application:,,,/LexBrowser;component/Assets/logo.png" Width="30" Height="30"
                                HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
 

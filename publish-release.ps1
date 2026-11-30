@@ -3,7 +3,7 @@ param(
     [string]$Version = "1.0.0",
 
     [Parameter(Mandatory = $false)]
-    [string]$Notes = "Lanzamiento oficial de Lex Junior Browser v1.0.0 con escudo anti-anuncios nativo, 0 telemetria, amplificador de volumen 300% y detector multimedia bajo demanda.",
+    [string]$Notes = "Lanzamiento oficial de Lex Junior Browser con escudo anti-anuncios nativo, sin telemetría propia, amplificador de volumen 300% y detector multimedia bajo demanda.",
 
     [switch]$PublishToGitHub,
 

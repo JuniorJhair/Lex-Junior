@@ -22181,12 +22181,20 @@ const LexShell = (() => {
       }
     }
 
+    function resolverModoTemaBrowser() {
+      const doc = document.documentElement;
+      const explicit = doc && doc.getAttribute('data-theme');
+      if (explicit === 'light') return false;
+      if (explicit === 'dark' || explicit === 'classic') return true;
+      return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
     function aplicarTema(nivelIdForzado) {
       const etapaObj = _mundo.ETAPAS.find((e) => e.id === etapaActualId) || _mundo.ETAPAS[0];
       const nivelId = nivelIdForzado || etapaObj.nivelId || 'chispa';
       const tema = _temas.resolverTemaEfectivo(nivelId, estado.ajustes.estilo);
       const doc = document.documentElement;
-      const dark = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = resolverModoTemaBrowser();
       const vars = dark ? Object.assign({}, tema.vars, tema.darkVars) : tema.vars;
       for (const [k, v] of Object.entries(vars)) doc.style.setProperty(k, v);
 
@@ -22198,6 +22206,14 @@ const LexShell = (() => {
       }
       _audio.ajustarVelocidad(estado.ajustes.velocidadVoz);
       return tema;
+    }
+
+    if (typeof window !== 'undefined') {
+      window.__lexSetLexClassTheme = function (themeName) {
+        const normalized = themeName === 'light' ? 'light' : (themeName === 'classic' ? 'classic' : 'dark');
+        document.documentElement.setAttribute('data-theme', normalized);
+        aplicarTema();
+      };
     }
 
     function resolverPerfilAmbiente(rutaObj) {

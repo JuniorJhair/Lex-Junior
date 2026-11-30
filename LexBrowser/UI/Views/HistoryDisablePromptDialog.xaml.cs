@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using LexBrowser.Core;
 
 namespace LexBrowser.UI.Views;
@@ -17,6 +18,15 @@ public partial class HistoryDisablePromptDialog : Window
     public HistoryDisablePromptDialog()
     {
         InitializeComponent();
+        BrowserThemeManager.ApplyThemeToWindow(this, SettingsManager.Current?.Theme);
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                BtnCancel_Click(this, e);
+            }
+        };
         TxtPagesCount.Text = $"{HistoryManager.GetTotalCount()} visitas";
         TxtStorageSize.Text = HistoryManager.GetHistoryFileSizeFormatted();
     }

@@ -52,17 +52,22 @@ public static class NotificationToastManager
     {
         try
         {
-            var workArea = SystemParameters.WorkArea;
+            var referenceWindow = Application.Current?.MainWindow;
+            var workArea = UI.WindowScreenHelper.GetWorkAreaForWindow(referenceWindow);
             const double margin = 16;
             const double spacing = 8;
-            double toastHeight = 100;
             double toastWidth = 360;
+            double bottomCursor = workArea.Bottom - margin;
 
             for (int i = 0; i < _activeToasts.Count; i++)
             {
                 var t = _activeToasts[i];
-                t.Left = workArea.Right - toastWidth - margin;
-                t.Top = workArea.Bottom - (i + 1) * (toastHeight + spacing) - margin;
+                double toastHeight = t.ActualHeight > 0
+                    ? t.ActualHeight
+                    : (t.MinHeight > 0 ? t.MinHeight : 104);
+                t.Left = Math.Max(workArea.Left + margin, workArea.Right - toastWidth - margin);
+                t.Top = Math.Max(workArea.Top + margin, bottomCursor - toastHeight);
+                bottomCursor = t.Top - spacing;
             }
         }
         catch { }

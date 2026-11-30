@@ -30,6 +30,7 @@ public class DownloadEntry : INotifyPropertyChanged
     private double? _estimatedSecondsRemaining;
     private bool _canResume;
     private bool _isFinalizationDelayed;
+    private bool _isFileMissing;
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string FileName { get; set; } = string.Empty;
@@ -272,8 +273,80 @@ public class DownloadEntry : INotifyPropertyChanged
     [JsonIgnore]
     public bool CanRetry => (IsInterrupted || IsCanceled) && RetryAction != null && !string.IsNullOrWhiteSpace(Url);
 
+    private static readonly System.Globalization.CultureInfo EsCulture = new("es-ES");
+
     [JsonIgnore]
-    public bool CanOpen => IsCompleted && !string.IsNullOrWhiteSpace(FilePath);
+    public string DisplayTime => StartedAt.ToString("HH:mm");
+
+    [JsonIgnore]
+    public string DisplayDate => StartedAt.ToString("dd/MM/yyyy");
+
+    [JsonIgnore]
+    public string DisplayDateTime => StartedAt.ToString("dd/MM/yyyy HH:mm");
+
+    [JsonIgnore]
+    public string DisplayFullDateTime => StartedAt.ToString("dd/MM/yyyy HH:mm:ss");
+
+    [JsonIgnore]
+    public string DayGroupHeader
+    {
+        get
+        {
+            var date = StartedAt.Date;
+            string formattedDate = StartedAt.ToString("dddd, d 'de' MMMM 'de' yyyy", EsCulture);
+            if (date == DateTime.Today) return $"Hoy — {formattedDate}";
+            if (date == DateTime.Today.AddDays(-1)) return $"Ayer — {formattedDate}";
+            return formattedDate;
+        }
+    }
+
+    [JsonIgnore]
+    public bool HasSourceUrl =>
+        Uri.TryCreate(Url, UriKind.Absolute, out var u) &&
+        (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
+
+    [JsonIgnore]
+    public string SourceHostOrUrl
+    {
+        get
+        {
+            if (Uri.TryCreate(Url, UriKind.Absolute, out var u) && !string.IsNullOrWhiteSpace(u.Host))
+                return u.Host;
+            return Url ?? string.Empty;
+        }
+    }
+
+    [JsonIgnore]
+    public bool IsFileMissing
+    {
+        get => _isFileMissing;
+        private set
+        {
+            if (_isFileMissing != value)
+            {
+                _isFileMissing = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(CanOpen));
+                OnPropertyChanged(nameof(CanShowInFolder));
+                OnPropertyChanged(nameof(StatusDisplay));
+            }
+        }
+    }
+
+    internal bool RefreshFileAvailability(Func<string, bool>? fileExists = null)
+    {
+        bool missing = IsCompleted &&
+                       (string.IsNullOrWhiteSpace(FilePath) ||
+                        !(fileExists ?? File.Exists)(FilePath));
+        IsFileMissing = missing;
+        return missing;
+    }
+
+    [JsonIgnore]
+    public bool CanOpen => IsCompleted && !string.IsNullOrWhiteSpace(FilePath) && !IsFileMissing;
+
+    [JsonIgnore]
+    public bool CanShowInFolder => IsCompleted && !string.IsNullOrWhiteSpace(FilePath) && !IsFileMissing;
 
     [JsonIgnore]
     public int ProgressPercent =>
@@ -304,9 +377,7 @@ public class DownloadEntry : INotifyPropertyChanged
     {
         get
         {
-            string timeLabel = StartedAt.Date == DateTime.Today
-                ? $"Hoy {StartedAt:HH:mm}"
-                : StartedAt.ToString("dd/MM/yyyy HH:mm");
+            string timeLabel = StartedAt.ToString("dd/MM/yyyy HH:mm");
 
             if (IsInProgress)
             {
@@ -339,6 +410,10 @@ public class DownloadEntry : INotifyPropertyChanged
             {
                 long size = TotalBytes > 0 ? TotalBytes : BytesReceived;
                 string sizeStr = size > 0 ? $"{FormatSize(size)} · " : "";
+                if (IsFileMissing)
+                {
+                    return $"Eliminado · {sizeStr}{timeLabel}";
+                }
                 return $"✅ {sizeStr}{timeLabel}";
             }
 
@@ -569,6 +644,7 @@ public class DownloadStore
                 .ToList();
         }
 
+        string tmpPath = $"{_filePath}.{Guid.NewGuid():N}.tmp";
         try
         {
             string? dir = Path.GetDirectoryName(_filePath);
@@ -577,12 +653,20 @@ public class DownloadStore
                 Directory.CreateDirectory(dir);
             }
 
-            string tmpPath = _filePath + ".tmp";
             string json = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(tmpPath, json);
             File.Move(tmpPath, _filePath, overwrite: true);
         }
         catch { }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tmpPath))
+                    File.Delete(tmpPath);
+            }
+            catch { }
+        }
     }
 
     public DownloadEntry RegisterDownload(
@@ -622,6 +706,11 @@ public class DownloadStore
                     EmaBytesPerSec = 0
                 };
             }
+        }
+
+        if (entry.IsCompleted)
+        {
+            entry.RefreshFileAvailability();
         }
 
         if (!isIncognito && state != "En progreso" && state != "Pausado")
@@ -751,6 +840,10 @@ public class DownloadStore
 
         if (entryToNotify != null)
         {
+            if (entryToNotify.IsCompleted)
+            {
+                entryToNotify.RefreshFileAvailability();
+            }
             DispatchEntryProgressNotification(entryToNotify);
         }
 
@@ -777,8 +870,12 @@ public class DownloadStore
     }
 
     public List<DownloadEntry> GetEntries(string? searchFilter = null)
+        => GetEntries(searchFilter, fileExists: null);
+
+    internal List<DownloadEntry> GetEntries(string? searchFilter, Func<string, bool>? fileExists)
     {
         Load();
+        List<DownloadEntry> result;
         lock (_lock)
         {
             IEnumerable<DownloadEntry> query = _entries;
@@ -789,8 +886,15 @@ public class DownloadStore
                     e.FileName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                     e.Url.Contains(term, StringComparison.OrdinalIgnoreCase));
             }
-            return query.OrderByDescending(e => e.StartedAt).ToList();
+            result = query.OrderByDescending(e => e.StartedAt).ToList();
         }
+
+        foreach (var entry in result)
+        {
+            entry.RefreshFileAvailability(fileExists);
+        }
+
+        return result;
     }
 
     public List<string> GetActiveDestinationPaths()
@@ -938,6 +1042,49 @@ public class DownloadStore
         DownloadsChanged?.Invoke();
     }
 
+    public int RemoveMissingCompletedEntries(Func<string, bool>? fileExists = null)
+    {
+        Func<string, bool> check = fileExists ?? File.Exists;
+        return RemoveMatchingEntries(
+            e => e.IsCompleted && (string.IsNullOrWhiteSpace(e.FilePath) || !check(e.FilePath)));
+    }
+
+    public int ClearFinishedHistory()
+        => RemoveMatchingEntries(e => !e.IsActive);
+
+    private int RemoveMatchingEntries(Func<DownloadEntry, bool> predicate)
+    {
+        Load();
+        int removedCount;
+        lock (_lock)
+        {
+            var matchedIds = _entries
+                .Where(predicate)
+                .Select(e => e.Id)
+                .ToList();
+
+            if (matchedIds.Count == 0)
+            {
+                return 0;
+            }
+
+            var idSet = new HashSet<string>(matchedIds, StringComparer.Ordinal);
+            foreach (string id in matchedIds)
+            {
+                _speedTrackers.Remove(id);
+            }
+            removedCount = _entries.RemoveAll(e => idSet.Contains(e.Id));
+        }
+
+        if (removedCount > 0)
+        {
+            Flush();
+            DownloadsChanged?.Invoke();
+        }
+
+        return removedCount;
+    }
+
     public void ClearAll()
     {
         Load();
@@ -1041,6 +1188,12 @@ public static class DownloadManager
 
     public static void DeleteEntry(string id)
         => _store.DeleteEntry(id);
+
+    public static int RemoveMissingCompletedEntries()
+        => _store.RemoveMissingCompletedEntries();
+
+    public static int ClearFinishedHistory()
+        => _store.ClearFinishedHistory();
 
     public static void ClearAll()
         => _store.ClearAll();

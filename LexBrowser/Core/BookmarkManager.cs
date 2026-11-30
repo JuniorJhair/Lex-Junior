@@ -16,7 +16,16 @@ public static class BookmarkManager
     );
 
     internal static string? CustomStoragePath { get; set; }
-    private static string EffectiveStoragePath => string.IsNullOrWhiteSpace(CustomStoragePath) ? StoragePath : CustomStoragePath!;
+    private static string EffectiveStoragePath
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(CustomStoragePath))
+                return CustomStoragePath!;
+            string? envOverride = Environment.GetEnvironmentVariable("LEX_TEST_BOOKMARKS_PATH");
+            return !string.IsNullOrWhiteSpace(envOverride) ? envOverride : StoragePath;
+        }
+    }
 
     private static readonly JsonSerializerOptions BookmarkJsonOptions = new() { WriteIndented = true };
 

@@ -1018,8 +1018,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       track.default = true;
 
       video.appendChild(track);
-      track.mode = 'showing';
+      if (track.track) {
+        track.track.mode = 'showing';
+      }
 
+      const existingLocal = els.subSelect.querySelector('option[value="local"]');
+      if (existingLocal) existingLocal.remove();
       const opt = document.createElement('option');
       opt.value = 'local';
       opt.textContent = `★ Local: ${file.name}`;
@@ -1213,9 +1217,23 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // Global keyboard handling
     window.addEventListener('keydown', (e) => {
       if (els.playerOverlay.classList.contains('hidden')) {
-        if (e.key === 'Escape' && !els.seriesModal.classList.contains('hidden')) {
-          closeSeriesModal();
+        if (e.key === 'Escape') {
+          if (els.seriesModal && !els.seriesModal.classList.contains('hidden')) closeSeriesModal();
+          if (els.importModal && !els.importModal.classList.contains('hidden')) closeImportModal();
+          if (els.jellyfinModal && !els.jellyfinModal.classList.contains('hidden')) closeJfModal();
         }
+        return;
+      }
+
+      const targetTag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      const isEditable = targetTag === 'input' || targetTag === 'textarea' || (e.target && e.target.isContentEditable);
+      if (isEditable) {
+        if (e.key === 'Escape') {
+          e.target.blur();
+        }
+        return;
+      }
+      if (targetTag === 'select' && e.key !== 'Escape') {
         return;
       }
 
@@ -1334,7 +1352,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
   // --- Jellyfin / Emby Modal Wiring ---
   function openJfModal() {
-    els.jfStatus.classList.add('hidden');
+    els.jfStatus.style.color = '';
+    els.jfStatus.textContent = '';
+    els.jfStatus.className = 'hidden';
     els.jellyfinModal.classList.remove('hidden');
   }
 
@@ -1345,6 +1365,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   async function testJfConnection() {
     const serverUrl = (els.jfServerUrl.value || '').trim();
     const apiKey = (els.jfApiKey.value || '').trim();
+    els.jfStatus.style.color = '';
     if (!serverUrl) {
       els.jfStatus.textContent = 'Ingresa la URL de tu servidor Jellyfin/Emby.';
       els.jfStatus.className = 'text-bad';
@@ -1380,6 +1401,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const serverUrl = (els.jfServerUrl.value || '').trim();
     const apiKey = (els.jfApiKey.value || '').trim();
     const userId = (els.jfUserId.value || '').trim();
+    els.jfStatus.style.color = '';
     if (!serverUrl) {
       els.jfStatus.textContent = 'Ingresa la URL del servidor.';
       els.jfStatus.className = 'text-bad';
@@ -1403,7 +1425,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }, 1000);
     } catch (err) {
       els.jfStatus.textContent = `Error: ${err.message}`;
-      els.jfStatus.style.color = 'var(--bad)';
+      els.jfStatus.className = 'text-bad';
       els.jfStatus.classList.remove('hidden');
     } finally {
       els.btnJfImport.disabled = false;

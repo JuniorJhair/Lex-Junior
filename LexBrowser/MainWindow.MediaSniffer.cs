@@ -24,7 +24,6 @@ public partial class MainWindow
 
     private string _currentMediaFilter = "Todos";
     private bool _isUpdatingSnifferCheck = false;
-    private bool _isExtractingYouTube = false;
 
     private static readonly SolidColorBrush BrushVolBoosted = CreateFrozenBrush(0x31, 0x2E, 0x81);
     private static readonly SolidColorBrush BrushVolNormal = CreateFrozenBrush(0x25, 0x25, 0x36);
@@ -44,8 +43,7 @@ public partial class MainWindow
     private void BtnVolumeBooster_Click(object sender, RoutedEventArgs e)
     {
         if (IsLocked) return;
-        UpdateVolumeBoosterUI();
-        PopupVolumeBooster.IsOpen = !PopupVolumeBooster.IsOpen;
+        ToggleToolbarPopup(PopupVolumeBooster, UpdateVolumeBoosterUI);
     }
 
     private void SliderVolumeBoost_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -175,8 +173,7 @@ public partial class MainWindow
     private void BtnMediaSniffer_Click(object sender, RoutedEventArgs e)
     {
         if (IsLocked) return;
-        UpdateMediaSnifferUI();
-        PopupMediaSniffer.IsOpen = !PopupMediaSniffer.IsOpen;
+        ToggleToolbarPopup(PopupMediaSniffer, UpdateMediaSnifferUI);
     }
 
     private void BtnToggleSnifferActive_Click(object sender, RoutedEventArgs e)
@@ -281,17 +278,30 @@ public partial class MainWindow
         UpdateMediaSnifferUI();
     }
 
+    private void ApplyMediaFilterButtonBrushes()
+    {
+        var activeBg = Core.BrowserThemeManager.GetThemeBrush(this, "PanelAccentBg", BrushMediaFilterActive);
+        var activeFg = Core.BrowserThemeManager.GetThemeBrush(this, "PanelOnAccentFg", Brushes.White);
+        var inactiveBg = Core.BrowserThemeManager.GetThemeBrush(this, "PanelPopupControlBg", BrushMediaFilterInactive);
+        var inactiveFg = Core.BrowserThemeManager.GetThemeBrush(this, "PanelTextBody", BrushMediaFilterInactive);
+
+        Button?[] filterButtons = [BtnFilterAll, BtnFilterVideo, BtnFilterAudio, BtnFilterImage, BtnFilterDoc];
+        foreach (var filterBtn in filterButtons)
+        {
+            if (filterBtn == null) continue;
+            bool isSelected = string.Equals(filterBtn.Tag as string, _currentMediaFilter, StringComparison.Ordinal);
+            filterBtn.Background = isSelected ? activeBg : inactiveBg;
+            filterBtn.Foreground = isSelected ? activeFg : inactiveFg;
+            filterBtn.FontWeight = isSelected ? FontWeights.Bold : FontWeights.Normal;
+        }
+    }
+
     private void BtnMediaFilter_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button btn && btn.Tag is string filter)
         {
             _currentMediaFilter = filter;
-            if (BtnFilterAll != null) BtnFilterAll.Background = filter == "Todos" ? BrushMediaFilterActive : BrushMediaFilterInactive;
-            if (BtnFilterVideo != null) BtnFilterVideo.Background = filter == "Video" ? BrushMediaFilterActive : BrushMediaFilterInactive;
-            if (BtnFilterAudio != null) BtnFilterAudio.Background = filter == "Audio" ? BrushMediaFilterActive : BrushMediaFilterInactive;
-            if (BtnFilterImage != null) BtnFilterImage.Background = filter == "Imagen" ? BrushMediaFilterActive : BrushMediaFilterInactive;
-            if (BtnFilterDoc != null) BtnFilterDoc.Background = filter == "Documento" ? BrushMediaFilterActive : BrushMediaFilterInactive;
-
+            ApplyMediaFilterButtonBrushes();
             RefreshFilteredMediaList();
         }
     }
@@ -320,14 +330,14 @@ public partial class MainWindow
     {
         try
         {
-            _isExtractingYouTube = true;
+            tab.IsExtractingYouTube = true;
             if (_activeTab == tab) RefreshFilteredMediaList();
 
             var items = await MediaExtractorService.ExtractYouTubeStreamsAsync(pageUrl, fallbackTitle);
 
             await Dispatcher.InvokeAsync(() =>
             {
-                _isExtractingYouTube = false;
+                tab.IsExtractingYouTube = false;
                 if (tab.IsDisposed || !tab.IsMediaSnifferActive) return;
 
                 foreach (var item in items)
@@ -347,7 +357,7 @@ public partial class MainWindow
         }
         catch
         {
-            _isExtractingYouTube = false;
+            tab.IsExtractingYouTube = false;
             if (_activeTab == tab) Dispatcher.Invoke(UpdateMediaSnifferUI);
         }
     }
@@ -630,19 +640,22 @@ public partial class MainWindow
             {
                 TxtToggleSnifferBtn.Text = "⏹ Desactivar";
                 BtnToggleSnifferActive.Background = BrushSnifferBtnStop; // #DC2626 (Contraste WCAG AA 4.8:1)
-                TxtSnifferStatusSubtitle.Text = _isExtractingYouTube
+                BtnToggleSnifferActive.Foreground = Brushes.White;
+                TxtSnifferStatusSubtitle.Text = _activeTab?.IsExtractingYouTube == true
                     ? "⏳ Analizando calidades HD del video..."
                     : $"🟢 Activo en esta pestaña ({count} listos para descargar)";
-                TxtSnifferStatusSubtitle.Foreground = BrushSnifferSubActive;
+                TxtSnifferStatusSubtitle.Foreground = Core.BrowserThemeManager.GetThemeBrush(this, "PanelSuccessFg", BrushSnifferSubActive);
             }
             else
             {
                 TxtToggleSnifferBtn.Text = "⚡ Activar aquí";
-                BtnToggleSnifferActive.Background = BrushSnifferBtnStart;
+                BtnToggleSnifferActive.Background = Core.BrowserThemeManager.GetThemeBrush(this, "PanelAccentBg", BrushSnifferBtnStart);
+                BtnToggleSnifferActive.Foreground = Core.BrowserThemeManager.GetThemeBrush(this, "PanelOnAccentFg", Brushes.White);
                 TxtSnifferStatusSubtitle.Text = "Inactivo";
-                TxtSnifferStatusSubtitle.Foreground = BrushSnifferSubIdle;
+                TxtSnifferStatusSubtitle.Foreground = Core.BrowserThemeManager.GetThemeBrush(this, "PanelTextMuted", BrushSnifferSubIdle);
             }
         }
+        ApplyMediaFilterButtonBrushes();
 
         RefreshFilteredMediaList();
     }
@@ -676,7 +689,7 @@ public partial class MainWindow
         if (list.Count == 0)
         {
             ScrollDetectedMedia.Visibility = Visibility.Collapsed;
-            TxtMediaEmptyState.Text = _isExtractingYouTube
+            TxtMediaEmptyState.Text = _activeTab.IsExtractingYouTube
                 ? "⏳ Extrayendo calidades 1080p HD, 720p HD y Audio del video de YouTube..."
                 : "Escuchando videos y audios reales en esta página... Dale Play al video para capturar el flujo limpio.";
             TxtMediaEmptyState.Visibility = Visibility.Visible;

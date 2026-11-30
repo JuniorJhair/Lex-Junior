@@ -30,6 +30,14 @@ public partial class VersionDowngradeDialog : Window
                 Close();
             }
         };
+
+        Closing += (_, e) =>
+        {
+            if (_isUpdating)
+            {
+                e.Cancel = true;
+            }
+        };
     }
 
     public void UpdateThemeStyles(string? theme = null)

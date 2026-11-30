@@ -54,7 +54,8 @@ public static class InstallerService
         bool BrowserSameOrNewerVersion,
         string InstalledBrowserVersion,
         bool BrowserDesktopShortcutExists,
-        bool LexClassDesktopShortcutExists)
+        bool LexClassDesktopShortcutExists,
+        bool BinaryNeedsReplacement = false)
     {
         public string SummaryLine
         {
@@ -71,9 +72,13 @@ public static class InstallerService
                 {
                     appText = $"⬇ Lex Junior Browser se instalará (v{UpdateManager.CurrentVersionString})";
                 }
+                else if (BinaryNeedsReplacement)
+                {
+                    appText = $"↻ Lex Junior Browser v{UpdateManager.CurrentVersionString} tiene una nueva compilación (se actualizará el ejecutable)";
+                }
                 else if (BrowserSameOrNewerVersion)
                 {
-                    appText = $"✓ Lex Junior Browser v{InstalledBrowserVersion} ya está al día (se conservan binarios y datos)";
+                    appText = $"✓ Lex Junior Browser v{InstalledBrowserVersion} ya está al día (misma compilación)";
                 }
                 else
                 {
@@ -85,7 +90,45 @@ public static class InstallerService
         }
     }
 
+    internal static bool FilesHaveIdenticalSha256(string pathA, string pathB)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(pathA) || string.IsNullOrWhiteSpace(pathB) ||
+                !File.Exists(pathA) || !File.Exists(pathB))
+            {
+                return false;
+            }
+
+            if (string.Equals(Path.GetFullPath(pathA), Path.GetFullPath(pathB), StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            var lenA = new FileInfo(pathA).Length;
+            var lenB = new FileInfo(pathB).Length;
+            if (lenA != lenB)
+            {
+                return false;
+            }
+
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            using var fsA = File.OpenRead(pathA);
+            byte[] hashA = sha.ComputeHash(fsA);
+            using var fsB = File.OpenRead(pathB);
+            byte[] hashB = sha.ComputeHash(fsB);
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(hashA, hashB);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static BrowserPrereqState InspectBrowserPrerequisites()
+        => InspectBrowserPrerequisites(currentInstallerExePath: null, installedExePathOverride: null);
+
+    internal static BrowserPrereqState InspectBrowserPrerequisites(string? currentInstallerExePath, string? installedExePathOverride)
     {
         string wvRaw = string.Empty;
         bool wvReady = false;
@@ -109,20 +152,47 @@ public static class InstallerService
         }
         catch { }
 
-        bool installed = File.Exists(InstalledExePath);
+        string targetInstalledExe = string.IsNullOrWhiteSpace(installedExePathOverride)
+            ? InstalledExePath
+            : installedExePathOverride;
+        string sourceExe = string.IsNullOrWhiteSpace(currentInstallerExePath)
+            ? (Environment.ProcessPath ?? string.Empty)
+            : currentInstallerExePath;
+
+        bool installed = File.Exists(targetInstalledExe);
         string installedVerText = string.Empty;
         bool sameOrNewer = false;
+        bool binaryNeedsReplacement = false;
         if (installed)
         {
             try
             {
-                var fvi = FileVersionInfo.GetVersionInfo(InstalledExePath);
+                var fvi = FileVersionInfo.GetVersionInfo(targetInstalledExe);
                 string raw = (fvi.FileVersion ?? fvi.ProductVersion ?? string.Empty).Split('+')[0];
                 if (Version.TryParse(raw, out var iv))
                 {
                     installedVerText = $"{iv.Major}.{iv.Minor}.{Math.Max(0, iv.Build)}";
                     var normInst = new Version(iv.Major, iv.Minor, Math.Max(0, iv.Build));
-                    sameOrNewer = normInst >= UpdateManager.CurrentVersion;
+                    if (normInst > UpdateManager.CurrentVersion)
+                    {
+                        sameOrNewer = true;
+                    }
+                    else if (normInst == UpdateManager.CurrentVersion)
+                    {
+                        // Comparar compilación real por SHA-256 para que hotfixes de la misma versión sí reemplacen el ejecutable
+                        bool isDifferentBuild = !string.IsNullOrWhiteSpace(sourceExe) &&
+                                                File.Exists(sourceExe) &&
+                                                !FilesHaveIdenticalSha256(sourceExe, targetInstalledExe);
+                        if (isDifferentBuild)
+                        {
+                            sameOrNewer = false;
+                            binaryNeedsReplacement = true;
+                        }
+                        else
+                        {
+                            sameOrNewer = true;
+                        }
+                    }
                 }
             }
             catch { }
@@ -136,7 +206,8 @@ public static class InstallerService
             BrowserSameOrNewerVersion: sameOrNewer,
             InstalledBrowserVersion: installedVerText,
             BrowserDesktopShortcutExists: File.Exists(DesktopShortcutPath),
-            LexClassDesktopShortcutExists: File.Exists(LexClassDesktopShortcutPath));
+            LexClassDesktopShortcutExists: File.Exists(LexClassDesktopShortcutPath),
+            BinaryNeedsReplacement: binaryNeedsReplacement);
     }
 
     private static async Task EnsureWebView2RuntimeAsync(IProgress<(int Percent, string Status)>? progress)
@@ -156,6 +227,26 @@ public static class InstallerService
             await using (var fs = File.Create(tempSetup))
             {
                 await resp.Content.CopyToAsync(fs);
+            }
+
+            bool signatureOk = Interop.NativeMethods.VerifyAuthenticodeSignature(tempSetup);
+            bool isMicrosoftSigner = false;
+            if (signatureOk)
+            {
+                try
+                {
+                    #pragma warning disable SYSLIB0057
+                    using var cert = new System.Security.Cryptography.X509Certificates.X509Certificate2(
+                        System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(tempSetup));
+                    #pragma warning restore SYSLIB0057
+                    isMicrosoftSigner = cert.Subject.Contains("Microsoft", StringComparison.OrdinalIgnoreCase);
+                }
+                catch { }
+            }
+
+            if (!signatureOk || !isMicrosoftSigner)
+            {
+                return;
             }
 
             var psi = new ProcessStartInfo(tempSetup, "/silent /install")
@@ -267,7 +358,7 @@ public static class InstallerService
             await EnsureWebView2RuntimeAsync(progress);
         }
 
-        bool needBinaryUpdate = !allowSkipSameBinary || !prereq.BrowserInstalled || !prereq.BrowserSameOrNewerVersion;
+        bool needBinaryUpdate = !allowSkipSameBinary || !prereq.BrowserInstalled || !prereq.BrowserSameOrNewerVersion || prereq.BinaryNeedsReplacement;
 
         if (needBinaryUpdate)
         {
@@ -309,6 +400,7 @@ public static class InstallerService
         progress?.Report((60, "Extrayendo recursos e iconos oficiales..."));
         string iconPath = Path.Combine(InstallDir, "app.ico");
         ExtractEmbeddedIconToDisk(iconPath);
+        ExtractLegalDocumentsToInstallDir();
         string lexClassIconPath = InstalledLexClassIconPath;
         ExtractEmbeddedLexClassIconToDisk(lexClassIconPath);
 
@@ -391,6 +483,7 @@ public static class InstallerService
         if (!File.Exists(appIcon)) ExtractEmbeddedIconToDisk(appIcon);
         string lexClassIconPath = InstalledLexClassIconPath;
         ExtractEmbeddedLexClassIconToDisk(lexClassIconPath);
+        ExtractLegalDocumentsToInstallDir();
 
         progress?.Report((85, "Creando accesos directos de Lex Junior Class..."));
         await Task.Run(() =>
@@ -974,10 +1067,10 @@ public static class InstallerService
     }
 
     private static void ExtractEmbeddedIconToDisk(string targetIconPath) =>
-        ExtractEmbeddedPackIconToDisk("pack://application:,,,/Assets/app.ico", targetIconPath);
+        ExtractEmbeddedPackIconToDisk("pack://application:,,,/LexBrowser;component/Assets/app.ico", targetIconPath);
 
     public static void ExtractEmbeddedLexClassIconToDisk(string targetIconPath) =>
-        ExtractEmbeddedPackIconToDisk("pack://application:,,,/Assets/lexclass.ico", targetIconPath);
+        ExtractEmbeddedPackIconToDisk("pack://application:,,,/LexBrowser;component/Assets/lexclass.ico", targetIconPath);
 
     public static string EnsureLexClassIconOnDisk()
     {
@@ -1016,6 +1109,39 @@ public static class InstallerService
                 using var s = streamInfo.Stream;
                 using var fs = new FileStream(targetIconPath, FileMode.Create, FileAccess.Write);
                 s.CopyTo(fs);
+            }
+        }
+        catch { }
+    }
+
+    public static void ExtractLegalDocumentsToInstallDir(string? targetDir = null)
+    {
+        string dir = string.IsNullOrWhiteSpace(targetDir) ? InstallDir : targetDir;
+        try { Directory.CreateDirectory(dir); } catch { return; }
+        ExtractEmbeddedManifestResourceToDisk("LICENSE", Path.Combine(dir, "LICENSE"));
+        ExtractEmbeddedManifestResourceToDisk("THIRD_PARTY_NOTICES.txt", Path.Combine(dir, "THIRD_PARTY_NOTICES.txt"));
+    }
+
+    private static void ExtractEmbeddedManifestResourceToDisk(string resourceName, string targetPath)
+    {
+        try
+        {
+            using Stream? stream = typeof(InstallerService).Assembly.GetManifestResourceStream(resourceName);
+            if (stream != null)
+            {
+                using var fs = new FileStream(targetPath, FileMode.Create, FileAccess.Write);
+                stream.CopyTo(fs);
+                return;
+            }
+        }
+        catch { }
+
+        try
+        {
+            string sibling = Path.Combine(AppContext.BaseDirectory, Path.GetFileName(targetPath));
+            if (File.Exists(sibling) && !string.Equals(Path.GetFullPath(sibling), Path.GetFullPath(targetPath), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Copy(sibling, targetPath, overwrite: true);
             }
         }
         catch { }
@@ -1074,6 +1200,7 @@ public static class InstallerService
             if (!File.Exists(iconPath))
             {
                 ExtractEmbeddedIconToDisk(iconPath);
+                ExtractLegalDocumentsToInstallDir();
             }
 
             if (File.Exists(InstalledExePath))

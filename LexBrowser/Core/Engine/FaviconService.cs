@@ -297,31 +297,39 @@ public static class FaviconService
         return false;
     }
 
+    private static readonly object _cacheLock = new();
+
     /// <summary>
     /// Limpia la caché en memoria de favicons y fallos recientes (caché negativa de 24h).
     /// </summary>
     public static void ClearCache()
     {
-        _cache.Clear();
-        _failedUntilUtc.Clear();
-        while (_cacheOrder.TryDequeue(out _)) { }
+        lock (_cacheLock)
+        {
+            _cache.Clear();
+            _failedUntilUtc.Clear();
+            while (_cacheOrder.TryDequeue(out _)) { }
+        }
     }
 
     private static void StoreInCache(string domain, ImageSource icon)
     {
-        if (_cache.TryAdd(domain, icon))
+        lock (_cacheLock)
         {
-            _cacheOrder.Enqueue(domain);
-            while (_cache.Count > MaxCacheEntries && _cacheOrder.TryDequeue(out string? oldest))
+            if (_cache.TryAdd(domain, icon))
             {
-                _cache.TryRemove(oldest, out _);
+                _cacheOrder.Enqueue(domain);
+                while (_cache.Count > MaxCacheEntries && _cacheOrder.TryDequeue(out string? oldest))
+                {
+                    _cache.TryRemove(oldest, out _);
+                }
             }
+            else
+            {
+                _cache[domain] = icon;
+            }
+            _failedUntilUtc.TryRemove(domain, out _);
         }
-        else
-        {
-            _cache[domain] = icon;
-        }
-        _failedUntilUtc.TryRemove(domain, out _);
     }
 
     /// <summary>

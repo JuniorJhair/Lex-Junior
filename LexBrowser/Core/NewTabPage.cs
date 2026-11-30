@@ -38,7 +38,7 @@ public static class NewTabPage
         // 1. Intentar cargar primero la versión web optimizada (~23 KB) desde los recursos ensamblados
         try
         {
-            var webUri = new Uri("pack://application:,,,/Assets/logo_web.png", UriKind.Absolute);
+            var webUri = new Uri("pack://application:,,,/LexBrowser;component/Assets/logo_web.png", UriKind.Absolute);
             var streamInfo = System.Windows.Application.GetResourceStream(webUri);
             if (streamInfo?.Stream != null)
             {
@@ -71,7 +71,7 @@ public static class NewTabPage
         // 3. Fallback a logo.png pero reescalado en memoria a 128x128 para jamás exceder límites de NavigateToString
         try
         {
-            var resourceUri = new Uri("pack://application:,,,/Assets/logo.png", UriKind.Absolute);
+            var resourceUri = new Uri("pack://application:,,,/LexBrowser;component/Assets/logo.png", UriKind.Absolute);
             var streamInfo = System.Windows.Application.GetResourceStream(resourceUri);
             if (streamInfo?.Stream != null)
             {
@@ -143,7 +143,17 @@ public static class NewTabPage
         string quickLinkText = isLight ? "#334155" : "#71717A";
         string quickLinkHoverBg = isLight ? "#F1F5F9" : (isClassic ? "#1A1A1A" : "#22222E");
         string quickLinkHoverText = isLight ? "#0F172A" : "#D4D4D8";
-        string footerColor = isLight ? "#64748B" : "#3F3F46";
+        string footerColor = isLight ? "#64748B" : "#71717A";
+        string iconBtnColor = isLight ? "#475569" : "#9AA0A6";
+        string iconBtnHoverBg = isLight ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.08)";
+        string aiBtnBg = isLight ? "#F1F5F9" : (isClassic ? "#1A1A1A" : "#23232A");
+        string aiBtnBorder = isLight ? "#CBD5E1" : (isClassic ? "#333333" : "#32323E");
+        string aiBtnColor = isLight ? "#0F172A" : "#E4E4E7";
+        string aiBtnHoverBg = isLight ? "#E2E8F0" : (isClassic ? "#242424" : "#2C2C36");
+        string aiBtnHoverColor = isLight ? "#0F172A" : "#FFFFFF";
+        string searchBtnFg = isClassic ? "#0A0A0C" : "#FFFFFF";
+        string cardHoverShadow = isLight ? "0 8px 24px rgba(15,23,42,0.12)" : "0 8px 24px rgba(0,0,0,0.35)";
+        string suggestShadow = isLight ? "0 14px 36px rgba(15,23,42,0.14)" : "0 14px 36px rgba(0,0,0,0.42)";
         string xIconFill = isLight ? "#0F172A" : "#F4F4F5";
 
         string logoBase64 = GetLogoBase64();
@@ -256,7 +266,7 @@ public static class NewTabPage
       border: 1.5px solid " + searchBarBorder + @";
       border-radius: 18px;
       padding: 6px;
-      box-shadow: 0 14px 36px rgba(0,0,0,0.42);
+      box-shadow: " + suggestShadow + @";
       display: none;
       z-index: 30;
       overflow: hidden;
@@ -296,13 +306,13 @@ public static class NewTabPage
       justify-content: center;
       width: 32px; height: 32px;
       border-radius: 50%;
-      color: #9AA0A6;
+      color: " + iconBtnColor + @";
       transition: background 0.15s, transform 0.15s;
       flex-shrink: 0;
       padding: 0;
     }
     .icon-btn:hover {
-      background: rgba(255,255,255,0.08);
+      background: " + iconBtnHoverBg + @";
       transform: scale(1.08);
     }
     .icon-btn:active {
@@ -337,9 +347,9 @@ public static class NewTabPage
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: #23232A;
-      border: 1px solid #32323E;
-      color: #E4E4E7;
+      background: " + aiBtnBg + @";
+      border: 1px solid " + aiBtnBorder + @";
+      color: " + aiBtnColor + @";
       font-size: 12.5px;
       font-weight: 600;
       padding: 6px 12px;
@@ -350,9 +360,9 @@ public static class NewTabPage
       flex-shrink: 0;
     }
     .ai-mode-btn:hover {
-      background: #2C2C36;
-      border-color: #6366F1;
-      color: #FFFFFF;
+      background: " + aiBtnHoverBg + @";
+      border-color: " + accent + @";
+      color: " + aiBtnHoverColor + @";
       box-shadow: 0 0 14px rgba(99,102,241,0.25);
       transform: translateY(-1px);
     }
@@ -369,8 +379,8 @@ public static class NewTabPage
     .search-btn {
       background: " + accentBtn + @";
       border: none; border-radius: 20px;
-      color: white; padding: 7px 16px;
-      cursor: pointer; font-size: 13px; font-weight: 500;
+      color: " + searchBtnFg + @"; padding: 7px 16px;
+      cursor: pointer; font-size: 13px; font-weight: 600;
       transition: opacity 0.15s; flex-shrink: 0;
     }
     .search-btn:hover { opacity: 0.88; }
@@ -396,7 +406,7 @@ public static class NewTabPage
       border-color: " + hoverBorder + @";
       color: " + quickLinkHoverText + @";
       transform: translateY(-3px);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+      box-shadow: " + cardHoverShadow + @";
     }
 
     .quick-link .ico { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
@@ -406,7 +416,7 @@ public static class NewTabPage
       position: relative; z-index: 1;
       margin-top: 16px;
       text-align: center;
-      color: #3F3F46; font-size: 11px; letter-spacing: 0.3px;
+      color: " + footerColor + @"; font-size: 11px; letter-spacing: 0.3px;
     }
     .footer b { color: " + accent + @"; font-weight: 600; }
   </style>
@@ -419,7 +429,7 @@ public static class NewTabPage
       <div class=""brand-title"">LEX JUNIOR</div>
     </div>
 
-    <div class=""incognito-badge"">🕵️ Modo incógnito activo — Privacidad total</div>
+    <div class=""incognito-badge"">" + badgeText + @"</div>
 
     <div class=""clock"" id=""clock"">00:00</div>
     <div class=""date"" id=""date""></div>
@@ -428,7 +438,7 @@ public static class NewTabPage
       <div class=""search-bar"">
         <input type=""file"" id=""file-input"" accept=""image/*"" style=""display:none"" onchange=""handleFileSelected(event)""/>
         <button class=""icon-btn"" title=""Subir archivo o imagen"" onclick=""document.getElementById('file-input').click()"">
-          <svg viewBox=""0 0 24 24"" width=""18"" height=""18"" fill=""none"" stroke=""#9AA0A6"" stroke-width=""2.2"" stroke-linecap=""round"">
+          <svg viewBox=""0 0 24 24"" width=""18"" height=""18"" fill=""none"" stroke=""" + iconBtnColor + @""" stroke-width=""2.2"" stroke-linecap=""round"">
             <line x1=""12"" y1=""5"" x2=""12"" y2=""19""></line>
             <line x1=""5"" y1=""12"" x2=""19"" y2=""12""></line>
           </svg>
@@ -773,8 +783,7 @@ public static class NewTabPage
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       const mic = document.getElementById('mic-btn');
       if (!SpeechRec) {
-        showVoiceMessage('La búsqueda por voz no está disponible en este motor');
-        if (mic) mic.style.display = 'none';
+        showVoiceMessage('La búsqueda por voz no está disponible en WebView2 en este equipo; escribe tu búsqueda o usa el icono de cámara.');
         return;
       }
       try {
@@ -796,8 +805,7 @@ public static class NewTabPage
           if (err === 'not-allowed') {
             showVoiceMessage('El acceso al micrófono está bloqueado. Si usas Windows, verifica que el acceso al micrófono para aplicaciones de escritorio esté activado en Configuración > Privacidad y seguridad > Micrófono.');
           } else if (err === 'network' || err === 'service-not-allowed') {
-            showVoiceMessage('La búsqueda por voz no está disponible en este motor');
-            if (mic) mic.style.display = 'none';
+            showVoiceMessage('La búsqueda por voz no está disponible en WebView2 en este entorno; escribe tu búsqueda o usa la búsqueda por imágenes.');
           }
         };
         rec.onend = function() {

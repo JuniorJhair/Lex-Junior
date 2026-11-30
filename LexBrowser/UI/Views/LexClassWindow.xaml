@@ -3,14 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="Lex Junior Class"
-        Icon="pack://application:,,,/Assets/lexclass.ico"
+        Icon="pack://application:,,,/LexBrowser;component/Assets/lexclass.ico"
         Width="1120" Height="700"
         MinWidth="760" MinHeight="480"
         WindowStartupLocation="Manual"
         WindowStyle="None"
         AllowsTransparency="False"
-        Background="#090B14"
-        Foreground="#F4F4F5"
+        Background="{DynamicResource PanelWindowBg}"
+        Foreground="{DynamicResource PanelTextPrimary}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         PreviewKeyDown="Window_PreviewKeyDown"
@@ -23,15 +23,10 @@
             <GradientStop Color="#38BDF8" Offset="1"/>
         </LinearGradientBrush>
 
-        <Style x:Key="HeaderToolBtn" TargetType="Button">
-            <Setter Property="Background" Value="#1B1F30"/>
-            <Setter Property="Foreground" Value="#E4E4E7"/>
-            <Setter Property="BorderBrush" Value="#2D334D"/>
-            <Setter Property="BorderThickness" Value="1"/>
+        <Style x:Key="HeaderToolBtn" TargetType="Button" BasedOn="{StaticResource LexThemedSecondaryButton}">
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -45,11 +40,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#262C44"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#FB923C"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelControlHoverBg}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PanelAccentFg}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#313957"/>
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.55"/>
@@ -64,7 +59,7 @@
             <Setter Property="Width" Value="38"/>
             <Setter Property="Height" Value="34"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="Foreground" Value="{DynamicResource PanelTextMuted}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -76,8 +71,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#22FFFFFF"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelControlHoverBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource PanelTextStrong}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -94,8 +89,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#E11D48"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelCloseHoverBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource PanelCloseHoverFg}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -116,7 +111,7 @@
         </Grid.RowDefinitions>
 
         <!-- Barra superior limpia (SIN URL / Omnibox / Historial) -->
-        <Border Grid.Row="0" Background="#0E111D" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+        <Border Grid.Row="0" Background="{DynamicResource PanelChromeBg}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
             <Grid Margin="12,0,4,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -127,14 +122,14 @@
                 <!-- Identidad Lex Junior Class -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border CornerRadius="6" Width="24" Height="24" Margin="0,0,9,0" ClipToBounds="True" VerticalAlignment="Center">
-                        <Image Source="pack://application:,,,/Assets/lexclass.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <Image Source="pack://application:,,,/LexBrowser;component/Assets/lexclass.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
-                    <TextBlock Text="Lex Junior Class" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <Border CornerRadius="6" Padding="7,2" Background="#26FF6B00" BorderBrush="#77FF6B00" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                        <TextBlock Text="PROTOTIPO" FontSize="9.5" FontWeight="ExtraBold" Foreground="#FDBA74" VerticalAlignment="Center"/>
+                    <TextBlock Text="Lex Junior Class" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource PanelTextStrong}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Border CornerRadius="6" Padding="7,2" Background="{DynamicResource PanelWarningBadgeBg}" BorderBrush="{DynamicResource PanelWarningBadgeFg}" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="PROTOTIPO" FontSize="9.5" FontWeight="ExtraBold" Foreground="{DynamicResource PanelWarningBadgeFg}" VerticalAlignment="Center"/>
                     </Border>
-                    <Border CornerRadius="6" Padding="7,2" Background="#1E1B4B" BorderBrush="#4F46E5" BorderThickness="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtPackSyncStatus" Text="100% Local" FontSize="10" FontWeight="SemiBold" Foreground="#C4B5FD" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
+                    <Border CornerRadius="6" Padding="7,2" Background="{DynamicResource PanelInfoPillBg}" BorderBrush="{DynamicResource PanelInfoPillBorder}" BorderThickness="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtPackSyncStatus" Text="100% Local" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource PanelInfoPillFg}" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
                     </Border>
                 </StackPanel>
 
@@ -165,18 +160,18 @@
         <Border Grid.Row="1" Background="{StaticResource LexClassHeaderAccent}" Opacity="0.72"/>
 
         <!-- Contenido WebView2 aislado para Lex Junior Class -->
-        <Grid Grid.Row="2" Background="#090B14">
+        <Grid Grid.Row="2" Background="{DynamicResource PanelWindowBg}">
             <wv2:WebView2 x:Name="ClassWebView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
 
             <!-- Pantalla inicial mientras carga la interfaz de Lex Junior Class -->
-            <Border x:Name="LoadingOverlay" Background="#090B14" Panel.ZIndex="20">
+            <Border x:Name="LoadingOverlay" Background="{DynamicResource PanelWindowBg}" Panel.ZIndex="20">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Border CornerRadius="22" Width="88" Height="88" Margin="0,0,0,16" ClipToBounds="True"
-                            BorderBrush="#66FF6B00" BorderThickness="1.5" Background="#161426">
-                        <Image Source="pack://application:,,,/Assets/lexclass.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            BorderBrush="#66FF6B00" BorderThickness="1.5" Background="{DynamicResource PanelCardBg}">
+                        <Image Source="pack://application:,,,/LexBrowser;component/Assets/lexclass.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
-                    <TextBlock Text="Lex Junior Class" FontSize="20" FontWeight="ExtraBold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="TxtLoadingSubtitle" Text="Cargando academia local interactiva..." FontSize="12.5" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                    <TextBlock Text="Lex Junior Class" FontSize="20" FontWeight="ExtraBold" Foreground="{DynamicResource PanelTextStrong}" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="TxtLoadingSubtitle" Text="Cargando academia local interactiva..." FontSize="12.5" Foreground="{DynamicResource PanelTextMuted}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
         </Grid>
@@ -192,11 +187,11 @@
                     Margin="16,12,16,16"
                     Width="44" Height="44"
                     CornerRadius="22"
-                    Background="#E6101322"
-                    BorderBrush="#77FB923C"
+                    Background="{DynamicResource PanelPopupBg}"
+                    BorderBrush="{DynamicResource PanelWarningBadgeFg}"
                     BorderThickness="1.2">
                 <Border.Effect>
-                    <DropShadowEffect BlurRadius="16" ShadowDepth="4" Color="#000000" Opacity="0.72"/>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="4" Color="#000000" Opacity="0.55"/>
                 </Border.Effect>
                 <Button x:Name="BtnExitFullScreen"
                         Style="{StaticResource HeaderToolBtn}"
@@ -205,7 +200,7 @@
                         Padding="0"
                         FontSize="16"
                         FontWeight="Bold"
-                        Foreground="#F8FAFC"
+                        Foreground="{DynamicResource PanelTextStrong}"
                         Background="Transparent"
                         BorderThickness="0"
                         Click="BtnExitFullScreen_Click"

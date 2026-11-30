@@ -45,7 +45,19 @@ public partial class HistoryWindow : Window
         _core = core;
         _isInitialized = true;
         UpdateThemeStyles(SettingsManager.Current?.Theme);
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && !GlobalScrollBehavior.HasAnyOpenComboBox())
+            {
+                e.Handled = true;
+                Close();
+            }
+        };
         Loaded += HistoryWindow_Loaded;
+        StateChanged += (_, _) =>
+        {
+            Padding = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
+        };
         Closed += (_, _) =>
         {
             _searchDebounceCts?.Cancel();
@@ -375,13 +387,31 @@ public partial class HistoryWindow : Window
 
         if (ct.IsCancellationRequested || myVersion != _refreshVersion) return;
 
+        BindHistoryEntries(filtered);
+    }
+
+    internal void PopulateHistoryImmediate()
+    {
+        if (!_isInitialized || LstHistory == null || TxtHistoryCount == null) return;
+        string? searchText = string.IsNullOrWhiteSpace(TxtSearch?.Text) ? null : TxtSearch.Text;
+        UpdateHistoryMasterStatusUI();
+        LoadDomainFilters();
+        var filtered = HistoryManager.GetEntries(searchText, _currentDomainFilter, _fromDateFilter, _toDateFilter);
+        BindHistoryEntries(filtered);
+    }
+
+    private void BindHistoryEntries(List<HistoryEntry> filtered)
+    {
+        int pageSize = _pageSize;
         _allFilteredEntries = filtered;
         _totalPages = Math.Max(1, (int)Math.Ceiling(_allFilteredEntries.Count / (double)pageSize));
         if (_currentPage > _totalPages) _currentPage = _totalPages;
         if (_currentPage < 1) _currentPage = 1;
 
         var pageEntries = _allFilteredEntries.Skip((_currentPage - 1) * pageSize).Take(pageSize).ToList();
-        LstHistory.ItemsSource = pageEntries;
+        var groupedView = new System.Windows.Data.ListCollectionView(pageEntries);
+        groupedView.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(HistoryEntry.DayGroupHeader)));
+        LstHistory.ItemsSource = groupedView;
 
         int totalCount = HistoryManager.GetTotalCount();
         TxtHistoryCount.Text = $"{_allFilteredEntries.Count} encontradas (Total: {totalCount})";

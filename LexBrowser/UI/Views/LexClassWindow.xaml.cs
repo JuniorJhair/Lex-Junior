@@ -102,7 +102,7 @@ public partial class LexClassWindow : Window
     {
         try
         {
-            var wa = SystemParameters.WorkArea;
+            var wa = WindowScreenHelper.GetWorkAreaForCursor(this);
             if (wa.Width <= 0 || wa.Height <= 0) return;
 
             var b = ComputeSafeCenteredBounds(
@@ -327,6 +327,7 @@ public partial class LexClassWindow : Window
                 Dispatcher.BeginInvoke(async () =>
                 {
                     if (LoadingOverlay != null) LoadingOverlay.Visibility = Visibility.Collapsed;
+                    SyncThemeWithBrowser();
                     await PushWorldsStateToWebViewAsync();
                     _ = RefreshWorldsInBackgroundAsync(forceOnline: false);
                 });
@@ -430,6 +431,25 @@ public partial class LexClassWindow : Window
                 dlg.ShowDialog();
             }
         });
+    }
+
+    public void SyncThemeWithBrowser()
+    {
+        try
+        {
+            string normalized = Core.BrowserThemeManager.NormalizeTheme(Core.SettingsManager.Current?.Theme);
+            Core.BrowserThemeManager.ApplyThemeToWindow(this, normalized);
+            if (_core != null && !_isClosing)
+            {
+                string themeAttr = string.Equals(normalized, Core.BrowserThemeManager.Light, StringComparison.OrdinalIgnoreCase)
+                    ? "light"
+                    : (string.Equals(normalized, Core.BrowserThemeManager.Classic, StringComparison.OrdinalIgnoreCase) ? "classic" : "dark");
+                string arg = System.Text.Json.JsonSerializer.Serialize(themeAttr);
+                _ = _core.ExecuteScriptAsync(
+                    $"(function(){{ if (window.__lexSetLexClassTheme) window.__lexSetLexClassTheme({arg}); else if (document.documentElement) document.documentElement.setAttribute('data-theme', {arg}); }})();");
+            }
+        }
+        catch { }
     }
 
     private async Task PushWorldsStateToWebViewAsync()

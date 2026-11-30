@@ -174,6 +174,31 @@
     <SolidColorBrush x:Key="PanelWarningBadgeFg" Color="#FBBF24"/>
     <SolidColorBrush x:Key="PanelCloseHoverBg" Color="#E11D48"/>
     <SolidColorBrush x:Key="PanelCloseHoverFg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="PanelPopupBg" Color="#181822"/>
+    <SolidColorBrush x:Key="PanelPopupBorder" Color="#312E81"/>
+    <SolidColorBrush x:Key="PanelPopupInnerBg" Color="#12121A"/>
+    <SolidColorBrush x:Key="PanelPopupCardBg" Color="#1B1B26"/>
+    <SolidColorBrush x:Key="PanelPopupCardBorder" Color="#2A2A3C"/>
+    <SolidColorBrush x:Key="PanelPopupControlBg" Color="#222230"/>
+    <SolidColorBrush x:Key="PanelSuccessBadgeBg" Color="#14231A"/>
+    <SolidColorBrush x:Key="PanelSuccessBadgeFg" Color="#34D399"/>
+    <SolidColorBrush x:Key="PanelMissingBadgeBg" Color="#3B1D14"/>
+    <SolidColorBrush x:Key="PanelMissingBadgeFg" Color="#FDBA74"/>
+    <SolidColorBrush x:Key="PanelMissingCardBorder" Color="#5C2D1B"/>
+    <SolidColorBrush x:Key="PanelDangerCardBg" Color="#1F1218"/>
+    <SolidColorBrush x:Key="PanelDangerCardBorder" Color="#7F1D1D"/>
+    <SolidColorBrush x:Key="PanelDangerCardFg" Color="#FCA5A5"/>
+    <SolidColorBrush x:Key="PanelGuestBannerBg" Color="#0C1524"/>
+    <SolidColorBrush x:Key="PanelGuestBannerBorder" Color="#0284C7"/>
+    <SolidColorBrush x:Key="PanelGuestBannerFg" Color="#7DD3FC"/>
+    <SolidColorBrush x:Key="PanelInfoPillBg" Color="#1E1B4B"/>
+    <SolidColorBrush x:Key="PanelInfoPillBorder" Color="#4F46E5"/>
+    <SolidColorBrush x:Key="PanelInfoPillFg" Color="#A5B4FC"/>
+    <SolidColorBrush x:Key="PanelLockOverlayBg" Color="#0C0C12"/>
+    <SolidColorBrush x:Key="PanelBookmarkHoverBg" Color="#222230"/>
+    <SolidColorBrush x:Key="PanelBookmarkHoverBorder" Color="#35354A"/>
+    <SolidColorBrush x:Key="PanelToolTipBg" Color="#1C1C28"/>
+    <SolidColorBrush x:Key="PanelToolTipFg" Color="#F4F4F5"/>
 
     <!-- ======================================================== -->
     <!-- ESTILO DE FOCO ACCESIBLE DE TECLADO VISIBLE               -->
@@ -203,9 +228,9 @@
     <!-- Botón Estándar de la Plataforma -->
     <Style x:Key="LexBaseButton" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource LexFocusVisual}"/>
-        <Setter Property="Background" Value="#22222E"/>
-        <Setter Property="Foreground" Value="{StaticResource BrushTextTitle}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BrushBorderDefault}"/>
+        <Setter Property="Background" Value="{DynamicResource PanelActionBtnBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextStrong}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelControlBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -218,18 +243,16 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" 
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
-                        <Border x:Name="HoverOverlay" Background="Transparent" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="HoverOverlay" Property="Background" Value="#1FFFFFFF"/>
-                            <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource BrushAccentIndigo}"/>
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelControlHoverBg}"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource PanelAccentBg}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="HoverOverlay" Property="Background" Value="#26000000"/>
+                            <Setter TargetName="b" Property="Opacity" Value="0.88"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -241,11 +264,11 @@
         </Setter>
     </Style>
 
-    <!-- Botón Primario (Acento Indigo WCAG AA 5.8:1) -->
+    <!-- Botón Primario -->
     <Style x:Key="LexPrimaryButton" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource LexFocusVisual}"/>
-        <Setter Property="Background" Value="#4F46E5"/>
-        <Setter Property="Foreground" Value="#FFFFFF"/>
+        <Setter Property="Background" Value="{DynamicResource PanelAccentBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelOnAccentFg}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -261,10 +284,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#4338CA"/>
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelAccentHoverBg}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#3730A3"/>
+                            <Setter TargetName="b" Property="Opacity" Value="0.88"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -276,12 +299,13 @@
         </Setter>
     </Style>
 
-    <!-- Botón Secundario (Superficie Dark) -->
+    <!-- Botón Secundario -->
     <Style x:Key="LexSecondaryButton" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource LexFocusVisual}"/>
-        <Setter Property="Background" Value="#262638"/>
-        <Setter Property="Foreground" Value="#E4E4E7"/>
-        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Background" Value="{DynamicResource PanelActionBtnBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextBody}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Padding" Value="10,5"/>
@@ -291,15 +315,19 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                    <Border x:Name="b" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#35354A"/>
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelControlHoverBg}"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource PanelAccentFg}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#1E1E2E"/>
+                            <Setter TargetName="b" Property="Opacity" Value="0.88"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -385,7 +413,7 @@
     <Style x:Key="LexGhostButton" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource LexFocusVisual}"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="#8B8B96"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextSubtle}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Padding" Value="6,4"/>
         <Setter Property="MinHeight" Value="28"/>
@@ -400,11 +428,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#262638"/>
-                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelControlHoverBg}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource PanelTextStrong}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#1E1E2E"/>
+                            <Setter TargetName="b" Property="Opacity" Value="0.85"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -421,7 +449,7 @@
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Setter Property="OverridesDefaultStyle" Value="True"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="#F4F4F5"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimary}"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Padding" Value="12,8"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -433,12 +461,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="#252538"/>
-                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource PanelTabHoverBg}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource PanelTextStrong}"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="#4F46E5"/>
-                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource PanelComboSelectedBg}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource PanelOnAccentFg}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -450,7 +478,7 @@
         </Setter>
     </Style>
 
-    <!-- ComboBox Estándar Dark -->
+    <!-- ComboBox Estándar -->
     <ControlTemplate x:Key="LexComboBoxToggleButton" TargetType="ToggleButton">
         <Grid>
             <Grid.ColumnDefinitions>
@@ -458,19 +486,19 @@
                 <ColumnDefinition Width="28"/>
             </Grid.ColumnDefinitions>
             <Border x:Name="Border" Grid.ColumnSpan="2" CornerRadius="6"
-                    Background="#171720" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1"/>
+                    Background="{DynamicResource PanelControlBg}" BorderBrush="{DynamicResource PanelControlBorder}" BorderThickness="1"/>
             <Path x:Name="Arrow" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
-                  Data="M 0 0 L 4 4 L 8 0 Z" Fill="{StaticResource BrushTextSubtitle}"/>
+                  Data="M 0 0 L 4 4 L 8 0 Z" Fill="{DynamicResource PanelTextMuted}"/>
         </Grid>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource BrushAccentIndigo}"/>
-                <Setter TargetName="Arrow" Property="Fill" Value="#FFFFFF"/>
+                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource PanelAccentBg}"/>
+                <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource PanelTextStrong}"/>
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource BrushAccentIndigo}"/>
-                <Setter TargetName="Border" Property="Background" Value="#1C1C28"/>
-                <Setter TargetName="Arrow" Property="Fill" Value="{StaticResource BrushAccentIndigo}"/>
+                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource PanelAccentBg}"/>
+                <Setter TargetName="Border" Property="Background" Value="{DynamicResource PanelControlFocusedBg}"/>
+                <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource PanelAccentBg}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value="0.4"/>
@@ -485,7 +513,7 @@
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
         <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
-        <Setter Property="Foreground" Value="#F4F4F5"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimary}"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="MinHeight" Value="28"/>
         <Setter Property="ItemContainerStyle" Value="{StaticResource LexComboItem}"/>
@@ -505,11 +533,7 @@
                                           ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                           Margin="12,6,28,6"
                                           VerticalAlignment="Center"
-                                          HorizontalAlignment="Left">
-                            <TextBlock.Foreground>
-                                <SolidColorBrush Color="#F4F4F5"/>
-                            </TextBlock.Foreground>
-                        </ContentPresenter>
+                                          HorizontalAlignment="Left"/>
                         <Popup x:Name="Popup"
                                Placement="Bottom"
                                IsOpen="{TemplateBinding IsDropDownOpen}"
@@ -521,14 +545,14 @@
                                   MinWidth="{TemplateBinding ActualWidth}"
                                   MaxHeight="260">
                                 <Border x:Name="DropDownBorder"
-                                        Background="#14141E"
-                                        BorderBrush="{StaticResource BrushBorderDefault}"
+                                        Background="{DynamicResource PanelComboPopupBg}"
+                                        BorderBrush="{DynamicResource PanelBorder}"
                                         BorderThickness="1"
                                         CornerRadius="8"
                                         Padding="4"
                                         Margin="0,4,0,4">
                                     <Border.Effect>
-                                        <DropShadowEffect BlurRadius="12" ShadowDepth="4" Direction="270" Opacity="0.5" Color="Black"/>
+                                        <DropShadowEffect BlurRadius="12" ShadowDepth="4" Direction="270" Opacity="0.35" Color="Black"/>
                                     </Border.Effect>
                                     <ScrollViewer x:Name="DropDownScrollViewer"
                                                   CanContentScroll="False"
@@ -559,7 +583,7 @@
     <Style x:Key="LexModernToggle" TargetType="CheckBox">
         <Setter Property="FocusVisualStyle" Value="{StaticResource LexFocusVisual}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Foreground" Value="#F4F4F5"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimary}"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Setter Property="Template">
@@ -571,7 +595,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <ContentPresenter Grid.Column="0" VerticalAlignment="Center"/>
-                        <Border x:Name="track" Grid.Column="1" Width="44" Height="24" CornerRadius="12" Background="#2E2E3A" Margin="10,0,0,0">
+                        <Border x:Name="track" Grid.Column="1" Width="44" Height="24" CornerRadius="12" Background="{DynamicResource PanelToggleTrackBg}" Margin="10,0,0,0">
                             <Ellipse x:Name="thumb" Width="18" Height="18" Fill="#FFFFFF" HorizontalAlignment="Left" Margin="3,0,0,0">
                                 <Ellipse.Effect>
                                     <DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.3"/>
@@ -581,12 +605,12 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="track" Property="Background" Value="{StaticResource BrushAccentIndigo}"/>
+                            <Setter TargetName="track" Property="Background" Value="{DynamicResource PanelAccentBg}"/>
                             <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
                             <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="track" Property="BorderBrush" Value="#818CF8"/>
+                            <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource PanelAccentFg}"/>
                             <Setter TargetName="track" Property="BorderThickness" Value="1"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -602,7 +626,7 @@
     <!-- RadioButton Moderno Accesible -->
     <Style x:Key="LexRadioButton" TargetType="RadioButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource LexFocusVisual}"/>
-        <Setter Property="Foreground" Value="#F4F4F5"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimary}"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -615,19 +639,19 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Border x:Name="OuterCircle" Width="18" Height="18" CornerRadius="9"
-                                Background="#171720" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1.5"
+                                Background="{DynamicResource PanelControlBg}" BorderBrush="{DynamicResource PanelControlBorder}" BorderThickness="1.5"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse x:Name="InnerDot" Width="8" Height="8" Fill="{StaticResource BrushAccentIndigo}" Visibility="Collapsed"/>
+                            <Ellipse x:Name="InnerDot" Width="8" Height="8" Fill="{DynamicResource PanelAccentBg}" Visibility="Collapsed"/>
                         </Border>
                         <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="OuterCircle" Property="BorderBrush" Value="#818CF8"/>
+                            <Setter TargetName="OuterCircle" Property="BorderBrush" Value="{DynamicResource PanelAccentFg}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="OuterCircle" Property="BorderBrush" Value="{StaticResource BrushAccentIndigo}"/>
-                            <Setter TargetName="OuterCircle" Property="Background" Value="#1E1E30"/>
+                            <Setter TargetName="OuterCircle" Property="BorderBrush" Value="{DynamicResource PanelAccentBg}"/>
+                            <Setter TargetName="OuterCircle" Property="Background" Value="{DynamicResource PanelRadioActiveBg}"/>
                             <Setter TargetName="InnerDot" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -640,13 +664,13 @@
         </Setter>
     </Style>
 
-    <!-- Campo de Texto Oscuro Universal (DarkInput) -->
+    <!-- Campo de Texto Universal (DarkInput) -->
     <Style x:Key="DarkInput" TargetType="TextBox">
         <Setter Property="FocusVisualStyle" Value="{StaticResource LexFocusVisual}"/>
-        <Setter Property="Background" Value="#171720"/>
-        <Setter Property="Foreground" Value="#F4F4F5"/>
-        <Setter Property="CaretBrush" Value="#FFFFFF"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BrushBorderSubtle}"/>
+        <Setter Property="Background" Value="{DynamicResource PanelControlBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimary}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource PanelTextStrong}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelControlBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="10,6"/>
         <Setter Property="MinHeight" Value="30"/>
@@ -668,11 +692,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="BorderBrush" Value="#4338CA"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource PanelAccentHoverBg}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource BrushAccentIndigo}"/>
-                            <Setter TargetName="b" Property="Background" Value="#1C1C28"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource PanelAccentBg}"/>
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelControlFocusedBg}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -683,13 +707,13 @@
         </Setter>
     </Style>
 
-    <!-- Campo de Contraseña Oscuro Universal -->
+    <!-- Campo de Contraseña Universal -->
     <Style x:Key="LexPasswordBox" TargetType="PasswordBox">
         <Setter Property="FocusVisualStyle" Value="{StaticResource LexFocusVisual}"/>
-        <Setter Property="Background" Value="#171720"/>
-        <Setter Property="Foreground" Value="#F4F4F5"/>
-        <Setter Property="CaretBrush" Value="#FFFFFF"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BrushBorderSubtle}"/>
+        <Setter Property="Background" Value="{DynamicResource PanelControlBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimary}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource PanelTextStrong}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelControlBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="10,6"/>
         <Setter Property="MinHeight" Value="30"/>
@@ -711,11 +735,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="BorderBrush" Value="#4338CA"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource PanelAccentHoverBg}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource BrushAccentIndigo}"/>
-                            <Setter TargetName="b" Property="Background" Value="#1C1C28"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource PanelAccentBg}"/>
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelControlFocusedBg}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -726,15 +750,110 @@
         </Setter>
     </Style>
 
-    <!-- Estilos Implícitos para Controles Oscuros en Toda la Aplicación -->
+    <!-- Estilos Implícitos en Toda la Aplicación -->
     <Style TargetType="Button" BasedOn="{StaticResource LexBaseButton}"/>
     <Style TargetType="ComboBox" BasedOn="{StaticResource LexComboBox}"/>
     <Style TargetType="ComboBoxItem" BasedOn="{StaticResource LexComboItem}"/>
 
-    <!-- ScrollBar Oscura Moderna Universal -->
-    <Style TargetType="ScrollBar">
+    <Style TargetType="ToolTip">
+        <Setter Property="Background" Value="{DynamicResource PanelToolTipBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelToolTipFg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="9,6"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="HasDropShadow" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="7"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LexThemedContextMenu" TargetType="ContextMenu">
+        <Setter Property="Background" Value="{DynamicResource PanelPopupBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelPopupBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextBody}"/>
+        <Setter Property="Padding" Value="4"/>
+        <Setter Property="HasDropShadow" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="8"
+                            Padding="{TemplateBinding Padding}">
+                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LexThemedMenuItem" TargetType="MenuItem">
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextBody}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="10,6"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border x:Name="miBorder" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter Grid.Column="0" ContentSource="Header" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                            <TextBlock Grid.Column="1" Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource PanelTextSubtle}" FontSize="11" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="miBorder" Property="Background" Value="{DynamicResource PanelRowHoverBg}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource PanelTextStrong}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LexThemedMenuSeparator" TargetType="Separator">
+        <Setter Property="Background" Value="{DynamicResource PanelBorder}"/>
+        <Setter Property="Margin" Value="6,3"/>
+        <Setter Property="Height" Value="1"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Border Background="{TemplateBinding Background}" Height="1" Margin="{TemplateBinding Margin}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ContextMenu" BasedOn="{StaticResource LexThemedContextMenu}"/>
+    <Style TargetType="MenuItem" BasedOn="{StaticResource LexThemedMenuItem}"/>
+    <Style TargetType="Separator" BasedOn="{StaticResource LexThemedMenuSeparator}"/>
+
+    <!-- ScrollBar Moderna Universal (Vertical y Horizontal) -->
+    <Style x:Key="LexThemedScrollBar" TargetType="ScrollBar">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Width" Value="8"/>
+        <Setter Property="Height" Value="Auto"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
@@ -744,13 +863,13 @@
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border x:Name="ThumbBorder" Background="#38384E" CornerRadius="4" Margin="1,0"/>
+                                            <Border x:Name="ThumbBorder" Background="{DynamicResource PanelScrollThumbBg}" CornerRadius="4" Margin="1,0"/>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="ThumbBorder" Property="Background" Value="#6366F1"/>
+                                                    <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource PanelScrollThumbHoverBg}"/>
                                                 </Trigger>
                                                 <Trigger Property="IsDragging" Value="True">
-                                                    <Setter TargetName="ThumbBorder" Property="Background" Value="#818CF8"/>
+                                                    <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource PanelScrollThumbDragBg}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -759,10 +878,23 @@
                             </Track.Thumb>
                         </Track>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto"/>
+                <Setter Property="Height" Value="8"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
+
+    <Style TargetType="ScrollBar" BasedOn="{StaticResource LexThemedScrollBar}"/>
 
     <!-- ========================================================================= -->
     <!-- ESTILOS DINÁMICOS PARA VENTANAS SECUNDARIAS TEMATIZADAS (CLARO/OSCURO)    -->
@@ -869,7 +1001,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource PanelComboSelectedBg}"/>
-                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                            <Setter Property="Foreground" Value="{DynamicResource PanelOnAccentFg}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
@@ -1080,7 +1212,7 @@
                         <Border x:Name="Box" Width="18" Height="18" CornerRadius="5"
                                 Background="{DynamicResource PanelControlBg}" BorderBrush="{DynamicResource PanelControlCheckBorder}" BorderThickness="1.5"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Path x:Name="CheckMark" Data="M 3 8 L 7 12 L 15 4" Stroke="#FFFFFF" StrokeThickness="2"
+                            <Path x:Name="CheckMark" Data="M 3 8 L 7 12 L 15 4" Stroke="{DynamicResource PanelOnAccentFg}" StrokeThickness="2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"
                                   Margin="1,0,0,0"/>
                         </Border>
@@ -1138,38 +1270,6 @@
                             <Setter Property="Opacity" Value="0.4"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <Style x:Key="LexThemedScrollBar" TargetType="ScrollBar">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Width" Value="8"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ScrollBar">
-                    <Grid Background="Transparent">
-                        <Track x:Name="PART_Track" IsDirectionReversed="True">
-                            <Track.Thumb>
-                                <Thumb>
-                                    <Thumb.Template>
-                                        <ControlTemplate TargetType="Thumb">
-                                            <Border x:Name="ThumbBorder" Background="{DynamicResource PanelScrollThumbBg}" CornerRadius="4" Margin="1,0"/>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource PanelScrollThumbHoverBg}"/>
-                                                </Trigger>
-                                                <Trigger Property="IsDragging" Value="True">
-                                                    <Setter TargetName="ThumbBorder" Property="Background" Value="{DynamicResource PanelScrollThumbDragBg}"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

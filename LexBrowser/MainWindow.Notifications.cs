@@ -17,13 +17,6 @@ namespace LexBrowser;
 
 public partial class MainWindow
 {
-    private static readonly SolidColorBrush BrushNotifCardBg = CreateFrozenBrush(0x1E, 0x1E, 0x2C);
-    private static readonly SolidColorBrush BrushNotifCardBorder = CreateFrozenBrush(0x2D, 0x2D, 0x40);
-    private static readonly SolidColorBrush BrushNotifIconBg = CreateFrozenBrush(0x28, 0x28, 0x38);
-    private static readonly SolidColorBrush BrushNotifHostFg = CreateFrozenBrush(0x81, 0x8C, 0xF8);
-    private static readonly SolidColorBrush BrushNotifTimeFg = CreateFrozenBrush(0xA1, 0xA1, 0xAA); // Contraste >= 6.8:1
-    private static readonly SolidColorBrush BrushNotifBodyFg = CreateFrozenBrush(0xD4, 0xD4, 0xD8);
-
     public static bool IsDoNotDisturbActive => SettingsManager.Current?.NotificationDndActive ?? false;
 
     private void ToggleNotificationDoNotDisturb()
@@ -131,13 +124,12 @@ public partial class MainWindow
             return;
         }
 
-        PopupNotifications.IsOpen = !PopupNotifications.IsOpen;
-        if (PopupNotifications.IsOpen)
+        ToggleToolbarPopup(PopupNotifications, () =>
         {
             NotificationManager.MarkAllAsRead();
             UpdateNotificationBadge();
             RenderNotificationCenterItems();
-        }
+        });
     }
 
     private void BtnToggleDnd_Click(object sender, RoutedEventArgs e)
@@ -158,7 +150,7 @@ public partial class MainWindow
         OpenSettings("Notifications");
     }
 
-    private void RenderNotificationCenterItems()
+    internal void RenderNotificationCenterItems()
     {
         var items = NotificationManager.GetHistory();
         PanelNotificationsList.Children.Clear();
@@ -176,14 +168,14 @@ public partial class MainWindow
         {
             var card = new Border
             {
-                Background = BrushNotifCardBg,
-                BorderBrush = BrushNotifCardBorder,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 8, 10, 8),
                 Margin = new Thickness(0, 0, 0, 6),
                 Cursor = Cursors.Hand
             };
+            card.SetResourceReference(Border.BackgroundProperty, "PanelPopupCardBg");
+            card.SetResourceReference(Border.BorderBrushProperty, "PanelPopupCardBorder");
 
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -195,10 +187,10 @@ public partial class MainWindow
                 Width = 28,
                 Height = 28,
                 CornerRadius = new CornerRadius(6),
-                Background = BrushNotifIconBg,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, 2, 8, 0)
             };
+            iconBorder.SetResourceReference(Border.BackgroundProperty, "PanelFaviconBg");
             var iconImg = new Image
             {
                 Width = 18,
@@ -242,21 +234,21 @@ public partial class MainWindow
             var hostBlock = new TextBlock
             {
                 Text = item.DisplayHost,
-                Foreground = BrushNotifHostFg,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
+            hostBlock.SetResourceReference(TextBlock.ForegroundProperty, "PanelAccentFg");
             Grid.SetColumn(hostBlock, 0);
             headerGrid.Children.Add(hostBlock);
 
             var timeBlock = new TextBlock
             {
                 Text = item.TimeFormatted,
-                Foreground = BrushNotifTimeFg, // #A1A1AA (Contraste >= 6.8:1)
                 FontSize = 11,
                 Margin = new Thickness(6, 0, 0, 0)
             };
+            timeBlock.SetResourceReference(TextBlock.ForegroundProperty, "PanelTextMuted");
             Grid.SetColumn(timeBlock, 1);
             headerGrid.Children.Add(timeBlock);
 
@@ -265,12 +257,12 @@ public partial class MainWindow
             var titleBlock = new TextBlock
             {
                 Text = item.Title,
-                Foreground = Brushes.White,
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(0, 2, 0, 1)
             };
+            titleBlock.SetResourceReference(TextBlock.ForegroundProperty, "PanelTextStrong");
             contentStack.Children.Add(titleBlock);
 
             if (!string.IsNullOrWhiteSpace(item.Body))
@@ -278,12 +270,12 @@ public partial class MainWindow
                 var bodyBlock = new TextBlock
                 {
                     Text = item.Body,
-                    Foreground = BrushNotifBodyFg,
                     FontSize = 11,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxHeight = 32,
                     TextWrapping = TextWrapping.Wrap
                 };
+                bodyBlock.SetResourceReference(TextBlock.ForegroundProperty, "PanelTextBody");
                 contentStack.Children.Add(bodyBlock);
             }
 
@@ -294,7 +286,6 @@ public partial class MainWindow
             {
                 Content = "✕",
                 FontSize = 11,
-                Foreground = BrushNotifTimeFg,
                 Background = Brushes.Transparent,
                 BorderBrush = Brushes.Transparent,
                 Padding = new Thickness(4, 2, 4, 2),
@@ -302,6 +293,7 @@ public partial class MainWindow
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(6, 0, 0, 0)
             };
+            removeBtn.SetResourceReference(Control.ForegroundProperty, "PanelTextMuted");
             string itemId = item.Id;
             removeBtn.Click += (s, e) =>
             {
@@ -362,7 +354,7 @@ public partial class MainWindow
     {
         if (_activeTab?.PendingNotificationRequest != null && !_activeTab.PendingNotificationRequest.IsResolved)
         {
-            PopupNotificationPermission.IsOpen = !PopupNotificationPermission.IsOpen;
+            ToggleToolbarPopup(PopupNotificationPermission);
         }
     }
 

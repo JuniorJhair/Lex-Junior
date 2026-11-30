@@ -36,15 +36,16 @@ public static class BrowserEngine
     /// <summary>
     /// Construye dinámicamente los flags de Chromium según los ajustes del perfil.
     /// Conserva intactos los demás flags (incluidos HardwareMediaKeyHandling y --autoplay-policy)
-    /// y deshabilita DocumentPictureInPictureAPI (no soportado nativamente en WebView2; evita pestañas en blanco/crashes).
+    /// y deshabilita DocumentPictureInPictureAPI (no soportado nativamente en WebView2; evita pestañas en blanco/crashes)
+    /// y ServiceWorkerStaticRouter (evita bloqueos STARTING de Service Workers como Gmail /u/0/ con WebResourceRequested, WebView2 #5764).
     /// </summary>
     internal static string BuildEngineFlags(BrowserSettings? settings)
     {
         settings ??= new BrowserSettings();
 
         string disabledFeatures = settings.EnableSmartScreen
-            ? "OptimizationHints,Translate,InterestCohort,MediaRouter,HardwareMediaKeyHandling,DocumentPictureInPictureAPI"
-            : "OptimizationHints,Translate,InterestCohort,msSmartScreenProtection,MediaRouter,HardwareMediaKeyHandling,DocumentPictureInPictureAPI";
+            ? "OptimizationHints,Translate,InterestCohort,MediaRouter,HardwareMediaKeyHandling,DocumentPictureInPictureAPI,ServiceWorkerStaticRouter"
+            : "OptimizationHints,Translate,InterestCohort,msSmartScreenProtection,MediaRouter,HardwareMediaKeyHandling,DocumentPictureInPictureAPI,ServiceWorkerStaticRouter";
 
         string phishingFlag = settings.EnableClientSidePhishingDetection
             ? string.Empty

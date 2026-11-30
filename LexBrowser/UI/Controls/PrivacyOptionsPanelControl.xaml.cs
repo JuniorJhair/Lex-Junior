@@ -305,11 +305,12 @@ public partial class PrivacyOptionsPanelControl : UserControl
                 radioPanel.Children.Add(rbManual);
                 radioPanel.Children.Add(rbStartup);
 
-                var actionRow = new StackPanel
+                var actionRow = new Grid
                 {
-                    Orientation = Orientation.Horizontal,
                     Margin = new Thickness(0, 6, 0, 0)
                 };
+                actionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                actionRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
                 var btnCheckNow = new Button
                 {
@@ -321,6 +322,7 @@ public partial class PrivacyOptionsPanelControl : UserControl
                 };
                 if (secondaryBtnStyle != null) btnCheckNow.Style = secondaryBtnStyle;
                 btnCheckNow.Click += BtnCheckUpdatesNow_Click;
+                Grid.SetColumn(btnCheckNow, 0);
 
                 var txtStatus = new TextBlock
                 {
@@ -331,6 +333,7 @@ public partial class PrivacyOptionsPanelControl : UserControl
                     Visibility = Visibility.Collapsed
                 };
                 txtStatus.SetResourceReference(TextBlock.ForegroundProperty, "PanelTextMuted");
+                Grid.SetColumn(txtStatus, 1);
 
                 _btnCheckUpdatesNow = btnCheckNow;
                 _txtUpdateCheckStatus = txtStatus;

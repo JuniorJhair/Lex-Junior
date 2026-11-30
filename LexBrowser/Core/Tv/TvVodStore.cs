@@ -399,10 +399,20 @@ public sealed class TvVodStore
         string dir = Path.GetDirectoryName(_libraryPath)!;
         if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
 
-        string tmp = _libraryPath + ".tmp";
+        string tmp = $"{_libraryPath}.{Guid.NewGuid():N}.tmp";
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(items, JsonOptions);
-        File.WriteAllBytes(tmp, bytes);
-        File.Move(tmp, _libraryPath, overwrite: true);
+        lock (_lock)
+        {
+            try
+            {
+                File.WriteAllBytes(tmp, bytes);
+                File.Move(tmp, _libraryPath, overwrite: true);
+            }
+            finally
+            {
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            }
+        }
     }
 
     private void SaveProgressFileAtomic(Dictionary<string, TvVodProgress> dict)
@@ -410,10 +420,20 @@ public sealed class TvVodStore
         string dir = Path.GetDirectoryName(_progressPath)!;
         if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
 
-        string tmp = _progressPath + ".tmp";
+        string tmp = $"{_progressPath}.{Guid.NewGuid():N}.tmp";
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(dict.Values.ToList(), JsonOptions);
-        File.WriteAllBytes(tmp, bytes);
-        File.Move(tmp, _progressPath, overwrite: true);
+        lock (_lock)
+        {
+            try
+            {
+                File.WriteAllBytes(tmp, bytes);
+                File.Move(tmp, _progressPath, overwrite: true);
+            }
+            finally
+            {
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            }
+        }
     }
 }
 

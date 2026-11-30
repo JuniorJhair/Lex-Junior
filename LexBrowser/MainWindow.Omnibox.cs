@@ -452,6 +452,16 @@ public partial class MainWindow
                 PopupOmniboxSuggestions.IsOpen = false;
                 return;
             }
+            string currentUrl = _activeTab?.Url ?? "";
+            if (!string.Equals(TxtUrl.Text, currentUrl, StringComparison.Ordinal))
+            {
+                e.Handled = true;
+                _isUpdatingOmniboxTextProgrammatically = true;
+                TxtUrl.Text = currentUrl;
+                TxtUrl.SelectAll();
+                _isUpdatingOmniboxTextProgrammatically = false;
+                return;
+            }
         }
         else
         {
@@ -544,7 +554,36 @@ public partial class MainWindow
 
     private void NavigateOmniboxInput(string input)
     {
-        if (string.IsNullOrWhiteSpace(input) || _activeTab?.WebView == null) return;
+        if (string.IsNullOrWhiteSpace(input)) return;
+
+        string trimmedCmd = OmniboxInputResolver.NormalizePastedAddressBarText(input).Trim();
+        if (trimmedCmd.Equals("lex://downloads", StringComparison.OrdinalIgnoreCase) ||
+            trimmedCmd.Equals("lex:downloads", StringComparison.OrdinalIgnoreCase))
+        {
+            OpenDownloadsWindow();
+            return;
+        }
+        if (trimmedCmd.Equals("lex://history", StringComparison.OrdinalIgnoreCase) ||
+            trimmedCmd.Equals("lex:history", StringComparison.OrdinalIgnoreCase))
+        {
+            OpenHistory();
+            return;
+        }
+        if (trimmedCmd.Equals("lex://settings", StringComparison.OrdinalIgnoreCase) ||
+            trimmedCmd.Equals("lex:settings", StringComparison.OrdinalIgnoreCase))
+        {
+            OpenSettings("General");
+            return;
+        }
+        if (trimmedCmd.Equals("lex://vault", StringComparison.OrdinalIgnoreCase) ||
+            trimmedCmd.Equals("lex:vault", StringComparison.OrdinalIgnoreCase) ||
+            trimmedCmd.Equals("lex://passwords", StringComparison.OrdinalIgnoreCase))
+        {
+            BtnPasswordVault_Click(this, new RoutedEventArgs());
+            return;
+        }
+
+        if (_activeTab?.WebView == null) return;
 
         string targetUrl = OmniboxInputResolver.ResolveNavigationTarget(input);
         if (string.IsNullOrWhiteSpace(targetUrl)) return;
@@ -563,9 +602,12 @@ public partial class MainWindow
             _activeTab.WebView.CoreWebView2.Navigate(finalNavUrl);
             _activeTab.WebView.Focus();
         }
-        else if (Uri.TryCreate(finalNavUrl, UriKind.Absolute, out var navUri))
+        else
         {
-            _activeTab.WebView.Source = navUri;
+            _activeTab.Url = finalNavUrl;
+            _activeTab.IsNewTab = false;
+            _activeTab.IsLazyLoaded = false;
+            _ = EnsureDeferredTabInitializedAndNavigateAsync(_activeTab);
         }
     }
 
@@ -617,6 +659,14 @@ public partial class MainWindow
             TxtSecurityIcon.Foreground = BrushHttpsSecure;
             TxtSecurityIcon.ToolTip = "Conexión cifrada segura (HTTPS)";
         }
+        else if (url.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+        {
+            BadgeGoogleOmnibox.Visibility = Visibility.Collapsed;
+            TxtSecurityIcon.Visibility = Visibility.Visible;
+            TxtSecurityIcon.Text = "📄";
+            TxtSecurityIcon.Foreground = Core.BrowserThemeManager.GetThemeBrush(this, "PanelTextMuted", BrushHttpsSecure);
+            TxtSecurityIcon.ToolTip = "Archivo local";
+        }
         else
         {
             BadgeGoogleOmnibox.Visibility = Visibility.Collapsed;
@@ -661,13 +711,22 @@ public partial class MainWindow
     {
         if (_activeTab?.WebView?.CoreWebView2 != null)
         {
+            CloseOpenToolbarPopups();
+            _activeTab.WebView.CoreWebView2.Stop();
             _activeTab.IsNewTab = true;
             _activeTab.Url = "";
             _activeTab.Title = _activeTab.IsGuest ? "Modo Invitado" : (_activeTab.IsIncognito ? "Nueva pestaña incógnito" : "Nueva pestaña");
+            _activeTab.PendingNotificationRequest = null;
             _isUpdatingOmniboxTextProgrammatically = true;
             TxtUrl.Text = "";
             _isUpdatingOmniboxTextProgrammatically = false;
             _activeTab.WebView.NavigateToString(NewTabPage.GetHtml(_activeTab.IsIncognito, isGuest: _activeTab.IsGuest));
+            UpdateSecurityIndicatorUI();
+            UpdateShieldBadgeText();
+            UpdateVolumeBoosterUI();
+            UpdateMediaSnifferUI();
+            if (PillTranslateIndicator != null) PillTranslateIndicator.Visibility = Visibility.Collapsed;
+            if (PillNotificationPermission != null) PillNotificationPermission.Visibility = Visibility.Collapsed;
             UpdateNavigationButtons();
         }
     }

@@ -17,6 +17,9 @@
   const DEFAULT_THEME = 'dark';
 
   function getSavedTheme() {
+    if (typeof window !== 'undefined' && typeof window.__LEX_BROWSER_THEME__ === 'string' && VALID_THEMES.includes(window.__LEX_BROWSER_THEME__)) {
+      return window.__LEX_BROWSER_THEME__;
+    }
     try {
       const saved = localStorage.getItem(THEME_STORAGE_KEY);
       if (saved && VALID_THEMES.includes(saved)) {

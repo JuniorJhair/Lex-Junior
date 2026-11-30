@@ -12,7 +12,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         WindowStartupLocation="CenterOwner"
-        Icon="pack://application:,,,/Assets/logo.png">
+        Icon="pack://application:,,,/LexBrowser;component/Assets/logo.png">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="42" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0"/>
@@ -70,7 +70,7 @@
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="pillBorder" Property="Background" Value="{DynamicResource PanelAccentBg}"/>
                                 <Setter TargetName="pillBorder" Property="BorderBrush" Value="{DynamicResource PanelAccentFg}"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                <Setter Property="Foreground" Value="{DynamicResource PanelOnAccentFg}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -81,7 +81,7 @@
         <Style x:Key="DefaultBrowserBtnStyle" TargetType="Button">
             <Setter Property="FocusVisualStyle" Value="{StaticResource LexFocusVisual}"/>
             <Setter Property="Background" Value="{DynamicResource PanelAccentBg}"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource PanelOnAccentFg}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -147,7 +147,7 @@
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border CornerRadius="6" Width="22" Height="22" Margin="0,0,8,0" ClipToBounds="True">
-                        <Image Source="pack://application:,,,/Assets/logo.png" Stretch="UniformToFill"/>
+                        <Image Source="pack://application:,,,/LexBrowser;component/Assets/logo.png" Stretch="UniformToFill"/>
                     </Border>
                     <TextBlock Text="Configuración de Lex Junior" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource PanelTextSoft}" VerticalAlignment="Center"/>
                 </StackPanel>
@@ -165,8 +165,8 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="b" Property="Background" Value="#E11D48"/>
-                                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                                <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelCloseHoverBg}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource PanelCloseHoverFg}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -258,7 +258,7 @@
                                     <TextBlock Text="🎨 Tema Visual del Navegador" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource PanelTextPrimary}"/>
                                     <TextBlock Text="Elige la apariencia para la ventana, pestañas, barra de navegación y páginas del sistema." FontSize="11" Foreground="{DynamicResource PanelTextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
-                                <ComboBox x:Name="CmbBrowserTheme" Grid.Column="1" Width="175" Height="30" VerticalAlignment="Center"
+                                <ComboBox x:Name="CmbBrowserTheme" Grid.Column="1" Width="175" MinHeight="34" VerticalAlignment="Center"
                                           SelectionChanged="CmbBrowserTheme_SelectionChanged">
                                     <ComboBoxItem Content="⚡ Clásico (Original)" Tag="Classic"/>
                                     <ComboBoxItem Content="🌙 Oscuro" Tag="Dark"/>
@@ -406,8 +406,12 @@
                                 </CheckBox>
                                 <Border Height="1" Background="{DynamicResource PanelBorderSubtle}" Margin="0,10,0,10"/>
                                 <Grid>
-                                    <TextBlock x:Name="TxtSettingsHistoryStorage" Text="Espacio ocupado: Calculando..." FontSize="11" Foreground="{DynamicResource PanelTextMuted}" VerticalAlignment="Center"/>
-                                    <Button Content="📚 Abrir Gestor de Historial..." HorizontalAlignment="Right" Background="{DynamicResource PanelHistoryBtnBg}" Foreground="{DynamicResource PanelAccentFg}" FontSize="11" FontWeight="SemiBold" Padding="12,5" Cursor="Hand" Click="BtnOpenHistoryFromSettings_Click">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="TxtSettingsHistoryStorage" Grid.Column="0" Text="Espacio ocupado: Calculando..." FontSize="11" Foreground="{DynamicResource PanelTextMuted}" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap"/>
+                                    <Button Grid.Column="1" Content="📚 Abrir Gestor de Historial..." Background="{DynamicResource PanelHistoryBtnBg}" Foreground="{DynamicResource PanelAccentFg}" FontSize="11" FontWeight="SemiBold" Padding="12,5" Cursor="Hand" Click="BtnOpenHistoryFromSettings_Click" VerticalAlignment="Center">
                                         <Button.Style>
                                             <Style TargetType="Button">
                                                 <Setter Property="Template">
@@ -472,7 +476,27 @@
                                                 </Style>
                                             </Button.Style>
                                         </Button>
-                                        <Button Content="Restablecer" Background="{DynamicResource PanelHistoryBtnBg}" Foreground="{DynamicResource PanelTextMuted}" FontSize="11" FontWeight="SemiBold" Padding="10,5" Cursor="Hand" Click="BtnResetDownloadFolder_Click">
+                                        <Button Content="Restablecer" Background="{DynamicResource PanelHistoryBtnBg}" Foreground="{DynamicResource PanelTextMuted}" FontSize="11" FontWeight="SemiBold" Padding="10,5" Margin="0,0,8,0" Cursor="Hand" Click="BtnResetDownloadFolder_Click">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter TargetName="b" Property="Background" Value="{DynamicResource PanelHistoryBtnHoverBg}"/>
+                                                                    </Trigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <Button Content="⬇️ Ver Descargas..." Background="{DynamicResource PanelHistoryBtnBg}" Foreground="{DynamicResource PanelAccentFg}" FontSize="11" FontWeight="SemiBold" Padding="10,5" Cursor="Hand" Click="BtnOpenDownloadsFromSettings_Click">
                                             <Button.Style>
                                                 <Style TargetType="Button">
                                                     <Setter Property="Template">
@@ -503,8 +527,12 @@
                                 <TextBlock Text="Guarda tus contraseñas por dominio (.com, .pe, etc.) con cifrado DPAPI local, protege el navegador con PIN y activa el Modo Invitado."
                                            FontSize="11" Foreground="{DynamicResource PanelTextMuted}" TextWrapping="Wrap" Margin="0,2,0,10"/>
                                 <Grid>
-                                    <TextBlock x:Name="TxtSettingsVaultSummary" Text="Contraseñas guardadas: 0" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" VerticalAlignment="Center"/>
-                                    <Button Content="🔑 Abrir Bóveda y Configurar PIN..." HorizontalAlignment="Right" Style="{StaticResource LexPrimaryButton}" FontSize="11" FontWeight="Bold" Padding="12,6" Click="BtnOpenVaultFromSettings_Click"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="TxtSettingsVaultSummary" Grid.Column="0" Text="Contraseñas guardadas: 0" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap"/>
+                                    <Button Grid.Column="1" Content="🔑 Abrir Bóveda y Configurar PIN..." Style="{StaticResource LexPrimaryButton}" FontSize="11" FontWeight="Bold" Padding="12,6" Click="BtnOpenVaultFromSettings_Click" VerticalAlignment="Center"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -525,7 +553,7 @@
                                         <TextBlock Text="Suspender pestañas inactivas después de" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource PanelTextPrimary}"/>
                                         <TextBlock Text="Suspende pestañas inactivas para reducir actividad en segundo plano sin afectar pestañas con audio, notificaciones o pantalla completa" FontSize="11" Foreground="{DynamicResource PanelTextSubtle}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="CmbTabSuspensionMinutes" Grid.Column="1" Height="30" SelectionChanged="GeneralCombos_SelectionChanged" Style="{StaticResource LexComboBox}">
+                                    <ComboBox x:Name="CmbTabSuspensionMinutes" Grid.Column="1" MinHeight="34" SelectionChanged="GeneralCombos_SelectionChanged" Style="{StaticResource LexComboBox}">
                                         <ComboBoxItem Content="Desactivado" Tag="0"/>
                                         <ComboBoxItem Content="5 minutos" Tag="5"/>
                                         <ComboBoxItem Content="15 minutos" Tag="15"/>
@@ -576,7 +604,7 @@
                                         <TextBlock Text="Velocidad de lectura" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource PanelTextPrimary}"/>
                                         <TextBlock Text="Escala nativa de síntesis de voz de Windows (-5 a +5)" FontSize="11" Foreground="{DynamicResource PanelTextSubtle}" Margin="0,2,0,0"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="CmbReadAloudRate" Grid.Column="1" Height="30" SelectionChanged="GeneralCombos_SelectionChanged" Style="{StaticResource LexComboBox}">
+                                    <ComboBox x:Name="CmbReadAloudRate" Grid.Column="1" MinHeight="34" SelectionChanged="GeneralCombos_SelectionChanged" Style="{StaticResource LexComboBox}">
                                         <ComboBoxItem Content="-5 (Muy lenta)" Tag="-5"/>
                                         <ComboBoxItem Content="-4" Tag="-4"/>
                                         <ComboBoxItem Content="-3 (Lenta)" Tag="-3"/>
@@ -600,7 +628,7 @@
                                         <TextBlock Text="Voz preferida" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource PanelTextPrimary}"/>
                                         <TextBlock Text="Automática selecciona la voz según el idioma de la página" FontSize="11" Foreground="{DynamicResource PanelTextSubtle}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="CmbReadAloudVoice" Grid.Column="1" Height="30" SelectionChanged="GeneralCombos_SelectionChanged" Style="{StaticResource LexComboBox}">
+                                    <ComboBox x:Name="CmbReadAloudVoice" Grid.Column="1" MinHeight="34" SelectionChanged="GeneralCombos_SelectionChanged" Style="{StaticResource LexComboBox}">
                                         <ComboBoxItem Content="Automática (por idioma)" Tag=""/>
                                     </ComboBox>
                                 </Grid>
@@ -632,11 +660,21 @@
 
                         <Border Background="{DynamicResource PanelCardBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16">
                             <StackPanel>
-                                <RadioButton x:Name="RbGoogle" Content="Google (Recomendado - Predeterminado)" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click"/>
-                                <RadioButton x:Name="RbDuckDuckGo" Content="DuckDuckGo (Búsqueda Privada)" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click"/>
-                                <RadioButton x:Name="RbBrave" Content="Brave Search (Sin Rastreo)" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click"/>
-                                <RadioButton x:Name="RbBing" Content="Microsoft Bing" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click"/>
-                                <RadioButton x:Name="RbCustom" Content="Personalizado" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click"/>
+                                <RadioButton x:Name="RbGoogle" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click">
+                                    <TextBlock Text="Google (Recomendado - Predeterminado)" TextWrapping="Wrap"/>
+                                </RadioButton>
+                                <RadioButton x:Name="RbDuckDuckGo" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click">
+                                    <TextBlock Text="DuckDuckGo (Búsqueda Privada)" TextWrapping="Wrap"/>
+                                </RadioButton>
+                                <RadioButton x:Name="RbBrave" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click">
+                                    <TextBlock Text="Brave Search (Sin Rastreo)" TextWrapping="Wrap"/>
+                                </RadioButton>
+                                <RadioButton x:Name="RbBing" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click">
+                                    <TextBlock Text="Microsoft Bing" TextWrapping="Wrap"/>
+                                </RadioButton>
+                                <RadioButton x:Name="RbCustom" Style="{StaticResource LexRadioButton}" GroupName="SearchEngineGroup" FontWeight="SemiBold" Margin="0,6" Click="SaveSearch_Click">
+                                    <TextBlock Text="Personalizado" TextWrapping="Wrap"/>
+                                </RadioButton>
                             </StackPanel>
                         </Border>
 
@@ -904,12 +942,15 @@
                                 <TextBlock Text="Política General de Notificaciones" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource PanelTextPrimary}" Margin="0,0,0,4"/>
                                 <TextBlock Text="Decide cómo debe actuar Lex Junior cuando un sitio web solicite enviarte alertas" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" Margin="0,0,0,12"/>
 
-                                <RadioButton x:Name="RbPolicyAsk" Style="{StaticResource LexRadioButton}" Content="Preguntar a los sitios (Predeterminado: chip discreto 🔔 en la barra)" 
-                                             FontSize="12" Margin="0,0,0,8" Checked="PolicyRadio_Checked"/>
-                                <RadioButton x:Name="RbPolicyBlockAll" Style="{StaticResource LexRadioButton}" Content="Bloquear todas las solicitudes (Silencio absoluto: las páginas no pueden ni preguntar)" 
-                                             FontSize="12" Margin="0,0,0,8" Checked="PolicyRadio_Checked"/>
-                                <RadioButton x:Name="RbPolicySilentAll" Style="{StaticResource LexRadioButton}" Content="Permitir solo en modo silencioso (Llegan al centro de avisos sin ventanas emergentes)" 
-                                             FontSize="12" Margin="0,0,0,4" Checked="PolicyRadio_Checked"/>
+                                <RadioButton x:Name="RbPolicyAsk" Style="{StaticResource LexRadioButton}" FontSize="12" Margin="0,0,0,8" Checked="PolicyRadio_Checked">
+                                    <TextBlock Text="Preguntar a los sitios (Predeterminado: chip discreto 🔔 en la barra)" TextWrapping="Wrap"/>
+                                </RadioButton>
+                                <RadioButton x:Name="RbPolicyBlockAll" Style="{StaticResource LexRadioButton}" FontSize="12" Margin="0,0,0,8" Checked="PolicyRadio_Checked">
+                                    <TextBlock Text="Bloquear todas las solicitudes (Silencio absoluto: las páginas no pueden ni preguntar)" TextWrapping="Wrap"/>
+                                </RadioButton>
+                                <RadioButton x:Name="RbPolicySilentAll" Style="{StaticResource LexRadioButton}" FontSize="12" Margin="0,0,0,4" Checked="PolicyRadio_Checked">
+                                    <TextBlock Text="Permitir solo en modo silencioso (Llegan al centro de avisos sin ventanas emergentes)" TextWrapping="Wrap"/>
+                                </RadioButton>
                             </StackPanel>
                         </Border>
 
@@ -929,7 +970,7 @@
                                         <TextBlock Text="Límite diario acumulado (Todas las páginas combinadas)" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource PanelTextPrimary}"/>
                                         <TextBlock Text="Máximo total de alertas emergentes que recibirás al día" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" Margin="0,2,0,0"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="CmbGlobalDailyLimit" Grid.Column="1" Height="30" SelectionChanged="Limits_SelectionChanged" Style="{StaticResource LexComboBox}">
+                                    <ComboBox x:Name="CmbGlobalDailyLimit" Grid.Column="1" MinHeight="34" SelectionChanged="Limits_SelectionChanged" Style="{StaticResource LexComboBox}">
                                         <ComboBoxItem Content="Sin límite" Tag="0"/>
                                         <ComboBoxItem Content="10 al día" Tag="10"/>
                                         <ComboBoxItem Content="20 al día" Tag="20"/>
@@ -947,7 +988,7 @@
                                         <TextBlock Text="Límite predeterminado por sitio web" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource PanelTextPrimary}"/>
                                         <TextBlock Text="Tope diario para cualquier página que no tenga una regla personalizada" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" Margin="0,2,0,0"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="CmbDefaultSiteLimit" Grid.Column="1" Height="30" SelectionChanged="Limits_SelectionChanged" Style="{StaticResource LexComboBox}">
+                                    <ComboBox x:Name="CmbDefaultSiteLimit" Grid.Column="1" MinHeight="34" SelectionChanged="Limits_SelectionChanged" Style="{StaticResource LexComboBox}">
                                         <ComboBoxItem Content="Sin límite" Tag="0"/>
                                         <ComboBoxItem Content="1 al día" Tag="1"/>
                                         <ComboBoxItem Content="2 al día" Tag="2"/>
@@ -959,15 +1000,15 @@
                                 <!-- Toggles -->
                                 <CheckBox x:Name="ChkDiscardOlder24h" Style="{StaticResource ModernToggle}" Click="SaveSettings_Click" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="Descartar notificaciones de más de 24 horas o días anteriores" FontWeight="Medium" FontSize="12" Foreground="{DynamicResource PanelTextPrimary}"/>
-                                        <TextBlock Text="Si una página envía una alerta desfasada o de una jornada previa, no te interrumpirá en pantalla" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" Margin="0,2,0,0"/>
+                                        <TextBlock Text="Descartar notificaciones de más de 24 horas o días anteriores" FontWeight="Medium" FontSize="12" Foreground="{DynamicResource PanelTextPrimary}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Si una página envía una alerta desfasada o de una jornada previa, no te interrumpirá en pantalla" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </CheckBox>
 
                                 <CheckBox x:Name="ChkDndFullscreen" Style="{StaticResource ModernToggle}" Click="SaveSettings_Click">
                                     <StackPanel>
-                                        <TextBlock Text="Modo No Molestar en Pantalla Completa o Juegos" FontWeight="Medium" FontSize="12" Foreground="{DynamicResource PanelTextPrimary}"/>
-                                        <TextBlock Text="Silencia automáticamente cualquier aviso si estás jugando, viendo películas o en presentación (Windows QUNS)" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" Margin="0,2,0,0"/>
+                                        <TextBlock Text="Modo No Molestar en Pantalla Completa o Juegos" FontWeight="Medium" FontSize="12" Foreground="{DynamicResource PanelTextPrimary}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Silencia automáticamente cualquier aviso si estás jugando, viendo películas o en presentación (Windows QUNS)" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </CheckBox>
                             </StackPanel>
@@ -977,12 +1018,16 @@
                         <Border Background="{DynamicResource PanelCardBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,14">
                             <StackPanel>
                                 <Grid Margin="0,0,0,12">
-                                    <StackPanel VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
                                         <TextBlock Text="Sitios Web y Permisos Guardados" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource PanelTextPrimary}"/>
-                                        <TextBlock x:Name="TxtNotificationSitesSummary" Text="Administra permisos, desbloquea páginas y personaliza reglas específicas" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" Margin="0,2,0,0"/>
+                                        <TextBlock x:Name="TxtNotificationSitesSummary" Text="Administra permisos, desbloquea páginas y personaliza reglas específicas" FontSize="11" Foreground="{DynamicResource PanelTextMuted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <Button x:Name="BtnResetAllSites" Content="Restablecer todos" Style="{StaticResource LexGhostButton}"
-                                            FontSize="11" Padding="8,4" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    <Button x:Name="BtnResetAllSites" Grid.Column="1" Content="Restablecer todos" Style="{StaticResource LexGhostButton}"
+                                            FontSize="11" Padding="8,4" VerticalAlignment="Center"
                                             Click="BtnResetAllSites_Click" ToolTip="Devolver todos los sitios a estado neutral (Preguntar)"/>
                                 </Grid>
 
@@ -1036,13 +1081,22 @@
                         <Border Background="{DynamicResource PanelCardBg}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,14">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
-                                    <StackPanel VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
                                         <TextBlock Text="Avisos de Terceros y Licencias (THIRD_PARTY_NOTICES.txt)" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource PanelTextPrimary}"/>
-                                        <TextBlock Text="Copyright © 2026 Junior Pacherrez · Incluye atribuciones oficiales de WebView2 SDK, PDF.js, pdf-lib, hls.js, mpegts.js, SQLite, System.Speech y recursos de lex-shield.lex." FontSize="11" Foreground="{DynamicResource PanelTextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        <TextBlock Text="Copyright © 2026 Junior Pacherrez · Distribuido bajo GNU GPL v3.0 (LICENSE) · Incluye textos de licencias y atribuciones de WebView2 SDK, PDF.js, pdf-lib, hls.js, mpegts.js, SQLite, System.Speech y LexShield." FontSize="11" Foreground="{DynamicResource PanelTextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
-                                    <Button x:Name="BtnOpenNoticesFile" Content="📂 Abrir archivo" Style="{StaticResource LexSecondaryButton}"
-                                            FontSize="11" Padding="10,5" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                            Click="BtnOpenNoticesFile_Click"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnOpenLicenseFile" Content="📜 Ver GPL-3.0" Style="{StaticResource LexSecondaryButton}"
+                                                FontSize="11" Padding="10,5" Margin="0,0,8,0"
+                                                Click="BtnOpenLicenseFile_Click"/>
+                                        <Button x:Name="BtnOpenNoticesFile" Content="📂 Abrir archivo" Style="{StaticResource LexSecondaryButton}"
+                                                FontSize="11" Padding="10,5"
+                                                Click="BtnOpenNoticesFile_Click"/>
+                                    </StackPanel>
                                 </Grid>
 
                                 <TextBox x:Name="TxtThirdPartyNotices" IsReadOnly="True" TextWrapping="Wrap"

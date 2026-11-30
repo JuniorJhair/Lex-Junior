@@ -95,6 +95,14 @@ public partial class App : Application
             return;
         }
 
+        // Aplicar tema guardado en modo solo lectura (sin inicializar SettingsManager) para que el instalador,
+        // desinstalador y Lex Class respeten la paleta visual sin crear archivos antes de tiempo.
+        try
+        {
+            BrowserThemeManager.ApplyTheme(BrowserThemeManager.TryReadSavedThemeReadOnly());
+        }
+        catch { }
+
         if (InstallerService.ShouldRunAsUninstaller(e.Args))
         {
             var uninstaller = new LexBrowser.UI.Views.InstallerWindow(isUninstallMode: true);
@@ -196,13 +204,18 @@ public partial class App : Application
             }
         }
 
+        bool shouldDeferVaultLoad = isGuestLaunch || PasswordManager.ShouldRequireUnlockOnStartup();
+
         // Auto-registro en segundo plano en Windows (StartMenuInternet), limpieza de instaladores residuales
-        // y precarga asíncrona del historial y la bóveda para eliminar tirones al primer uso.
+        // y precarga asíncrona del historial y la bóveda (solo si no requiere PIN/Invitado) para eliminar tirones al primer uso.
         _ = Task.Run(() =>
         {
             try { LexBrowser.Core.AdBlock.ShieldRouter.PreloadIfConfigured(); } catch { }
             try { _ = HistoryManager.GetTotalCount(); } catch { }
-            try { _ = PasswordManager.Store.GetTotalCount(); } catch { }
+            if (!shouldDeferVaultLoad)
+            {
+                try { _ = PasswordManager.Store.GetTotalCount(); } catch { }
+            }
             try { InstallerService.RegisterAsDefaultBrowser(); } catch { }
             try { InstallerService.RefreshIconCacheOnceIfVersionChanged(UpdateManager.CurrentVersionString); } catch { }
             try { InstallerService.CleanOldTempInstallers(); } catch { }
