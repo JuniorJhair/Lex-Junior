@@ -30,6 +30,142 @@ document.addEventListener('DOMContentLoaded', () => {
     return 'inicio';
   };
 
+  const COUNTER_NAMESPACE = 'lexjunior-pages-dev';
+  const COUNTER_ORIGINAL_KEY = 'web-original-visitas';
+  const COUNTER_STICKER_KEY = 'lexsticker-visitas';
+  const SESSION_ORIGINAL_FLAG = 'lex_visit_original_counted_v1';
+  const SESSION_STICKER_FLAG = 'lex_visit_lexsticker_counted_v1';
+  const COUNTER_CACHE_PREFIX = 'lex_counter_cache_v1_';
+  const GH_CACHE_KEY = 'lex_gh_releases_metrics_v1';
+  const GH_CACHE_TTL_MS = 180000;
+  const numFmt = new Intl.NumberFormat('es-PE');
+
+  const formatMetric = (val) => (typeof val === 'number' && Number.isFinite(val) && val >= 0 ? numFmt.format(val) : '—');
+
+  const readCachedNumber = (storageKey) => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw == null) return null;
+      const n = Number(raw);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const writeCachedNumber = (storageKey, value) => {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return;
+    try {
+      localStorage.setItem(storageKey, String(value));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  let originalVisitsVal = readCachedNumber(`${COUNTER_CACHE_PREFIX}${COUNTER_ORIGINAL_KEY}`);
+  let stickerVisitsVal = readCachedNumber(`${COUNTER_CACHE_PREFIX}${COUNTER_STICKER_KEY}`);
+  let inFlightOriginalSync = false;
+  let inFlightStickerSync = false;
+
+  const renderVisitorUI = (activeRoute) => {
+    const heroOriginal = document.getElementById('hero-site-visits-count');
+    const footerOriginal = document.getElementById('footer-site-visits-count');
+    const footerOriginalPill = document.getElementById('footer-site-visits-pill');
+    const lsHero = document.getElementById('ls-hero-visits-count');
+    const footerSticker = document.getElementById('footer-lexsticker-visits-count');
+    const footerStickerPill = document.getElementById('footer-lexsticker-visits-pill');
+
+    if (heroOriginal && originalVisitsVal !== null) {
+      heroOriginal.textContent = formatMetric(originalVisitsVal);
+    }
+    if (footerOriginal && originalVisitsVal !== null) {
+      footerOriginal.textContent = formatMetric(originalVisitsVal);
+    }
+    if (lsHero && stickerVisitsVal !== null) {
+      lsHero.textContent = formatMetric(stickerVisitsVal);
+    }
+    if (footerSticker && stickerVisitsVal !== null) {
+      footerSticker.textContent = formatMetric(stickerVisitsVal);
+    }
+
+    const isStickerRoute = activeRoute === 'lex-sticker';
+    if (footerOriginalPill) {
+      footerOriginalPill.style.display = isStickerRoute ? 'none' : 'inline-flex';
+    }
+    if (footerStickerPill) {
+      footerStickerPill.style.display = isStickerRoute ? 'inline-flex' : 'none';
+    }
+  };
+
+  const fetchAbacusCounter = async (key, shouldIncrement) => {
+    const endpoint = shouldIncrement ? 'hit' : 'get';
+    const url = `https://abacus.jasoncameron.dev/${endpoint}/${COUNTER_NAMESPACE}/${key}`;
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!shouldIncrement && res.status === 404) {
+      return 0;
+    }
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const payload = await res.json();
+    const val = Number(payload?.value);
+    if (!Number.isFinite(val) || val < 0) {
+      throw new Error('Valor inválido de contador');
+    }
+    return val;
+  };
+
+  const syncVisitorCounterForRoute = (route) => {
+    const isStickerRoute = route === 'lex-sticker';
+    renderVisitorUI(route);
+
+    if (isStickerRoute) {
+      if (inFlightStickerSync) return;
+      const alreadyCounted = (() => {
+        try { return sessionStorage.getItem(SESSION_STICKER_FLAG) === '1'; } catch { return false; }
+      })();
+      if (alreadyCounted && stickerVisitsVal !== null) return;
+
+      inFlightStickerSync = true;
+      fetchAbacusCounter(COUNTER_STICKER_KEY, !alreadyCounted)
+        .then((val) => {
+          if (!alreadyCounted) {
+            try { sessionStorage.setItem(SESSION_STICKER_FLAG, '1'); } catch { }
+          }
+          stickerVisitsVal = val;
+          writeCachedNumber(`${COUNTER_CACHE_PREFIX}${COUNTER_STICKER_KEY}`, val);
+          renderVisitorUI(normalizeRoute(window.location.hash));
+        })
+        .catch(() => {})
+        .finally(() => {
+          inFlightStickerSync = false;
+        });
+      return;
+    }
+
+    // Toda la web original (excepto LexSticker) comparte este contador independiente
+    if (inFlightOriginalSync) return;
+    const alreadyCounted = (() => {
+      try { return sessionStorage.getItem(SESSION_ORIGINAL_FLAG) === '1'; } catch { return false; }
+    })();
+    if (alreadyCounted && originalVisitsVal !== null) return;
+
+    inFlightOriginalSync = true;
+    fetchAbacusCounter(COUNTER_ORIGINAL_KEY, !alreadyCounted)
+      .then((val) => {
+        if (!alreadyCounted) {
+          try { sessionStorage.setItem(SESSION_ORIGINAL_FLAG, '1'); } catch { }
+        }
+        originalVisitsVal = val;
+        writeCachedNumber(`${COUNTER_CACHE_PREFIX}${COUNTER_ORIGINAL_KEY}`, val);
+        renderVisitorUI(normalizeRoute(window.location.hash));
+      })
+      .catch(() => {})
+      .finally(() => {
+        inFlightOriginalSync = false;
+      });
+  };
+
   const activateRoute = (routeName, scrollToTop = true) => {
     const targetRoute = routeTitles[routeName] ? routeName : 'inicio';
 
@@ -49,6 +185,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (navLinksContainer) {
       navLinksContainer.classList.remove('open');
     }
+
+    syncVisitorCounterForRoute(targetRoute);
 
     if (scrollToTop) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -291,33 +429,147 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // 10. Sincronización automática con la última Release de GitHub
-  fetch('https://api.github.com/repos/JuniorJhair/Lex-Junior/releases/latest')
-    .then((res) => (res.ok ? res.json() : null))
-    .then((data) => {
-      if (!data || !data.tag_name) return;
-      const version = data.tag_name;
-      const navBadge = document.getElementById('nav-version-badge');
-      const heroText = document.getElementById('hero-release-text');
-      const metaLabel = document.getElementById('download-meta-label');
+  // 10. Sincronización automática y métricas reales de descargas con GitHub Releases API
+  const renderDownloadStats = (metrics) => {
+    if (!metrics) return;
+    const { version, sizeMb, totalDownloads, latestDownloads } = metrics;
+    const navBadge = document.getElementById('nav-version-badge');
+    const heroText = document.getElementById('hero-release-text');
+    const metaLabel = document.getElementById('download-meta-label');
+    const heroDlCount = document.getElementById('hero-downloads-count');
+    const heroDlSub = document.getElementById('hero-downloads-sub');
+    const footerDlCount = document.getElementById('footer-downloads-count');
+    const footerDlLatest = document.getElementById('footer-downloads-latest');
 
-      if (navBadge) navBadge.textContent = version;
-      if (heroText) {
-        heroText.textContent = `Lanzamiento Oficial ${version} · Windows 10 y 11 (64-bit)`;
-      }
+    if (navBadge && version) navBadge.textContent = version;
+    if (heroText && version) {
+      heroText.textContent = `Lanzamiento Oficial ${version} · Windows 10 y 11 (64-bit)`;
+    }
+    if (metaLabel && version && sizeMb) {
+      metaLabel.textContent = `Instalador Oficial Verificado SHA-256 (${version} · ${sizeMb} MB) · Gratis`;
+    }
+    if (heroDlCount && typeof totalDownloads === 'number') {
+      heroDlCount.textContent = formatMetric(totalDownloads);
+    }
+    if (heroDlSub && version) {
+      heroDlSub.textContent =
+        typeof latestDownloads === 'number'
+          ? `${version}: ${formatMetric(latestDownloads)} · Todas las versiones`
+          : 'Todas las versiones · Windows x64';
+    }
+    if (footerDlCount && typeof totalDownloads === 'number') {
+      footerDlCount.textContent = formatMetric(totalDownloads);
+    }
+    if (footerDlLatest && version && typeof latestDownloads === 'number') {
+      footerDlLatest.textContent = `· ${version}: ${formatMetric(latestDownloads)}`;
+    }
+  };
 
-      if (metaLabel && Array.isArray(data.assets) && data.assets.length > 0) {
-        const setupAsset =
-          data.assets.find((a) => a.name === 'LexJuniorSetup.exe') || data.assets[0];
-        if (setupAsset && setupAsset.size) {
-          const sizeMb = (setupAsset.size / (1024 * 1024)).toFixed(1);
-          metaLabel.textContent = `Instalador Oficial Verificado SHA-256 (${version} · ${sizeMb} MB) · Gratis`;
-        }
+  const readDownloadMetricsCache = () => {
+    try {
+      const raw = localStorage.getItem(GH_CACHE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const writeDownloadMetricsCache = (metrics) => {
+    try {
+      localStorage.setItem(GH_CACHE_KEY, JSON.stringify(metrics));
+    } catch {
+      // ignore
+    }
+  };
+
+  let downloadMetricsState = readDownloadMetricsCache();
+  if (downloadMetricsState) {
+    renderDownloadStats(downloadMetricsState);
+  }
+
+  document.querySelectorAll('a[href*="LexJuniorSetup.exe"]').forEach((link) => {
+    link.addEventListener('click', () => {
+      try {
+        const lastClick = Number(sessionStorage.getItem('lex_last_dl_click_ts') || '0');
+        const now = Date.now();
+        if (now - lastClick < 4000) return;
+        sessionStorage.setItem('lex_last_dl_click_ts', String(now));
+      } catch { }
+
+      if (downloadMetricsState && typeof downloadMetricsState.totalDownloads === 'number') {
+        downloadMetricsState = {
+          ...downloadMetricsState,
+          totalDownloads: downloadMetricsState.totalDownloads + 1,
+          latestDownloads:
+            typeof downloadMetricsState.latestDownloads === 'number'
+              ? downloadMetricsState.latestDownloads + 1
+              : undefined,
+          fetchedAt: Date.now(),
+        };
+        writeDownloadMetricsCache(downloadMetricsState);
+        renderDownloadStats(downloadMetricsState);
       }
-    })
-    .catch(() => {
-      // Silencioso si el usuario navega sin conexión
     });
+  });
+
+  const shouldFetchGitHub =
+    !downloadMetricsState ||
+    typeof downloadMetricsState.fetchedAt !== 'number' ||
+    Date.now() - downloadMetricsState.fetchedAt > GH_CACHE_TTL_MS;
+
+  if (shouldFetchGitHub) {
+    fetch('https://api.github.com/repos/JuniorJhair/Lex-Junior/releases?per_page=100')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((releases) => {
+        if (!Array.isArray(releases) || releases.length === 0) return;
+
+        let totalDownloads = 0;
+        let latestBrowserRelease = null;
+        let latestSetupAsset = null;
+
+        releases.forEach((rel) => {
+          if (!rel || rel.draft || !Array.isArray(rel.assets)) return;
+          rel.assets.forEach((asset) => {
+            if (asset && /^LexJuniorSetup.*\.exe$/i.test(asset.name || '')) {
+              totalDownloads += Number(asset.download_count || 0);
+            }
+          });
+          if (!latestBrowserRelease && !rel.prerelease && /^v\d/i.test(rel.tag_name || '')) {
+            const matchSetup = rel.assets.find((a) => a && a.name === 'LexJuniorSetup.exe');
+            if (matchSetup) {
+              latestBrowserRelease = rel;
+              latestSetupAsset = matchSetup;
+            }
+          }
+        });
+
+        if (!latestBrowserRelease) {
+          latestBrowserRelease = releases[0];
+          latestSetupAsset = latestBrowserRelease?.assets?.[0] || null;
+        }
+
+        const version = latestBrowserRelease?.tag_name || downloadMetricsState?.version || 'v2.8.7';
+        const sizeMb = latestSetupAsset?.size
+          ? (latestSetupAsset.size / (1024 * 1024)).toFixed(1)
+          : downloadMetricsState?.sizeMb || null;
+        const latestDownloads = latestSetupAsset
+          ? Number(latestSetupAsset.download_count || 0)
+          : undefined;
+
+        downloadMetricsState = {
+          version,
+          sizeMb,
+          totalDownloads,
+          latestDownloads,
+          fetchedAt: Date.now(),
+        };
+        writeDownloadMetricsCache(downloadMetricsState);
+        renderDownloadStats(downloadMetricsState);
+      })
+      .catch(() => {
+        // Silencioso si el usuario navega sin conexión o supera límite horario de API
+      });
+  }
 
   // 11. LexSticker — Simulador Interactivo, Tabs de Inicio y Guía Paso a Paso
   const lsJumpSim = document.getElementById('ls-btn-jump-sim');

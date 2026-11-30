@@ -689,8 +689,28 @@ public class BrowserTab : INotifyPropertyChanged
     }
 
     private readonly List<Action> _webViewDetachHandlers = new();
+    private long _configureGeneration;
+    internal readonly System.Threading.SemaphoreSlim CoreInitSemaphore = new(1, 1);
 
     public bool IsLazyInitInProgress { get; set; } = false;
+    public bool IsCoreWebViewConfigured { get; internal set; } = false;
+
+    internal long BeginConfigureGeneration()
+        => System.Threading.Interlocked.Increment(ref _configureGeneration);
+
+    internal long CurrentConfigureGeneration
+        => System.Threading.Volatile.Read(ref _configureGeneration);
+
+    internal int RegisteredWebViewDetachHandlerCount
+    {
+        get
+        {
+            lock (_webViewDetachHandlers)
+            {
+                return _webViewDetachHandlers.Count;
+            }
+        }
+    }
 
     internal void RegisterWebViewDetachHandler(Action detachAction)
     {

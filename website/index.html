@@ -94,6 +94,33 @@
             </a>
           </div>
 
+          <!-- Métricas Verificadas en Vivo: Descargas Oficiales y Visitas de la Web Original -->
+          <div class="hero-live-stats reveal visible" aria-label="Estadísticas verificadas en vivo">
+            <div class="live-stat-card live-stat-downloads" title="Suma real de descargas de LexJuniorSetup.exe contabilizadas por GitHub Releases en todas las versiones">
+              <div class="live-stat-icon" aria-hidden="true">⬇</div>
+              <div class="live-stat-body">
+                <div class="live-stat-top">
+                  <span class="live-stat-value" id="hero-downloads-count">—</span>
+                  <span class="live-stat-tag live-tag-ok"><span class="dot-live"></span> GitHub API</span>
+                </div>
+                <div class="live-stat-label">Descargas oficiales</div>
+                <div class="live-stat-sub" id="hero-downloads-sub">Todas las versiones · Windows x64</div>
+              </div>
+            </div>
+
+            <div class="live-stat-card live-stat-visits" title="Contador de visitas de toda la web principal de Lex Junior (excluyendo LexSticker)">
+              <div class="live-stat-icon" aria-hidden="true">👁</div>
+              <div class="live-stat-body">
+                <div class="live-stat-top">
+                  <span class="live-stat-value" id="hero-site-visits-count">—</span>
+                  <span class="live-stat-tag"><span class="dot-live"></span> Web Original</span>
+                </div>
+                <div class="live-stat-label">Visitas a Lex Junior</div>
+                <div class="live-stat-sub">Sitio completo (sin LexSticker)</div>
+              </div>
+            </div>
+          </div>
+
           <!-- Destacados del Ecosistema: Lex Junior Class & LexSticker -->
           <div class="hero-ecosystem-row reveal visible">
             <div class="hero-class-teaser">
@@ -940,7 +967,14 @@
             </div>
 
             <div class="ls-hero-copy">
-              <div class="ls-status-pill">🎙️ WEB INDEPENDIENTE · DISEÑO PROPIO · 100 % GRATIS</div>
+              <div class="ls-pill-row">
+                <div class="ls-status-pill">🎙️ WEB INDEPENDIENTE · DISEÑO PROPIO · 100 % GRATIS</div>
+                <div class="ls-visits-pill" id="ls-hero-visits-pill" title="Contador de visitas exclusivo de LexSticker (independiente del sitio principal)">
+                  <span class="dot-live"></span>
+                  <span>Visitas LexSticker:</span>
+                  <strong id="ls-hero-visits-count">—</strong>
+                </div>
+              </div>
               <h1>LexSticker</h1>
               <p class="ls-lead">
                 Convierte cualquier <strong>video, GIF animado o foto</strong> en un sticker cuadrado de <code>512×512 px</code> con <strong>sonido original, MP3 o tu propia voz</strong> directo desde tu navegador, sin descargar ni ejecutar archivos <code>.bat</code>.
@@ -1728,6 +1762,22 @@
         <a href="#/faq" data-route-link="faq">Preguntas y Respuestas</a>
         <a href="#/novedades" data-route-link="novedades">Novedades</a>
         <a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" download>Descargar Instalador</a>
+      </div>
+    </div>
+    <div class="container footer-telemetry-strip" aria-label="Contadores públicos en vivo">
+      <div class="footer-metric-pill" title="Descargas totales verificadas de LexJuniorSetup.exe en GitHub Releases">
+        <span class="dot-live"></span>
+        <span>Descargas totales:</span>
+        <strong id="footer-downloads-count">—</strong>
+        <span class="footer-metric-sep" id="footer-downloads-latest"></span>
+      </div>
+      <div class="footer-metric-pill" id="footer-site-visits-pill" title="Visitas acumuladas en las páginas principales de Lex Junior (excluye LexSticker)">
+        <span>👁 Visitas Web Lex Junior:</span>
+        <strong id="footer-site-visits-count">—</strong>
+      </div>
+      <div class="footer-metric-pill footer-metric-sticker" id="footer-lexsticker-visits-pill" style="display: none;" title="Visitas exclusivas de LexSticker (contador independiente)">
+        <span>🎙️ Visitas LexSticker:</span>
+        <strong id="footer-lexsticker-visits-count">—</strong>
       </div>
     </div>
   </footer>

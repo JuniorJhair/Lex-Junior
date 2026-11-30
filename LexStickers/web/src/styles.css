@@ -156,6 +156,25 @@ button:disabled {
   box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
 }
 
+.visits-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+  color: #a7f3d0;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.visits-pill strong {
+  color: #fff;
+  font-weight: 800;
+}
+
 .status-dot {
   width: 8px;
   height: 8px;

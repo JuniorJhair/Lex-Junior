@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Download,
+  Eye,
   Film,
   Mic,
   Music,
@@ -17,6 +18,7 @@ import {
   api,
   exportLocalClipOffline,
   probeAudioDurationLocal,
+  recordOrFetchLexStickerVisits,
   resolveMediaUrl,
   shareOrDownloadBlob,
   shareOrDownloadFromUrl,
@@ -30,6 +32,7 @@ export default function App() {
   const [serverInfo, setServerInfo] = useState(null);
   const [serverOnline, setServerOnline] = useState(false);
   const [serverWaking, setServerWaking] = useState(true);
+  const [visitsCount, setVisitsCount] = useState(null);
 
   // Media source state
   const [source, setSource] = useState(null);
@@ -104,6 +107,18 @@ export default function App() {
   useEffect(() => {
     refreshServer();
   }, [refreshServer]);
+
+  useEffect(() => {
+    let cancelled = false;
+    recordOrFetchLexStickerVisits().then((val) => {
+      if (!cancelled && typeof val === 'number') {
+        setVisitsCount(val);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!serverOnline) return;
@@ -524,6 +539,14 @@ export default function App() {
           <a href="https://lexjunior.pages.dev/" className="nav-btn" style={{ textDecoration: 'none' }}>
             ← Lex Junior
           </a>
+          <span
+            className="visits-pill"
+            title="Contador de visitas exclusivo de LexSticker (independiente del sitio principal de Lex Junior)"
+          >
+            <Eye size={14} />
+            <strong>{typeof visitsCount === 'number' ? visitsCount.toLocaleString('es-PE') : '—'}</strong>
+            <span>visitas</span>
+          </span>
           <button
             type="button"
             className={`nav-btn ${tab === 'create' ? 'active' : ''}`}

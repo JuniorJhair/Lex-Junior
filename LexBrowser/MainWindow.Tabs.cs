@@ -883,22 +883,30 @@ public partial class MainWindow
             return tab;
         }
 
-        SelectTab(tab);
-
-        if (isNewTabDefault)
+        tab.IsLazyInitInProgress = true;
+        try
         {
-            _isUpdatingOmniboxTextProgrammatically = true;
-            TxtUrl.Text = "";
-            _isUpdatingOmniboxTextProgrammatically = false;
-            TxtUrl.Focus();
-            Keyboard.Focus(TxtUrl);
-            TxtUrl.CaretIndex = 0;
-        }
+            SelectTab(tab);
 
-        await InitializeTabCoreWebViewAsync(
-            tab,
-            navigateTargetUrl: isNewTabDefault ? null : (skipInitialNavigate ? null : initialUrl),
-            navigateToNewTabPage: !skipInitialNavigate && isNewTabDefault);
+            if (isNewTabDefault)
+            {
+                _isUpdatingOmniboxTextProgrammatically = true;
+                TxtUrl.Text = "";
+                _isUpdatingOmniboxTextProgrammatically = false;
+                TxtUrl.Focus();
+                Keyboard.Focus(TxtUrl);
+                TxtUrl.CaretIndex = 0;
+            }
+
+            await InitializeTabCoreWebViewAsync(
+                tab,
+                navigateTargetUrl: isNewTabDefault ? null : (skipInitialNavigate ? null : initialUrl),
+                navigateToNewTabPage: !skipInitialNavigate && isNewTabDefault);
+        }
+        finally
+        {
+            tab.IsLazyInitInProgress = false;
+        }
 
         return tab;
     }
@@ -909,24 +917,33 @@ public partial class MainWindow
         bool navigateToNewTabPage)
     {
         if (tab == null || tab.IsDisposed || tab.WebView == null) return;
+        await tab.CoreInitSemaphore.WaitAsync();
         try
         {
-            var env = await BrowserEngine.GetEnvironmentAsync();
-            if (tab.IsDisposed) return;
+            if (tab.IsDisposed || tab.WebView == null) return;
 
-            if (tab.IsIncognito)
+            if (tab.WebView.CoreWebView2 == null)
             {
-                var controllerOptions = env.CreateCoreWebView2ControllerOptions();
-                controllerOptions.IsInPrivateModeEnabled = true;
-                await tab.WebView.EnsureCoreWebView2Async(env, controllerOptions);
-            }
-            else
-            {
-                await tab.WebView.EnsureCoreWebView2Async(env);
+                var env = await BrowserEngine.GetEnvironmentAsync();
+                if (tab.IsDisposed || tab.WebView == null) return;
+
+                if (tab.IsIncognito)
+                {
+                    var controllerOptions = env.CreateCoreWebView2ControllerOptions();
+                    controllerOptions.IsInPrivateModeEnabled = true;
+                    await tab.WebView.EnsureCoreWebView2Async(env, controllerOptions);
+                }
+                else
+                {
+                    await tab.WebView.EnsureCoreWebView2Async(env);
+                }
             }
 
-            if (tab.IsDisposed) return;
-            await ConfigureTabWebViewAsync(tab);
+            if (tab.IsDisposed || tab.WebView == null) return;
+            if (!tab.IsCoreWebViewConfigured)
+            {
+                await ConfigureTabWebViewAsync(tab);
+            }
 
             if (tab.IsDisposed || tab.WebView.CoreWebView2 == null) return;
             if (navigateToNewTabPage)
@@ -962,6 +979,10 @@ public partial class MainWindow
             MessageBox.Show(
                 $"Error al inicializar el motor de navegación:\n{ex.Message}",
                 "Lex Junior", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            tab.CoreInitSemaphore.Release();
         }
     }
 
@@ -1006,6 +1027,8 @@ public partial class MainWindow
         var core = tab.WebView.CoreWebView2;
         if (core == null) return;
 
+        long configureGeneration = tab.BeginConfigureGeneration();
+        tab.IsCoreWebViewConfigured = false;
         tab.DetachWebViewHandlers();
 
         tab.ServiceWorkerWatchdog?.Dispose();
@@ -1138,6 +1161,17 @@ public partial class MainWindow
         {
             ShieldLogger.LogForTab(tab, "SCRIPT_INJECT_ERROR", "PasswordManager", "", "Init", ex.Message);
         }
+
+        if (!TabInitializationPolicy.ShouldApplyConfiguredHandlers(
+                tab.IsDisposed,
+                tab.WebView?.CoreWebView2 == core,
+                configureGeneration,
+                tab.CurrentConfigureGeneration))
+        {
+            return;
+        }
+
+        tab.IsCoreWebViewConfigured = true;
 
         // 1. MANEJO DE PANTALLA COMPLETA REAL DE LAPTOP (CERO FRANJAS VACÍAS Y RESTABLECIMIENTO DE ZOOM)
         EventHandler<object> onContainsFullScreenElementChanged = (s, e) =>
@@ -3281,7 +3315,12 @@ public partial class MainWindow
                 });
             }
 
-            if (tab != null && (tab.IsLazyLoaded || tab.WebView?.CoreWebView2 == null) && !string.IsNullOrWhiteSpace(tab.Url) && !tab.IsLazyInitInProgress)
+            if (tab != null &&
+                TabInitializationPolicy.ShouldTriggerDeferredLoadOnSelect(
+                    tab.IsDisposed,
+                    tab.IsLazyLoaded,
+                    tab.IsLazyInitInProgress,
+                    tab.Url))
             {
                 if (tab.WebView?.CoreWebView2 != null)
                 {

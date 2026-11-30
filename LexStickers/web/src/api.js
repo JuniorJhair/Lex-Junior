@@ -1,6 +1,51 @@
 const API_BASE_STORAGE_KEY = 'lexsticker_api_base';
 const CLIENT_SESSION_STORAGE_KEY = 'lexsticker_client_session';
+const LEXSTICKER_VISIT_FLAG = 'lex_visit_lexsticker_counted_v1';
+const LEXSTICKER_VISIT_CACHE_KEY = 'lex_counter_cache_v1_lexsticker-visitas';
 export const DEFAULT_PUBLIC_BACKEND_URL = 'https://lexsticker.onrender.com';
+
+export async function recordOrFetchLexStickerVisits() {
+  let cached = null;
+  try {
+    const raw = localStorage.getItem(LEXSTICKER_VISIT_CACHE_KEY);
+    if (raw != null && Number.isFinite(Number(raw)) && Number(raw) >= 0) {
+      cached = Number(raw);
+    }
+  } catch { }
+
+  const alreadyCounted = (() => {
+    try {
+      return sessionStorage.getItem(LEXSTICKER_VISIT_FLAG) === '1';
+    } catch {
+      return false;
+    }
+  })();
+
+  try {
+    const action = alreadyCounted ? 'get' : 'hit';
+    const res = await fetch(
+      `https://abacus.jasoncameron.dev/${action}/lexjunior-pages-dev/lexsticker-visitas`,
+      { cache: 'no-store' }
+    );
+    if (!alreadyCounted || res.ok) {
+      if (res.status === 404 && action === 'get') return 0;
+      if (res.ok) {
+        const data = await res.json();
+        const val = Number(data?.value);
+        if (Number.isFinite(val) && val >= 0) {
+          if (!alreadyCounted) {
+            try { sessionStorage.setItem(LEXSTICKER_VISIT_FLAG, '1'); } catch { }
+          }
+          try { localStorage.setItem(LEXSTICKER_VISIT_CACHE_KEY, String(val)); } catch { }
+          return val;
+        }
+      }
+    }
+  } catch {
+    // fallback silencioso a caché si navega sin conexión
+  }
+  return cached;
+}
 
 export function getClientSessionId() {
   try {
