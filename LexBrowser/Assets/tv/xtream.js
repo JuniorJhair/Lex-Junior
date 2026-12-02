@@ -5,10 +5,15 @@
     form: document.getElementById('formXtream'),
     name: document.getElementById('xcNameInput'),
     server: document.getElementById('xcServerInput'),
+    urlHint: document.getElementById('xcUrlHint'),
     httpAlert: document.getElementById('xcHttpAlert'),
     confirmHttp: document.getElementById('chkConfirmHttp'),
+    noAuth: document.getElementById('chkXcNoAuth'),
+    credsGrid: document.getElementById('xcCredsGrid'),
     user: document.getElementById('xcUserInput'),
     pass: document.getElementById('xcPassInput'),
+    saveCredsRow: document.getElementById('xcSaveCredsRow'),
+    saveCredsLabel: document.getElementById('xcSaveCredsLabel'),
     saveCreds: document.getElementById('chkXcSaveCreds'),
     syncVod: document.getElementById('chkXcSyncVod'),
     legalAuth: document.getElementById('chkLegalAuth'),
@@ -83,6 +88,7 @@
       const exp = formatExpDate(c.expirationDate);
       const expBadge = exp ? `<span class="badge badge-exp">Vence: ${escapeHtml(exp)}</span>` : '';
       const statusBadge = c.serverStatus ? `<span class="badge badge-status">${escapeHtml(c.serverStatus)}</span>` : '';
+      const openBadge = c.allowEmptyCredentials ? `<span class="badge badge-open">Sin credenciales</span>` : '';
 
       html += `
         <div class="conn-item" data-id="${escapeHtml(c.id)}">
@@ -92,6 +98,7 @@
               <p class="conn-host mono">${escapeHtml(hostDisplay)}</p>
             </div>
             <div class="conn-badges">
+              ${openBadge}
               ${statusBadge}
               ${expBadge}
             </div>
@@ -142,6 +149,91 @@
     });
   }
 
+  function syncNoAuthUI() {
+    const isNoAuth = !!els.noAuth?.checked;
+    if (els.user) {
+      els.user.required = !isNoAuth;
+      els.user.placeholder = isNoAuth ? 'Opcional (sin usuario)' : 'usuario';
+    }
+    if (els.pass) {
+      els.pass.required = !isNoAuth;
+      els.pass.placeholder = isNoAuth ? 'Opcional (sin contraseña)' : 'contraseña';
+    }
+    if (els.credsGrid) {
+      els.credsGrid.classList.toggle('creds-optional', isNoAuth);
+    }
+
+    const hasTypedCreds = !!(els.user?.value.trim() || els.pass?.value.trim());
+    const disableSave = isNoAuth && !hasTypedCreds;
+    if (els.saveCreds) {
+      els.saveCreds.disabled = disableSave;
+    }
+    if (els.saveCredsRow) {
+      els.saveCredsRow.classList.toggle('row-disabled', disableSave);
+    }
+    if (els.saveCredsLabel) {
+      els.saveCredsLabel.textContent = disableSave
+        ? 'No hay credenciales sensibles que cifrar en este modo'
+        : 'Recordar credenciales protegidas en este equipo (Windows DPAPI)';
+    }
+  }
+
+  function showUrlHint(msg) {
+    if (!els.urlHint) return;
+    if (!msg) {
+      els.urlHint.textContent = '';
+      els.urlHint.classList.add('hidden');
+      return;
+    }
+    els.urlHint.textContent = msg;
+    els.urlHint.classList.remove('hidden');
+  }
+
+  function parseAndNormalizePastedServerUrl() {
+    const raw = (els.server.value || '').trim();
+    if (!raw) {
+      showUrlHint('');
+      return;
+    }
+
+    const withScheme = raw.includes('://') ? raw : `http://${raw}`;
+    let parsed;
+    try {
+      parsed = new URL(withScheme);
+    } catch (_) {
+      showUrlHint('');
+      return;
+    }
+
+    const pathLower = parsed.pathname.toLowerCase();
+    const isGetPhp = pathLower.endsWith('/get.php');
+    const isPlayerApi = pathLower.endsWith('/player_api.php') || pathLower.endsWith('/panel_api.php');
+    const qUser = parsed.searchParams.get('username') || parsed.searchParams.get('user') || parsed.searchParams.get('u');
+    const qPass = parsed.searchParams.get('password') || parsed.searchParams.get('pass') || parsed.searchParams.get('p');
+
+    if (qUser || qPass || isPlayerApi || isGetPhp) {
+      let cleanPath = parsed.pathname.replace(/\/(player_api\.php|panel_api\.php|get\.php)$/i, '').replace(/\/+$/, '');
+      const cleanBase = `${parsed.protocol}//${parsed.host}${cleanPath}`;
+      els.server.value = cleanBase;
+
+      if (qUser && els.user && !els.user.value.trim()) els.user.value = qUser;
+      if (qPass && els.pass && !els.pass.value.trim()) els.pass.value = qPass;
+
+      if (qUser && qPass) {
+        if (els.noAuth) els.noAuth.checked = false;
+        showUrlHint('✨ Se extrajeron automáticamente el servidor, usuario y contraseña desde la URL pegada.');
+      } else if (isGetPhp) {
+        if (els.noAuth) els.noAuth.checked = true;
+        showUrlHint('ℹ️ Enlace get.php sin usuario/clave: se limpió la URL base. Si es una lista M3U directa, también puedes pegarla en TV en vivo → + Agregar fuente.');
+      } else {
+        showUrlHint('ℹ️ Se limpió la ruta de endpoint (/player_api.php) dejando únicamente la URL base del servidor.');
+      }
+      syncNoAuthUI();
+    } else {
+      showUrlHint('');
+    }
+  }
+
   function checkHttpWarning() {
     const val = (els.server.value || '').trim().toLowerCase();
     if (val.startsWith('http://') || (val.length > 0 && !val.startsWith('https://'))) {
@@ -151,21 +243,49 @@
     }
   }
 
-  els.server.addEventListener('input', checkHttpWarning);
+  els.server.addEventListener('input', () => {
+    parseAndNormalizePastedServerUrl();
+    checkHttpWarning();
+  });
+  els.noAuth?.addEventListener('change', syncNoAuthUI);
+  els.user?.addEventListener('input', () => {
+    if (els.noAuth?.checked && els.user.value.trim() && els.pass?.value.trim()) {
+      els.noAuth.checked = false;
+    }
+    syncNoAuthUI();
+  });
+  els.pass?.addEventListener('input', () => {
+    if (els.noAuth?.checked && els.user?.value.trim() && els.pass.value.trim()) {
+      els.noAuth.checked = false;
+    }
+    syncNoAuthUI();
+  });
+
+  syncNoAuthUI();
 
   els.btnConnect.addEventListener('click', async () => {
     els.formError.classList.add('hidden');
     els.formInfo.classList.add('hidden');
 
+    parseAndNormalizePastedServerUrl();
+    checkHttpWarning();
+
     const name = (els.name.value || '').trim();
     const serverUrl = (els.server.value || '').trim();
     const username = (els.user.value || '').trim();
     const password = (els.pass.value || '').trim();
+    const allowEmptyCredentials = !!els.noAuth?.checked;
     const saveCredentials = !!els.saveCreds.checked;
     const syncVod = !!els.syncVod.checked;
 
-    if (!serverUrl || !username || !password) {
-      els.formError.textContent = 'Por favor completa la URL del servidor, usuario y contraseña.';
+    if (!serverUrl) {
+      els.formError.textContent = 'Por favor ingresa la URL del servidor Xtream.';
+      els.formError.classList.remove('hidden');
+      return;
+    }
+
+    if (!allowEmptyCredentials && (!username || !password)) {
+      els.formError.textContent = 'Completa usuario y contraseña, o marca la opción "Este servidor no requiere usuario ni contraseña" si conecta sin credenciales.';
       els.formError.classList.remove('hidden');
       return;
     }
@@ -196,6 +316,7 @@
           serverUrl,
           username,
           password,
+          allowEmptyCredentials,
           saveCredentials,
           syncVod,
           confirmedAuthorized: true
@@ -205,6 +326,8 @@
       els.formInfo.textContent = `¡Conexión exitosa! Sincronizados ${res.liveCount || 0} canales en vivo y ${res.vodCount || 0} películas / ${res.seriesCount || 0} series a VOD.`;
       els.pass.value = '';
       els.legalAuth.checked = false;
+      showUrlHint('');
+      syncNoAuthUI();
       await loadConnections();
     } catch (err) {
       els.formInfo.classList.add('hidden');

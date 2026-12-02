@@ -586,15 +586,25 @@ public static class TvStudioService
             if (path.Equals("api/xtream/test", StringComparison.OrdinalIgnoreCase))
             {
                 using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
-                string serverUrl = doc.RootElement.TryGetProperty("serverUrl", out var sEl) ? (sEl.GetString() ?? "") : "";
+                string rawServerUrl = doc.RootElement.TryGetProperty("serverUrl", out var sEl) ? (sEl.GetString() ?? "") : "";
                 string username = doc.RootElement.TryGetProperty("username", out var uEl) ? (uEl.GetString() ?? "") : "";
                 string password = doc.RootElement.TryGetProperty("password", out var pEl) ? (pEl.GetString() ?? "") : "";
+                bool allowEmptyCreds = doc.RootElement.TryGetProperty("allowEmptyCredentials", out var aeEl) && aeEl.GetBoolean();
 
-                var auth = await TvXtreamService.Shared.AuthenticateAsync(serverUrl, username, password, cts.Token);
+                var parsedInput = TvXtreamService.ParseServerInput(rawServerUrl);
+                string effectiveServerUrl = !string.IsNullOrWhiteSpace(parsedInput.BaseUrl) && (parsedInput.Username != null || parsedInput.Password != null)
+                    ? parsedInput.BaseUrl
+                    : rawServerUrl;
+                if (string.IsNullOrWhiteSpace(username) && parsedInput.Username != null) username = parsedInput.Username;
+                if (string.IsNullOrWhiteSpace(password) && parsedInput.Password != null) password = parsedInput.Password;
+
+                var auth = await TvXtreamService.Shared.AuthenticateAsync(
+                    effectiveServerUrl, username, password, cts.Token, allowEmptyCredentials: allowEmptyCreds);
                 e.Response = CreateJsonResponse(env, 200, "OK", new
                 {
                     success = auth.Success,
                     isHttpWarning = auth.IsHttpWarning,
+                    omitCredentialsQuery = auth.OmitCredentialsQuery,
                     errorMessage = auth.ErrorMessage,
                     userInfo = auth.UserInfo != null ? new
                     {
@@ -627,13 +637,25 @@ public static class TvStudioService
                 }
 
                 string name = doc.RootElement.TryGetProperty("name", out var nEl) ? (nEl.GetString() ?? "") : "";
-                string serverUrl = doc.RootElement.TryGetProperty("serverUrl", out var sEl) ? (sEl.GetString() ?? "") : "";
+                string rawServerUrl = doc.RootElement.TryGetProperty("serverUrl", out var sEl) ? (sEl.GetString() ?? "") : "";
                 string username = doc.RootElement.TryGetProperty("username", out var uEl) ? (uEl.GetString() ?? "") : "";
                 string password = doc.RootElement.TryGetProperty("password", out var pEl) ? (pEl.GetString() ?? "") : "";
+                bool allowEmptyCreds = doc.RootElement.TryGetProperty("allowEmptyCredentials", out var aeEl) && aeEl.GetBoolean();
                 bool saveCreds = doc.RootElement.TryGetProperty("saveCredentials", out var scEl) && scEl.GetBoolean();
                 bool syncVod = doc.RootElement.TryGetProperty("syncVod", out var svEl) && svEl.GetBoolean();
 
-                var auth = await TvXtreamService.Shared.AuthenticateAsync(serverUrl, username, password, cts.Token);
+                var parsedInput = TvXtreamService.ParseServerInput(rawServerUrl);
+                string serverUrl = !string.IsNullOrWhiteSpace(parsedInput.BaseUrl) && (parsedInput.Username != null || parsedInput.Password != null)
+                    ? parsedInput.BaseUrl
+                    : rawServerUrl;
+                if (string.IsNullOrWhiteSpace(username) && parsedInput.Username != null) username = parsedInput.Username;
+                if (string.IsNullOrWhiteSpace(password) && parsedInput.Password != null) password = parsedInput.Password;
+
+                username = username.Trim();
+                password = password.Trim();
+
+                var auth = await TvXtreamService.Shared.AuthenticateAsync(
+                    serverUrl, username, password, cts.Token, allowEmptyCredentials: allowEmptyCreds);
                 if (!auth.Success)
                 {
                     TvDiagLog.Write("xtream-connect", "Autenticación fallida", $"{serverUrl} | {auth.ErrorMessage ?? "unknown"}");
@@ -646,8 +668,10 @@ public static class TvStudioService
 
                 string normalizedServerUrl = TvXtreamService.NormalizeServerBaseUrl(serverUrl) ?? serverUrl.Trim().TrimEnd('/');
                 string cleanName = string.IsNullOrWhiteSpace(name) ? "Mi IPTV Xtream" : name.Trim();
+                bool isCredentialFree = allowEmptyCreds && (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password));
+                bool effectiveSaveCreds = saveCreds && (!string.IsNullOrEmpty(username) || !string.IsNullOrEmpty(password));
 
-                // Reutilizar el Id de conexión existente para el mismo servidor y usuario/nombre si ya existe
+                // Reutilizar el Id de conexión existente para el mismo servidor y tipo de acceso si ya existe
                 string? matchedConnId = null;
                 foreach (var existing in TvXtreamStore.Shared.GetSummaries())
                 {
@@ -656,7 +680,7 @@ public static class TvStudioService
                         continue;
 
                     var existingCreds = TvXtreamStore.Shared.GetCredentials(existing.Id);
-                    if (existingCreds != null && !string.IsNullOrWhiteSpace(existingCreds.Username))
+                    if (!isCredentialFree && !existing.AllowEmptyCredentials && existingCreds != null && !string.IsNullOrWhiteSpace(existingCreds.Username))
                     {
                         if (string.Equals(existingCreds.Username, username, StringComparison.Ordinal))
                         {
@@ -664,7 +688,15 @@ public static class TvStudioService
                             break;
                         }
                     }
-                    else if (string.Equals(existing.Name, cleanName, StringComparison.OrdinalIgnoreCase))
+                    else if (isCredentialFree && existing.AllowEmptyCredentials &&
+                             string.IsNullOrEmpty(existingCreds?.Username) &&
+                             string.IsNullOrEmpty(existingCreds?.Password))
+                    {
+                        matchedConnId = existing.Id;
+                        break;
+                    }
+                    else if (existing.AllowEmptyCredentials == isCredentialFree &&
+                             string.Equals(existing.Name, cleanName, StringComparison.OrdinalIgnoreCase))
                     {
                         matchedConnId = existing.Id;
                         break;
@@ -676,7 +708,9 @@ public static class TvStudioService
                 var channels = new List<TvChannel>();
                 try
                 {
-                    channels = await TvXtreamService.Shared.FetchLiveChannelsAsync(normalizedServerUrl, username, password, connId, cleanName, cts.Token);
+                    channels = await TvXtreamService.Shared.FetchLiveChannelsAsync(
+                        normalizedServerUrl, username, password, connId, cleanName, cts.Token,
+                        omitCredentialsQuery: auth.OmitCredentialsQuery);
                 }
                 catch (Exception ex)
                 {
@@ -693,7 +727,9 @@ public static class TvStudioService
                 {
                     try
                     {
-                        var movies = await TvXtreamService.Shared.FetchVodMoviesAsync(normalizedServerUrl, username, password, connId, cts.Token);
+                        var movies = await TvXtreamService.Shared.FetchVodMoviesAsync(
+                            normalizedServerUrl, username, password, connId, cts.Token,
+                            omitCredentialsQuery: auth.OmitCredentialsQuery);
                         vodCount = movies.Count;
                         if (movies.Count > 0) TvVodStore.Shared.ImportItems(movies);
                     }
@@ -704,7 +740,9 @@ public static class TvStudioService
 
                     try
                     {
-                        var series = await TvXtreamService.Shared.FetchSeriesAsync(normalizedServerUrl, username, password, connId, cts.Token);
+                        var series = await TvXtreamService.Shared.FetchSeriesAsync(
+                            normalizedServerUrl, username, password, connId, cts.Token,
+                            omitCredentialsQuery: auth.OmitCredentialsQuery);
                         seriesCount = series.Count;
                         if (series.Count > 0) TvVodStore.Shared.ImportItems(series);
                     }
@@ -714,7 +752,7 @@ public static class TvStudioService
                     }
                 }
 
-                TvDiagLog.Write("xtream-connect", $"Sincronizado {connId}", $"live={channels.Count} vod={vodCount} series={seriesCount} status={auth.UserInfo?.Status ?? "unknown"}");
+                TvDiagLog.Write("xtream-connect", $"Sincronizado {connId}", $"live={channels.Count} vod={vodCount} series={seriesCount} noCreds={allowEmptyCreds} status={auth.UserInfo?.Status ?? "unknown"}");
 
                 // 4. Guardar conexión en TvXtreamStore
                 var conn = new TvXtreamConnection
@@ -723,14 +761,16 @@ public static class TvStudioService
                     Name = cleanName,
                     ServerUrl = normalizedServerUrl,
                     AddedUtc = DateTime.UtcNow,
-                    SaveCredentials = saveCreds,
+                    SaveCredentials = effectiveSaveCreds,
+                    AllowEmptyCredentials = allowEmptyCreds,
+                    OmitCredentialsQuery = auth.OmitCredentialsQuery,
                     LiveCount = channels.Count,
                     VodCount = vodCount,
                     SeriesCount = seriesCount,
                     ServerStatus = auth.UserInfo?.Status,
                     ExpirationDate = auth.UserInfo?.ExpDate
                 };
-                TvXtreamStore.Shared.AddOrUpdateConnection(conn, username.Trim(), password.Trim());
+                TvXtreamStore.Shared.AddOrUpdateConnection(conn, username, password);
                 TvUserStateStore.Shared.ClearInternalXtreamDeadStreams();
                 TvStreamProxy.ClearProbeCache();
 
@@ -742,7 +782,8 @@ public static class TvStudioService
                     liveCount = channels.Count,
                     vodCount,
                     seriesCount,
-                    saveCredentials = saveCreds
+                    saveCredentials = effectiveSaveCreds,
+                    allowEmptyCredentials = allowEmptyCreds
                 });
                 return;
             }

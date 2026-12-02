@@ -1167,4 +1167,237 @@ public sealed class TvXtreamTests
             try { Directory.Delete(tempDir, true); } catch { }
         }
     }
+
+    // 43. Modo estándar sigue rechazando credenciales vacías si allowEmptyCredentials es false
+    [Fact]
+    public async Task AuthenticateAsync_StandardMode_RejectsEmptyCredentials()
+    {
+        using var handler = new MockHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var client = new HttpClient(handler);
+        var service = new TvXtreamService(injectedClient: client);
+
+        var res = await service.AuthenticateAsync("https://stream.ejemplo.invalid", "", "", CancellationToken.None, allowEmptyCredentials: false);
+        Assert.False(res.Success);
+        Assert.Contains("usuario y contraseña", res.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // 44. Modo sin credenciales conecta cuando player_api.php omite user_info o responde directo por action sin parámetros
+    [Fact]
+    public async Task AuthenticateAsync_AllowEmptyCredentials_SucceedsViaActionFallbackWithoutUserPassQuery()
+    {
+        var requestedUris = new List<string>();
+        using var handler = new MockHttpHandler(req =>
+        {
+            string u = req.RequestUri?.AbsoluteUri ?? "";
+            requestedUris.Add(u);
+            string q = req.RequestUri?.Query ?? "";
+
+            // Servidor abierto que responde 200 [] sin action y acepta action=get_live_categories sin username/password
+            if (!q.Contains("action=", StringComparison.OrdinalIgnoreCase))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("[]", Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (q == "?action=get_live_categories")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(@"[{""category_id"":""1"",""category_name"":""Abiertos""}]", Encoding.UTF8, "application/json")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        });
+
+        using var client = new HttpClient(handler);
+        var service = new TvXtreamService(injectedClient: client);
+
+        var res = await service.AuthenticateAsync("https://open.ejemplo.invalid:8080", "", "", CancellationToken.None, allowEmptyCredentials: true);
+
+        Assert.True(res.Success);
+        Assert.True(res.OmitCredentialsQuery);
+        Assert.Equal("Active", res.UserInfo?.Status);
+        Assert.Contains("https://open.ejemplo.invalid:8080/player_api.php?action=get_live_categories", requestedUris);
+    }
+
+    // 45. Modo sin credenciales prueba primero sin query y cae a ?username=&password= si el panel exige los parámetros vacíos
+    [Fact]
+    public async Task AuthenticateAsync_AllowEmptyCredentials_FallsBackToEmptyUsernamePasswordQueryWhenRequired()
+    {
+        using var handler = new MockHttpHandler(req =>
+        {
+            string q = req.RequestUri?.Query ?? "";
+            if (q == "?username=&password=")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(@"{
+                        ""user_info"": { ""username"": """", ""auth"": 1, ""status"": ""Active"" },
+                        ""server_info"": { ""url"": ""open2.ejemplo.invalid"", ""server_protocol"": ""https"" }
+                    }", Encoding.UTF8, "application/json")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        });
+
+        using var client = new HttpClient(handler);
+        var service = new TvXtreamService(injectedClient: client);
+
+        var res = await service.AuthenticateAsync("https://open2.ejemplo.invalid", "", "", CancellationToken.None, allowEmptyCredentials: true);
+
+        Assert.True(res.Success);
+        Assert.False(res.OmitCredentialsQuery);
+        Assert.Equal(1, res.UserInfo?.Auth);
+    }
+
+    // 46. FetchLiveChannelsAsync y FetchVodMoviesAsync respetan omitCredentialsQuery para servidores sin login
+    [Fact]
+    public async Task FetchCatalogs_WithOmitCredentialsQuery_BuildsUrlsWithoutUsernameOrPassword()
+    {
+        var seenQueries = new List<string>();
+        using var handler = new MockHttpHandler(req =>
+        {
+            string q = req.RequestUri?.Query ?? "";
+            seenQueries.Add(q);
+            if (q.Contains("action=get_live_streams"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(@"[{""num"":1,""name"":""Canal Libre"",""stream_id"":""77""}]", Encoding.UTF8, "application/json")
+                };
+            }
+            if (q.Contains("action=get_vod_streams"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(@"[{""stream_id"":""88"",""name"":""Cine Libre"",""container_extension"":""mp4""}]", Encoding.UTF8, "application/json")
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("[]", Encoding.UTF8, "application/json")
+            };
+        });
+
+        using var client = new HttpClient(handler);
+        var service = new TvXtreamService(injectedClient: client);
+
+        var channels = await service.FetchLiveChannelsAsync("https://open.ejemplo.invalid", "", "", "xc_free", "Abierto", CancellationToken.None, omitCredentialsQuery: true);
+        var movies = await service.FetchVodMoviesAsync("https://open.ejemplo.invalid", "", "", "xc_free", CancellationToken.None, omitCredentialsQuery: true);
+
+        Assert.Single(channels);
+        Assert.Single(movies);
+        Assert.All(seenQueries, q => Assert.DoesNotContain("username=", q, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("?action=get_live_streams", seenQueries);
+        Assert.Contains("?action=get_vod_streams", seenQueries);
+    }
+
+    // 47. TvXtreamStore persiste conexiones sin credenciales tras reinicio sin romper aislamiento DPAPI
+    [Fact]
+    public void TvXtreamStore_AllowEmptyCredentials_PersistsAcrossReloadWhileStandardUnrememberedExpires()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "LexTv_NoCreds_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var store = new TvXtreamStore(tempDir);
+            store.AddOrUpdateConnection(new TvXtreamConnection
+            {
+                Id = "xc_open_1",
+                Name = "Servidor Abierto",
+                ServerUrl = "https://open.ejemplo.invalid",
+                AllowEmptyCredentials = true,
+                OmitCredentialsQuery = true,
+                SaveCredentials = false
+            }, "", "");
+
+            store.AddOrUpdateConnection(new TvXtreamConnection
+            {
+                Id = "xc_ephemeral_auth",
+                Name = "No Guardado",
+                ServerUrl = "https://privado.ejemplo.invalid",
+                AllowEmptyCredentials = false,
+                SaveCredentials = false
+            }, "user1", "pass1");
+
+            // Simular reinicio limpiando caché en memoria
+            store.ReleaseMemoryCache();
+
+            var openCreds = store.GetCredentials("xc_open_1");
+            Assert.NotNull(openCreds);
+            Assert.Equal("", openCreds!.Username);
+            Assert.Equal("", openCreds.Password);
+            Assert.True(openCreds.OmitCredentialsQuery);
+
+            var expiredCreds = store.GetCredentials("xc_ephemeral_auth");
+            Assert.Null(expiredCreds);
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
+
+    // 48. Streams sin credenciales generan rutas limpias sin barras vacías (///)
+    [Fact]
+    public void ResolveUpstreamStreams_CredentialFreeConnection_AvoidsEmptyCredentialSegments()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "LexTv_FreeRoutes_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var store = new TvXtreamStore(tempDir);
+            store.AddOrUpdateConnection(new TvXtreamConnection
+            {
+                Id = "xc_open_play",
+                Name = "Play Abierto",
+                ServerUrl = "https://stream.ejemplo.invalid",
+                AllowEmptyCredentials = true,
+                OmitCredentialsQuery = true,
+                SaveCredentials = false
+            }, "", "");
+
+            var single = TvXtreamService.ResolveUpstreamStreamUrl(store, "xc_open_play", "live", "42", "ts");
+            Assert.True(single.Success);
+            Assert.Equal("https://stream.ejemplo.invalid/live/42.ts", single.UpstreamUrl);
+
+            var liveCand = TvXtreamService.ResolveUpstreamStreamCandidates(store, "https://tv.lex.local/api/xtream/live?conn=xc_open_play&id=42");
+            Assert.True(liveCand.Success);
+            Assert.Contains("https://stream.ejemplo.invalid/live/42.ts", liveCand.Candidates);
+            Assert.Contains("https://stream.ejemplo.invalid/live/42.m3u8", liveCand.Candidates);
+            Assert.Contains("https://stream.ejemplo.invalid/42.ts", liveCand.Candidates);
+            Assert.All(liveCand.Candidates, c => Assert.DoesNotContain("///", c, StringComparison.Ordinal));
+
+            var vodCand = TvXtreamService.ResolveUpstreamStreamCandidates(store, "https://tv.lex.local/api/xtream/vod?conn=xc_open_play&id=99&ext=mp4");
+            Assert.True(vodCand.Success);
+            Assert.Contains("https://stream.ejemplo.invalid/movie/99.mp4", vodCand.Candidates);
+            Assert.Contains("https://stream.ejemplo.invalid/99.mp4", vodCand.Candidates);
+            Assert.All(vodCand.Candidates, c => Assert.DoesNotContain("///", c, StringComparison.Ordinal));
+
+            string? vodInfo = TvXtreamService.ParseVodInfoStreamUrl(@"{""movie_data"":{""container_extension"":""mkv""}}", "https://stream.ejemplo.invalid", "", "", "99");
+            Assert.Equal("https://stream.ejemplo.invalid/movie/99.mkv", vodInfo);
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
+
+    // 49. ParseServerInput y NormalizeServerBaseUrl limpian player_api.php / get.php y extraen credenciales de query
+    [Fact]
+    public void ParseServerInput_ExtractsCredentialsAndNormalizesEndpointUrls()
+    {
+        Assert.Equal("https://host.ejemplo.invalid:8080", TvXtreamService.NormalizeServerBaseUrl("https://host.ejemplo.invalid:8080/player_api.php"));
+        Assert.Equal("https://host.ejemplo.invalid:8080/portal", TvXtreamService.NormalizeServerBaseUrl("https://host.ejemplo.invalid:8080/portal/get.php?type=m3u_plus"));
+
+        var parsed = TvXtreamService.ParseServerInput("http://panel.ejemplo.invalid:8000/get.php?username=demoUser&password=demoPass&type=m3u_plus");
+        Assert.Equal("http://panel.ejemplo.invalid:8000", parsed.BaseUrl);
+        Assert.Equal("demoUser", parsed.Username);
+        Assert.Equal("demoPass", parsed.Password);
+        Assert.True(parsed.IsGetPhpPlaylistLink);
+    }
 }

@@ -38,7 +38,7 @@
     <section class="hero">
       <h1>Lex Media — Conexión Xtream Codes</h1>
       <p>
-        Conecta tu servidor IPTV personal mediante credenciales Xtream Codes. Los canales en vivo se sincronizan en TV en vivo y el catálogo de películas y series en Cine VOD.
+        Conecta tu servidor IPTV compatible con Xtream Codes (con usuario y contraseña o sin credenciales en servidores abiertos por IP/ruta). Los canales en vivo se sincronizan en TV en vivo y el catálogo de películas y series en Cine VOD.
       </p>
     </section>
 
@@ -49,7 +49,7 @@
           <span class="card-icon">⚡</span>
           <div>
             <h2>Conectar Nuevo Servidor</h2>
-            <p class="muted">Ingresa los datos de tu proveedor personal</p>
+            <p class="muted">Ingresa la URL del servidor (y credenciales si tu proveedor las exige)</p>
           </div>
         </div>
 
@@ -63,16 +63,22 @@
             <span>URL del servidor</span>
             <input id="xcServerInput" class="ctrl" type="url" required placeholder="https://tu-servidor.com:8080" />
           </label>
+          <div id="xcUrlHint" class="xc-url-hint hidden"></div>
 
           <div id="xcHttpAlert" class="alert-warning hidden">
-            ⚠️ El servidor especificado utiliza HTTP no cifrado. Las credenciales se transmitirían sin cifrar en la red.
+            ⚠️ El servidor especificado utiliza HTTP no cifrado. Los datos enviados viajarían sin cifrar en la red.
             <label class="legal-check-row mt-8">
               <input type="checkbox" id="chkConfirmHttp" />
               <span>Acepto conectar por HTTP sin cifrar bajo mi responsabilidad.</span>
             </label>
           </div>
 
-          <div class="grid-2col">
+          <label class="legal-check-row">
+            <input type="checkbox" id="chkXcNoAuth" />
+            <span>Este servidor no requiere usuario ni contraseña (acceso directo / sin credenciales)</span>
+          </label>
+
+          <div id="xcCredsGrid" class="grid-2col">
             <label class="field">
               <span>Usuario</span>
               <input id="xcUserInput" class="ctrl" type="text" required placeholder="usuario" autocomplete="off" />
@@ -83,9 +89,9 @@
             </label>
           </div>
 
-          <label class="legal-check-row">
+          <label class="legal-check-row" id="xcSaveCredsRow">
             <input type="checkbox" id="chkXcSaveCreds" checked />
-            <span>Recordar credenciales protegidas en este equipo (Windows DPAPI)</span>
+            <span id="xcSaveCredsLabel">Recordar credenciales protegidas en este equipo (Windows DPAPI)</span>
           </label>
 
           <label class="legal-check-row">

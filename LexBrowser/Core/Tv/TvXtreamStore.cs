@@ -45,6 +45,7 @@ public sealed class TvXtreamStore
                 ServerUrl = c.ServerUrl,
                 AddedUtc = c.AddedUtc,
                 SaveCredentials = c.SaveCredentials,
+                AllowEmptyCredentials = c.AllowEmptyCredentials,
                 LiveCount = c.LiveCount,
                 VodCount = c.VodCount,
                 SeriesCount = c.SeriesCount,
@@ -70,11 +71,15 @@ public sealed class TvXtreamStore
         if (string.IsNullOrWhiteSpace(conn.Id))
             conn.Id = "xc_" + Guid.NewGuid().ToString("N")[..10];
 
+        string cleanUser = (username ?? "").Trim();
+        string cleanPass = (password ?? "").Trim();
+        bool hasBothCreds = !string.IsNullOrEmpty(cleanUser) && !string.IsNullOrEmpty(cleanPass);
+
         // Manejo de credenciales según la preferencia explícita del usuario
-        if (conn.SaveCredentials && !string.IsNullOrEmpty(username) && !string.IsNullOrEmpty(password))
+        if (conn.SaveCredentials && (hasBothCreds || (conn.AllowEmptyCredentials && (!string.IsNullOrEmpty(cleanUser) || !string.IsNullOrEmpty(cleanPass)))))
         {
-            conn.ProtectedUsername = TvXtreamSecurity.Protect(username);
-            conn.ProtectedPassword = TvXtreamSecurity.Protect(password);
+            conn.ProtectedUsername = !string.IsNullOrEmpty(cleanUser) ? TvXtreamSecurity.Protect(cleanUser) : null;
+            conn.ProtectedPassword = !string.IsNullOrEmpty(cleanPass) ? TvXtreamSecurity.Protect(cleanPass) : null;
         }
         else
         {
@@ -85,8 +90,9 @@ public sealed class TvXtreamStore
         // Mantener siempre en memoria durante la sesión activa
         _sessionCreds[conn.Id] = new TvXtreamCredentials
         {
-            Username = username ?? "",
-            Password = password ?? ""
+            Username = cleanUser,
+            Password = cleanPass,
+            OmitCredentialsQuery = conn.OmitCredentialsQuery
         };
 
         lock (_lock)
@@ -127,22 +133,36 @@ public sealed class TvXtreamStore
     {
         if (string.IsNullOrWhiteSpace(connId)) return null;
         string cleanId = connId.Trim();
+        var conn = GetConnection(cleanId);
 
         // 1. Revisar memoria de sesión
-        if (_sessionCreds.TryGetValue(cleanId, out var creds) && !string.IsNullOrEmpty(creds.Username))
-            return creds;
+        if (_sessionCreds.TryGetValue(cleanId, out var creds))
+        {
+            if ((!string.IsNullOrEmpty(creds.Username) && !string.IsNullOrEmpty(creds.Password)) ||
+                conn?.AllowEmptyCredentials == true)
+            {
+                return creds;
+            }
+        }
+
+        if (conn == null)
+            return null;
 
         // 2. Si no está en memoria, intentar descifrar con DPAPI
-        var conn = GetConnection(cleanId);
-        if (conn != null && conn.SaveCredentials &&
-            !string.IsNullOrEmpty(conn.ProtectedUsername) &&
-            !string.IsNullOrEmpty(conn.ProtectedPassword))
+        if (conn.SaveCredentials &&
+            ((!string.IsNullOrEmpty(conn.ProtectedUsername) && !string.IsNullOrEmpty(conn.ProtectedPassword)) ||
+             (conn.AllowEmptyCredentials && (!string.IsNullOrEmpty(conn.ProtectedUsername) || !string.IsNullOrEmpty(conn.ProtectedPassword)))))
         {
             try
             {
-                string u = TvXtreamSecurity.Unprotect(conn.ProtectedUsername);
-                string p = TvXtreamSecurity.Unprotect(conn.ProtectedPassword);
-                var loaded = new TvXtreamCredentials { Username = u, Password = p };
+                string u = !string.IsNullOrEmpty(conn.ProtectedUsername) ? TvXtreamSecurity.Unprotect(conn.ProtectedUsername) : "";
+                string p = !string.IsNullOrEmpty(conn.ProtectedPassword) ? TvXtreamSecurity.Unprotect(conn.ProtectedPassword) : "";
+                var loaded = new TvXtreamCredentials
+                {
+                    Username = u,
+                    Password = p,
+                    OmitCredentialsQuery = conn.OmitCredentialsQuery
+                };
                 _sessionCreds[cleanId] = loaded;
                 return loaded;
             }
@@ -150,6 +170,21 @@ public sealed class TvXtreamStore
             {
                 return null;
             }
+        }
+
+        // 3. Conexión explícitamente configurada sin credenciales (acceso directo / IP): válida tras reiniciar
+        if (conn.AllowEmptyCredentials &&
+            string.IsNullOrEmpty(conn.ProtectedUsername) &&
+            string.IsNullOrEmpty(conn.ProtectedPassword))
+        {
+            var emptyCreds = new TvXtreamCredentials
+            {
+                Username = "",
+                Password = "",
+                OmitCredentialsQuery = conn.OmitCredentialsQuery
+            };
+            _sessionCreds[cleanId] = emptyCreds;
+            return emptyCreds;
         }
 
         return null;

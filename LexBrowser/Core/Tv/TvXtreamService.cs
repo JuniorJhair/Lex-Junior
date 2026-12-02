@@ -60,8 +60,9 @@ public sealed class TvXtreamService : IDisposable
     }
 
     /// <summary>
-    /// Normaliza la URL base del servidor Xtream añadiendo http:// si falta el esquema
-    /// y eliminando barras finales, query o fragmentos sin alterar el puerto explícito.
+    /// Normaliza la URL base del servidor Xtream añadiendo http:// si falta el esquema,
+    /// eliminando barras finales, query, fragmentos o rutas API conocidas (/player_api.php, /get.php)
+    /// sin alterar el puerto explícito.
     /// </summary>
     public static string? NormalizeServerBaseUrl(string? serverUrl)
     {
@@ -73,8 +74,85 @@ public sealed class TvXtreamService : IDisposable
         if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return null;
 
         int qIdx = trimmed.IndexOfAny(['?', '#']);
-        string withoutQuery = qIdx >= 0 ? trimmed[..qIdx] : trimmed;
-        return withoutQuery.TrimEnd('/');
+        string withoutQuery = (qIdx >= 0 ? trimmed[..qIdx] : trimmed).TrimEnd('/');
+        foreach (string suffix in new[] { "/player_api.php", "/panel_api.php", "/get.php" })
+        {
+            if (withoutQuery.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                withoutQuery = withoutQuery[..^suffix.Length].TrimEnd('/');
+                break;
+            }
+        }
+        return withoutQuery;
+    }
+
+    /// <summary>
+    /// Analiza una URL pegada por el usuario (p. ej. enlace get.php o player_api.php completo)
+    /// separando la URL base y, si vienen en la query, usuario y contraseña.
+    /// </summary>
+    public static (string BaseUrl, string? Username, string? Password, bool IsGetPhpPlaylistLink) ParseServerInput(string? rawInput)
+    {
+        string raw = (rawInput ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(raw))
+            return ("", null, null, false);
+
+        string withScheme = raw.Contains("://", StringComparison.Ordinal) ? raw : "http://" + raw;
+        if (!Uri.TryCreate(withScheme, UriKind.Absolute, out var uri))
+            return (raw, null, null, false);
+
+        bool isGetPhp = uri.AbsolutePath.EndsWith("/get.php", StringComparison.OrdinalIgnoreCase);
+        var query = HttpUtility.ParseQueryString(uri.Query);
+        string? user = query["username"] ?? query["user"] ?? query["u"];
+        string? pass = query["password"] ?? query["pass"] ?? query["p"];
+
+        string normalizedBase = NormalizeServerBaseUrl(withScheme) ?? uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+        return (
+            normalizedBase,
+            string.IsNullOrWhiteSpace(user) ? null : user.Trim(),
+            string.IsNullOrWhiteSpace(pass) ? null : pass.Trim(),
+            isGetPhp
+        );
+    }
+
+    /// <summary>
+    /// Construye de forma uniforme la URL de player_api.php respetando conexiones sin credenciales
+    /// (omitiendo parámetros o enviándolos vacíos según requiera el servidor).
+    /// </summary>
+    public static string BuildPlayerApiUrl(
+        string cleanBase,
+        string? username,
+        string? password,
+        string? action = null,
+        bool omitCredentialsQuery = false,
+        params (string Key, string Value)[] extraParams)
+    {
+        string cleanUser = (username ?? "").Trim();
+        string cleanPass = (password ?? "").Trim();
+        bool hasAnyCred = !string.IsNullOrEmpty(cleanUser) || !string.IsNullOrEmpty(cleanPass);
+
+        var parts = new List<string>(4);
+        if (!omitCredentialsQuery || hasAnyCred)
+        {
+            parts.Add($"username={Uri.EscapeDataString(cleanUser)}");
+            parts.Add($"password={Uri.EscapeDataString(cleanPass)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(action))
+        {
+            parts.Add($"action={Uri.EscapeDataString(action.Trim())}");
+        }
+
+        foreach (var (key, value) in extraParams)
+        {
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                parts.Add($"{Uri.EscapeDataString(key.Trim())}={Uri.EscapeDataString(value ?? "")}");
+            }
+        }
+
+        return parts.Count == 0
+            ? $"{cleanBase}/player_api.php"
+            : $"{cleanBase}/player_api.php?{string.Join("&", parts)}";
     }
 
     private async Task<(HttpResponseMessage Response, Uri FinalUri)> SendApiGetAsync(Uri targetUri, CancellationToken ct)
@@ -214,13 +292,25 @@ public sealed class TvXtreamService : IDisposable
     }
 
     /// <summary>
-    /// Autentica con el servidor Xtream Codes.
-    /// 1. Intenta la solicitud tradicional mediante /player_api.php?username={u}&password={p} sin acción.
-    /// 2. Si responde HTTP 400 específicamente con 'Action not found', ejecuta la operación de compatibilidad
-    ///    consultando get_live_categories (o get_vod_categories) para paneles que exigen action obligatoria.
-    /// Redacta credenciales de cualquier excepción para evitar filtraciones en logs o UI.
+    /// Autentica con el servidor Xtream Codes (sobrecarga estándar con usuario y contraseña obligatorios).
     /// </summary>
-    public async Task<TvXtreamAuthResult> AuthenticateAsync(string serverUrl, string username, string password, CancellationToken ct)
+    public Task<TvXtreamAuthResult> AuthenticateAsync(string serverUrl, string username, string password, CancellationToken ct)
+        => AuthenticateAsync(serverUrl, username, password, ct, allowEmptyCredentials: false);
+
+    /// <summary>
+    /// Autentica con el servidor Xtream Codes.
+    /// 1. Intenta la solicitud tradicional mediante /player_api.php sin acción.
+    /// 2. Si responde HTTP 400 con 'Action not found' (o en modo sin credenciales si omite user_info),
+    ///    ejecuta la operación de compatibilidad consultando get_live_categories / get_vod_categories.
+    /// 3. Si <paramref name="allowEmptyCredentials"/> está activo y no hay usuario/contraseña, prueba
+    ///    primero sin parámetros de credenciales y como respaldo con username=&amp;password=.
+    /// </summary>
+    public async Task<TvXtreamAuthResult> AuthenticateAsync(
+        string serverUrl,
+        string username,
+        string password,
+        CancellationToken ct,
+        bool allowEmptyCredentials)
     {
         var val = ValidateServerUrl(serverUrl);
         if (!val.IsValid || val.Uri == null)
@@ -232,7 +322,10 @@ public sealed class TvXtreamService : IDisposable
             };
         }
 
-        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+        string cleanUser = (username ?? "").Trim();
+        string cleanPass = (password ?? "").Trim();
+
+        if (!allowEmptyCredentials && (string.IsNullOrWhiteSpace(cleanUser) || string.IsNullOrWhiteSpace(cleanPass)))
         {
             return new TvXtreamAuthResult
             {
@@ -242,7 +335,35 @@ public sealed class TvXtreamService : IDisposable
         }
 
         string cleanBase = NormalizeServerBaseUrl(val.Uri.AbsoluteUri) ?? val.Uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
-        string targetUrl = $"{cleanBase}/player_api.php?username={Uri.EscapeDataString(username.Trim())}&password={Uri.EscapeDataString(password.Trim())}";
+        bool isNoCreds = string.IsNullOrEmpty(cleanUser) && string.IsNullOrEmpty(cleanPass);
+
+        if (allowEmptyCredentials && isNoCreds)
+        {
+            var (withoutQueryRes, isNetworkFailure) = await TryAuthenticateSingleModeAsync(
+                cleanBase, cleanUser, cleanPass, val.IsHttpWarning, allowEmptyCredentials: true, omitCredentialsQuery: true, ct).ConfigureAwait(false);
+            if (withoutQueryRes.Success || isNetworkFailure)
+                return withoutQueryRes;
+
+            var (withEmptyParamsRes, _) = await TryAuthenticateSingleModeAsync(
+                cleanBase, cleanUser, cleanPass, val.IsHttpWarning, allowEmptyCredentials: true, omitCredentialsQuery: false, ct).ConfigureAwait(false);
+            return withEmptyParamsRes.Success ? withEmptyParamsRes : withoutQueryRes;
+        }
+
+        var (res, _) = await TryAuthenticateSingleModeAsync(
+            cleanBase, cleanUser, cleanPass, val.IsHttpWarning, allowEmptyCredentials, omitCredentialsQuery: false, ct).ConfigureAwait(false);
+        return res;
+    }
+
+    private async Task<(TvXtreamAuthResult Result, bool IsNetworkFailure)> TryAuthenticateSingleModeAsync(
+        string cleanBase,
+        string cleanUser,
+        string cleanPass,
+        bool isHttpWarning,
+        bool allowEmptyCredentials,
+        bool omitCredentialsQuery,
+        CancellationToken ct)
+    {
+        string targetUrl = BuildPlayerApiUrl(cleanBase, cleanUser, cleanPass, action: null, omitCredentialsQuery);
 
         try
         {
@@ -253,10 +374,31 @@ public sealed class TvXtreamService : IDisposable
                 if (response.IsSuccessStatusCode)
                 {
                     string json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                    return ParseAuthResponse(json, val.IsHttpWarning, username, password);
+                    var parsed = ParseAuthResponse(json, isHttpWarning, cleanUser, cleanPass);
+                    if (parsed.Success)
+                    {
+                        parsed.OmitCredentialsQuery = omitCredentialsQuery;
+                        return (parsed, false);
+                    }
+
+                    // Si sin parámetro action devolvió categorías no vacías directamente, aceptar; si devolvió [] u otro JSON, verificar con action
+                    if (allowEmptyCredentials)
+                    {
+                        if (IsValidCategoriesResponse(json, out bool isEmpty) && !isEmpty)
+                        {
+                            return (CreateActionAuthResult(cleanBase, cleanUser, isHttpWarning, omitCredentialsQuery), false);
+                        }
+
+                        var actionFallback = await AuthenticateWithActionFallbackAsync(
+                            cleanBase, cleanUser, cleanPass, isHttpWarning, omitCredentialsQuery, ct).ConfigureAwait(false);
+                        if (actionFallback.Success)
+                            return (actionFallback, false);
+                    }
+
+                    return (parsed, false);
                 }
 
-                // Flujo 2: Servidor que exige action obligatoria (HTTP 400 con "Action not found")
+                // Flujo 2: Servidor que exige action obligatoria (HTTP 400 con "Action not found", o en modo sin clave)
                 if (response.StatusCode == HttpStatusCode.BadRequest)
                 {
                     string errBody = "";
@@ -266,69 +408,82 @@ public sealed class TvXtreamService : IDisposable
                     }
                     catch { }
 
-                    if (IsActionNotFoundError(errBody))
+                    if (IsActionNotFoundError(errBody) || allowEmptyCredentials)
                     {
-                        return await AuthenticateWithActionFallbackAsync(cleanBase, username, password, val.IsHttpWarning, ct).ConfigureAwait(false);
+                        var fallback = await AuthenticateWithActionFallbackAsync(
+                            cleanBase, cleanUser, cleanPass, isHttpWarning, omitCredentialsQuery, ct).ConfigureAwait(false);
+                        return (fallback, false);
                     }
 
-                    return new TvXtreamAuthResult
+                    return (new TvXtreamAuthResult
                     {
                         Success = false,
                         ErrorMessage = "El servidor rechazó la solicitud (código 400 Bad Request)."
-                    };
+                    }, false);
+                }
+
+                if (allowEmptyCredentials &&
+                    (response.StatusCode == HttpStatusCode.Unauthorized ||
+                     response.StatusCode == HttpStatusCode.Forbidden ||
+                     response.StatusCode == HttpStatusCode.NotFound))
+                {
+                    var fallback = await AuthenticateWithActionFallbackAsync(
+                        cleanBase, cleanUser, cleanPass, isHttpWarning, omitCredentialsQuery, ct).ConfigureAwait(false);
+                    if (fallback.Success)
+                        return (fallback, false);
                 }
 
                 // Otros códigos HTTP claramente diferenciados
                 if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
                 {
-                    return new TvXtreamAuthResult
+                    return (new TvXtreamAuthResult
                     {
                         Success = false,
                         ErrorMessage = $"Autenticación rechazada por el servidor: credenciales inválidas (código {(int)response.StatusCode})."
-                    };
+                    }, false);
                 }
 
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {
-                    return new TvXtreamAuthResult
+                    return (new TvXtreamAuthResult
                     {
                         Success = false,
                         ErrorMessage = "El servidor no encontró el endpoint solicitado (código 404). Verifica que la URL del servidor sea correcta."
-                    };
+                    }, false);
                 }
 
-                return new TvXtreamAuthResult
+                return (new TvXtreamAuthResult
                 {
                     Success = false,
                     ErrorMessage = $"El servidor respondió con código {(int)response.StatusCode} {response.ReasonPhrase}."
-                };
+                }, false);
             }
         }
         catch (Exception ex)
         {
-            string redacted = TvXtreamSecurity.Redact(ex.Message, username, password);
+            string redacted = TvXtreamSecurity.Redact(ex.Message, cleanUser, cleanPass);
             if (ex is TimeoutException or TaskCanceledException)
             {
-                return new TvXtreamAuthResult
+                return (new TvXtreamAuthResult
                 {
                     Success = false,
                     ErrorMessage = "Tiempo de espera agotado al conectar con el servidor Xtream."
-                };
+                }, true);
             }
             if (ex is SocketException or HttpRequestException)
             {
-                return new TvXtreamAuthResult
+                return (new TvXtreamAuthResult
                 {
                     Success = false,
                     ErrorMessage = $"No se pudo conectar con el servidor Xtream ({redacted})."
-                };
+                }, true);
             }
 
-            return new TvXtreamAuthResult
+            return (new TvXtreamAuthResult
             {
                 Success = false,
                 ErrorMessage = $"Error al conectar con el servidor: {redacted}"
-            };
+            }, true);
         }
     }
 
@@ -341,10 +496,11 @@ public sealed class TvXtreamService : IDisposable
         string username,
         string password,
         bool isHttpWarning,
+        bool omitCredentialsQuery,
         CancellationToken ct)
     {
         // 1. Probar con get_live_categories
-        string liveCatUrl = $"{cleanBase}/player_api.php?username={Uri.EscapeDataString(username.Trim())}&password={Uri.EscapeDataString(password.Trim())}&action=get_live_categories";
+        string liveCatUrl = BuildPlayerApiUrl(cleanBase, username, password, "get_live_categories", omitCredentialsQuery);
 
         try
         {
@@ -356,7 +512,7 @@ public sealed class TvXtreamService : IDisposable
                     string json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                     if (IsValidCategoriesResponse(json, out _))
                     {
-                        return CreateActionAuthResult(cleanBase, username, isHttpWarning);
+                        return CreateActionAuthResult(cleanBase, username, isHttpWarning, omitCredentialsQuery);
                     }
                 }
                 else if (resp.StatusCode == HttpStatusCode.NotFound || resp.StatusCode == HttpStatusCode.Unauthorized || resp.StatusCode == HttpStatusCode.Forbidden)
@@ -382,7 +538,7 @@ public sealed class TvXtreamService : IDisposable
         }
 
         // 2. Si get_live_categories no devolvió categorías válidas, intentar con get_vod_categories
-        string vodCatUrl = $"{cleanBase}/player_api.php?username={Uri.EscapeDataString(username.Trim())}&password={Uri.EscapeDataString(password.Trim())}&action=get_vod_categories";
+        string vodCatUrl = BuildPlayerApiUrl(cleanBase, username, password, "get_vod_categories", omitCredentialsQuery);
 
         try
         {
@@ -394,7 +550,7 @@ public sealed class TvXtreamService : IDisposable
                     string json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                     if (IsValidCategoriesResponse(json, out _))
                     {
-                        return CreateActionAuthResult(cleanBase, username, isHttpWarning);
+                        return CreateActionAuthResult(cleanBase, username, isHttpWarning, omitCredentialsQuery);
                     }
 
                     return new TvXtreamAuthResult
@@ -432,14 +588,15 @@ public sealed class TvXtreamService : IDisposable
         };
     }
 
-    private static TvXtreamAuthResult CreateActionAuthResult(string cleanBase, string username, bool isHttpWarning)
+    private static TvXtreamAuthResult CreateActionAuthResult(string cleanBase, string username, bool isHttpWarning, bool omitCredentialsQuery)
     {
         return new TvXtreamAuthResult
         {
             Success = true,
+            OmitCredentialsQuery = omitCredentialsQuery,
             UserInfo = new TvXtreamUserInfo
             {
-                Username = username.Trim(),
+                Username = (username ?? "").Trim(),
                 Status = "Active",
                 Auth = 1,
                 ExpDate = null
@@ -547,11 +704,11 @@ public sealed class TvXtreamService : IDisposable
     /// Obtiene canales de televisión en vivo organizados por categorías.
     /// Las URLs devueltas apuntan al proxy virtual interno de Lex TV (sin exponer credenciales).
     /// </summary>
-    public async Task<List<TvChannel>> FetchLiveChannelsAsync(string serverUrl, string username, string password, string connId, string connName, CancellationToken ct)
+    public async Task<List<TvChannel>> FetchLiveChannelsAsync(string serverUrl, string username, string password, string connId, string connName, CancellationToken ct, bool omitCredentialsQuery = false)
     {
         string cleanBase = NormalizeServerBaseUrl(serverUrl) ?? serverUrl.Trim().TrimEnd('/');
-        var categories = await FetchCategoriesAsync(cleanBase, username, password, "get_live_categories", ct).ConfigureAwait(false);
-        string url = $"{cleanBase}/player_api.php?username={Uri.EscapeDataString(username)}&password={Uri.EscapeDataString(password)}&action=get_live_streams";
+        var categories = await FetchCategoriesAsync(cleanBase, username, password, "get_live_categories", ct, omitCredentialsQuery).ConfigureAwait(false);
+        string url = BuildPlayerApiUrl(cleanBase, username, password, "get_live_streams", omitCredentialsQuery);
 
         string json;
         try
@@ -793,11 +950,11 @@ public sealed class TvXtreamService : IDisposable
     /// Obtiene películas VOD organizadas por categorías.
     /// Las URLs devueltas apuntan al proxy virtual interno de Lex TV (sin exponer credenciales).
     /// </summary>
-    public async Task<List<TvVodItem>> FetchVodMoviesAsync(string serverUrl, string username, string password, string connId, CancellationToken ct)
+    public async Task<List<TvVodItem>> FetchVodMoviesAsync(string serverUrl, string username, string password, string connId, CancellationToken ct, bool omitCredentialsQuery = false)
     {
         string cleanBase = NormalizeServerBaseUrl(serverUrl) ?? serverUrl.Trim().TrimEnd('/');
-        var categories = await FetchCategoriesAsync(cleanBase, username, password, "get_vod_categories", ct).ConfigureAwait(false);
-        string url = $"{cleanBase}/player_api.php?username={Uri.EscapeDataString(username)}&password={Uri.EscapeDataString(password)}&action=get_vod_streams";
+        var categories = await FetchCategoriesAsync(cleanBase, username, password, "get_vod_categories", ct, omitCredentialsQuery).ConfigureAwait(false);
+        string url = BuildPlayerApiUrl(cleanBase, username, password, "get_vod_streams", omitCredentialsQuery);
 
         string json;
         try
@@ -868,11 +1025,11 @@ public sealed class TvXtreamService : IDisposable
     /// Obtiene series y sus episodios cuando el servidor Xtream las ofrece.
     /// Si el servidor no soporta series, retorna lista vacía sin provocar error.
     /// </summary>
-    public async Task<List<TvVodItem>> FetchSeriesAsync(string serverUrl, string username, string password, string connId, CancellationToken ct)
+    public async Task<List<TvVodItem>> FetchSeriesAsync(string serverUrl, string username, string password, string connId, CancellationToken ct, bool omitCredentialsQuery = false)
     {
         string cleanBase = NormalizeServerBaseUrl(serverUrl) ?? serverUrl.Trim().TrimEnd('/');
-        var categories = await FetchCategoriesAsync(cleanBase, username, password, "get_series_categories", ct).ConfigureAwait(false);
-        string url = $"{cleanBase}/player_api.php?username={Uri.EscapeDataString(username)}&password={Uri.EscapeDataString(password)}&action=get_series";
+        var categories = await FetchCategoriesAsync(cleanBase, username, password, "get_series_categories", ct, omitCredentialsQuery).ConfigureAwait(false);
+        string url = BuildPlayerApiUrl(cleanBase, username, password, "get_series", omitCredentialsQuery);
 
         string json;
         try
@@ -900,7 +1057,7 @@ public sealed class TvXtreamService : IDisposable
             try
             {
                 if (ct.IsCancellationRequested) return new List<TvVodItem>();
-                string infoUrl = $"{cleanBase}/player_api.php?username={Uri.EscapeDataString(username)}&password={Uri.EscapeDataString(password)}&action=get_series_info&series_id={Uri.EscapeDataString(s.SeriesId)}";
+                string infoUrl = BuildPlayerApiUrl(cleanBase, username, password, "get_series_info", omitCredentialsQuery, ("series_id", s.SeriesId));
                 var (infoResp, _) = await SendApiGetAsync(new Uri(infoUrl), ct).ConfigureAwait(false);
                 using (infoResp)
                 {
@@ -1057,11 +1214,11 @@ public sealed class TvXtreamService : IDisposable
         return list;
     }
 
-    private async Task<Dictionary<string, string>> FetchCategoriesAsync(string serverUrl, string username, string password, string action, CancellationToken ct)
+    private async Task<Dictionary<string, string>> FetchCategoriesAsync(string serverUrl, string username, string password, string action, CancellationToken ct, bool omitCredentialsQuery = false)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string cleanBase = NormalizeServerBaseUrl(serverUrl) ?? serverUrl.Trim().TrimEnd('/');
-        string url = $"{cleanBase}/player_api.php?username={Uri.EscapeDataString(username)}&password={Uri.EscapeDataString(password)}&action={action}";
+        string url = BuildPlayerApiUrl(cleanBase, username, password, action, omitCredentialsQuery);
 
         try
         {
@@ -1089,10 +1246,41 @@ public sealed class TvXtreamService : IDisposable
         return map;
     }
 
+    private static bool HasAuthorizedCredentials(TvXtreamConnection conn, TvXtreamCredentials? creds)
+    {
+        if (creds == null) return false;
+        if (!string.IsNullOrWhiteSpace(creds.Username) && !string.IsNullOrWhiteSpace(creds.Password))
+            return true;
+        return conn.AllowEmptyCredentials;
+    }
+
+    private static string BuildCredentialStreamPath(
+        string serverBase,
+        string typeSegment,
+        string username,
+        string password,
+        string streamIdWithExt)
+    {
+        bool hasUser = !string.IsNullOrWhiteSpace(username);
+        bool hasPass = !string.IsNullOrWhiteSpace(password);
+        string cleanPrefix = string.IsNullOrEmpty(typeSegment) ? "" : $"/{typeSegment}";
+
+        if (hasUser && hasPass)
+        {
+            return $"{serverBase}{cleanPrefix}/{Uri.EscapeDataString(username)}/{Uri.EscapeDataString(password)}/{streamIdWithExt}";
+        }
+        if (hasUser || hasPass)
+        {
+            string singleToken = Uri.EscapeDataString(hasUser ? username : password);
+            return $"{serverBase}{cleanPrefix}/{singleToken}/{streamIdWithExt}";
+        }
+        return $"{serverBase}{cleanPrefix}/{streamIdWithExt}";
+    }
+
     /// <summary>
     /// Resuelve de forma segura y en memoria la URL real upstream de reproducción
-    /// combinando credenciales descifradas por DPAPI y validando contra TvUrlGuard.
-    /// Nunca expone las credenciales a la interfaz web ni a registros.
+    /// combinando credenciales descifradas por DPAPI (o acceso directo sin clave cuando fue configurado así)
+    /// y validando contra TvUrlGuard. Nunca expone credenciales a la interfaz web ni a registros.
     /// </summary>
     public static (bool Success, string? UpstreamUrl, string? Error) ResolveUpstreamStreamUrl(
         TvXtreamStore store,
@@ -1109,7 +1297,7 @@ public sealed class TvXtreamService : IDisposable
             return (false, null, "Conexión Xtream no encontrada.");
 
         var creds = store.GetCredentials(connId);
-        if (creds == null || string.IsNullOrWhiteSpace(creds.Username) || string.IsNullOrWhiteSpace(creds.Password))
+        if (!HasAuthorizedCredentials(conn, creds) || creds == null)
             return (false, null, "Credenciales no disponibles para esta conexión (sesión expirada o no guardadas).");
 
         string? serverBase = NormalizeServerBaseUrl(conn.ServerUrl);
@@ -1127,22 +1315,14 @@ public sealed class TvXtreamService : IDisposable
                 ext = "." + cleanExt;
         }
 
-        string rawUpstream;
-        if (cleanType == "live")
-        {
-            string liveExt = string.IsNullOrEmpty(ext) ? ".ts" : ext;
-            rawUpstream = $"{serverBase}/live/{Uri.EscapeDataString(creds.Username)}/{Uri.EscapeDataString(creds.Password)}/{Uri.EscapeDataString(streamId)}{liveExt}";
-        }
-        else if (cleanType == "movie")
-        {
-            string movieExt = string.IsNullOrEmpty(ext) ? ".mp4" : ext;
-            rawUpstream = $"{serverBase}/movie/{Uri.EscapeDataString(creds.Username)}/{Uri.EscapeDataString(creds.Password)}/{Uri.EscapeDataString(streamId)}{movieExt}";
-        }
-        else
-        {
-            string seriesExt = string.IsNullOrEmpty(ext) ? ".mp4" : ext;
-            rawUpstream = $"{serverBase}/series/{Uri.EscapeDataString(creds.Username)}/{Uri.EscapeDataString(creds.Password)}/{Uri.EscapeDataString(streamId)}{seriesExt}";
-        }
+        string defaultExt = cleanType == "live" ? ".ts" : ".mp4";
+        string finalExt = string.IsNullOrEmpty(ext) ? defaultExt : ext;
+        string rawUpstream = BuildCredentialStreamPath(
+            serverBase,
+            cleanType,
+            creds.Username,
+            creds.Password,
+            Uri.EscapeDataString(streamId) + finalExt);
 
         if (!TvUrlGuard.IsAllowedRemoteUrl(rawUpstream, out var validatedUri) || validatedUri == null)
             return (false, null, "La URL del servidor no cumple los requisitos de seguridad de red de Lex TV.");
@@ -1167,12 +1347,11 @@ public sealed class TvXtreamService : IDisposable
             if (summaries.Count == 1)
             {
                 var single = summaries[0];
+                var singleConn = store.GetConnection(single.Id);
                 var cCreds = store.GetCredentials(single.Id);
-                if (cCreds != null &&
-                    !string.IsNullOrWhiteSpace(cCreds.Username) &&
-                    !string.IsNullOrWhiteSpace(cCreds.Password))
+                if (singleConn != null && HasAuthorizedCredentials(singleConn, cCreds))
                 {
-                    conn = store.GetConnection(single.Id);
+                    conn = singleConn;
                     creds = cCreds;
                 }
             }
@@ -1184,7 +1363,7 @@ public sealed class TvXtreamService : IDisposable
             return false;
         }
 
-        if (creds == null || string.IsNullOrWhiteSpace(creds.Username) || string.IsNullOrWhiteSpace(creds.Password))
+        if (!HasAuthorizedCredentials(conn, creds) || creds == null)
         {
             error = "Credenciales no disponibles para esta conexión (sesión expirada o no guardadas).";
             return false;
@@ -1196,7 +1375,8 @@ public sealed class TvXtreamService : IDisposable
 
     /// <summary>
     /// Construye la lista ordenada y deduplicada de URLs upstream candidatas para un stream Xtream interno,
-    /// incluyendo URL directa (si vino en el catálogo), rutas modernas (/live, /movie, /series) y rutas heredadas.
+    /// incluyendo URL directa (si vino en el catálogo), rutas modernas (/live, /movie, /series),
+    /// rutas heredadas y rutas limpias sin usuario/contraseña cuando la conexión no usa credenciales.
     /// </summary>
     public static (bool Success, List<string> Candidates, string? Error) ResolveUpstreamStreamCandidates(
         TvXtreamStore store,
@@ -1248,8 +1428,8 @@ public sealed class TvXtreamService : IDisposable
             return (false, candidates, "La URL del servidor no cumple los requisitos de seguridad de red de Lex TV.");
         }
 
-        string u = Uri.EscapeDataString(creds.Username);
-        string p = Uri.EscapeDataString(creds.Password);
+        string u = (creds.Username ?? "").Trim();
+        string p = (creds.Password ?? "").Trim();
         string id = Uri.EscapeDataString(streamId);
 
         string cleanExt = requestedExt.Trim().TrimStart('.');
@@ -1264,38 +1444,57 @@ public sealed class TvXtreamService : IDisposable
             }
             string altExt = string.Equals(cleanExt, "ts", StringComparison.OrdinalIgnoreCase) ? "m3u8" : "ts";
 
-            AddIfValid($"{serverBase}/live/{u}/{p}/{id}.{cleanExt}");
-            AddIfValid($"{serverBase}/live/{u}/{p}/{id}.{altExt}");
-            // Rutas heredadas/compatibles de paneles Xtream y reproductores IPTV (incluyendo sin extensión ni prefijo /live)
-            AddIfValid($"{serverBase}/{u}/{p}/{id}");
-            AddIfValid($"{serverBase}/live/{u}/{p}/{id}");
-            AddIfValid($"{serverBase}/{u}/{p}/{id}.{cleanExt}");
-            AddIfValid($"{serverBase}/{u}/{p}/{id}.{altExt}");
+            AddIfValid(BuildCredentialStreamPath(serverBase, "live", u, p, $"{id}.{cleanExt}"));
+            AddIfValid(BuildCredentialStreamPath(serverBase, "live", u, p, $"{id}.{altExt}"));
+            AddIfValid(BuildCredentialStreamPath(serverBase, "", u, p, id));
+            AddIfValid(BuildCredentialStreamPath(serverBase, "live", u, p, id));
+            AddIfValid(BuildCredentialStreamPath(serverBase, "", u, p, $"{id}.{cleanExt}"));
+            AddIfValid(BuildCredentialStreamPath(serverBase, "", u, p, $"{id}.{altExt}"));
+
+            // Si vino credencial parcial, incluir también rutas directas sin token como respaldo
+            if ((!string.IsNullOrEmpty(u) || !string.IsNullOrEmpty(p)) && conn.AllowEmptyCredentials)
+            {
+                AddIfValid($"{serverBase}/live/{id}.{cleanExt}");
+                AddIfValid($"{serverBase}/live/{id}.{altExt}");
+                AddIfValid($"{serverBase}/{id}.{cleanExt}");
+            }
         }
         else if (streamType == "movie")
         {
             if (string.IsNullOrEmpty(cleanExt)) cleanExt = "mp4";
-            AddIfValid($"{serverBase}/movie/{u}/{p}/{id}.{cleanExt}");
+            AddIfValid(BuildCredentialStreamPath(serverBase, "movie", u, p, $"{id}.{cleanExt}"));
             foreach (string alt in new[] { "mp4", "mkv", "m3u8", "ts", "avi" })
             {
                 if (!string.Equals(alt, cleanExt, StringComparison.OrdinalIgnoreCase))
-                    AddIfValid($"{serverBase}/movie/{u}/{p}/{id}.{alt}");
+                    AddIfValid(BuildCredentialStreamPath(serverBase, "movie", u, p, $"{id}.{alt}"));
             }
-            AddIfValid($"{serverBase}/{u}/{p}/{id}.{cleanExt}");
-            AddIfValid($"{serverBase}/movie/{u}/{p}/{id}");
-            AddIfValid($"{serverBase}/{u}/{p}/{id}");
+            AddIfValid(BuildCredentialStreamPath(serverBase, "", u, p, $"{id}.{cleanExt}"));
+            AddIfValid(BuildCredentialStreamPath(serverBase, "movie", u, p, id));
+            AddIfValid(BuildCredentialStreamPath(serverBase, "", u, p, id));
+
+            if ((!string.IsNullOrEmpty(u) || !string.IsNullOrEmpty(p)) && conn.AllowEmptyCredentials)
+            {
+                AddIfValid($"{serverBase}/movie/{id}.{cleanExt}");
+                AddIfValid($"{serverBase}/{id}.{cleanExt}");
+            }
         }
         else
         {
             if (string.IsNullOrEmpty(cleanExt)) cleanExt = "mp4";
-            AddIfValid($"{serverBase}/series/{u}/{p}/{id}.{cleanExt}");
+            AddIfValid(BuildCredentialStreamPath(serverBase, "series", u, p, $"{id}.{cleanExt}"));
             foreach (string alt in new[] { "mp4", "mkv", "m3u8", "ts" })
             {
                 if (!string.Equals(alt, cleanExt, StringComparison.OrdinalIgnoreCase))
-                    AddIfValid($"{serverBase}/series/{u}/{p}/{id}.{alt}");
+                    AddIfValid(BuildCredentialStreamPath(serverBase, "series", u, p, $"{id}.{alt}"));
             }
-            AddIfValid($"{serverBase}/{u}/{p}/{id}.{cleanExt}");
-            AddIfValid($"{serverBase}/series/{u}/{p}/{id}");
+            AddIfValid(BuildCredentialStreamPath(serverBase, "", u, p, $"{id}.{cleanExt}"));
+            AddIfValid(BuildCredentialStreamPath(serverBase, "series", u, p, id));
+
+            if ((!string.IsNullOrEmpty(u) || !string.IsNullOrEmpty(p)) && conn.AllowEmptyCredentials)
+            {
+                AddIfValid($"{serverBase}/series/{id}.{cleanExt}");
+                AddIfValid($"{serverBase}/{id}.{cleanExt}");
+            }
         }
 
         if (candidates.Count == 0)
@@ -1339,7 +1538,12 @@ public sealed class TvXtreamService : IDisposable
                 string cleanExt = ext.Trim().TrimStart('.');
                 if (!string.IsNullOrEmpty(cleanExt) && cleanExt.All(char.IsLetterOrDigit))
                 {
-                    string candidate = $"{cleanBase}/movie/{Uri.EscapeDataString(username)}/{Uri.EscapeDataString(password)}/{Uri.EscapeDataString(vodId)}.{cleanExt}";
+                    string candidate = BuildCredentialStreamPath(
+                        cleanBase,
+                        "movie",
+                        username,
+                        password,
+                        $"{Uri.EscapeDataString(vodId)}.{cleanExt}");
                     if (TvUrlGuard.IsAllowedRemoteUrl(candidate, out _))
                         return candidate;
                 }
@@ -1359,7 +1563,13 @@ public sealed class TvXtreamService : IDisposable
         string? cleanBase = NormalizeServerBaseUrl(conn.ServerUrl);
         if (string.IsNullOrEmpty(cleanBase)) return null;
 
-        string infoUrl = $"{cleanBase}/player_api.php?username={Uri.EscapeDataString(creds.Username)}&password={Uri.EscapeDataString(creds.Password)}&action=get_vod_info&vod_id={Uri.EscapeDataString(vodId)}";
+        string infoUrl = BuildPlayerApiUrl(
+            cleanBase,
+            creds.Username,
+            creds.Password,
+            "get_vod_info",
+            conn.OmitCredentialsQuery,
+            ("vod_id", vodId));
         if (!TvUrlGuard.IsAllowedRemoteUrl(infoUrl, out var uri) || uri == null)
             return null;
 

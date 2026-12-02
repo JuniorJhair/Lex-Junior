@@ -17,6 +17,15 @@ public sealed class TvXtreamConnection
     /// <summary>Contraseña cifrada con Windows DPAPI (CurrentUser). Solo presente si SaveCredentials es true.</summary>
     public string? ProtectedPassword { get; set; }
 
+    /// <summary>Indica si la conexión fue configurada explícitamente sin requerir usuario/contraseña.</summary>
+    public bool AllowEmptyCredentials { get; set; }
+
+    /// <summary>
+    /// Indica si el servidor espera peticiones player_api.php omitiendo los parámetros username/password
+    /// cuando no existen credenciales (true) o enviándolos vacíos (false).
+    /// </summary>
+    public bool OmitCredentialsQuery { get; set; }
+
     public int LiveCount { get; set; }
     public int VodCount { get; set; }
     public int SeriesCount { get; set; }
@@ -32,6 +41,7 @@ public sealed class TvXtreamConnectionSummary
     public string ServerUrl { get; set; } = "";
     public DateTime AddedUtc { get; set; }
     public bool SaveCredentials { get; set; }
+    public bool AllowEmptyCredentials { get; set; }
     public int LiveCount { get; set; }
     public int VodCount { get; set; }
     public int SeriesCount { get; set; }
@@ -64,6 +74,7 @@ public sealed class TvXtreamAuthResult
     public TvXtreamUserInfo? UserInfo { get; set; }
     public TvXtreamServerInfo? ServerInfo { get; set; }
     public bool IsHttpWarning { get; set; }
+    public bool OmitCredentialsQuery { get; set; }
     public string? ErrorMessage { get; set; }
 }
 
@@ -71,6 +82,7 @@ public sealed class TvXtreamCredentials
 {
     public string Username { get; set; } = "";
     public string Password { get; set; } = "";
+    public bool OmitCredentialsQuery { get; set; }
 }
 
 public sealed class TvXtreamCategory
