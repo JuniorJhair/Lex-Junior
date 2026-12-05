@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>LexPOS</AssemblyName>
+    <RootNamespace>LexPOS</RootNamespace>
+    <ApplicationIcon>Assets\pos.ico</ApplicationIcon>
+    <Product>Lex Junior POS</Product>
+    <Company>Lex Junior</Company>
+    <Authors>Junior Jhair Pacherrez Neira</Authors>
+    <Copyright>Copyright © 2026 Junior Jhair Pacherrez Neira</Copyright>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Description>Sistema comercial 100% local, modular y blindado para negocios (complemento opcional de Lex Junior Browser o app independiente).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LexPOS.Core\LexPOS.Core.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+    <Resource Include="Assets\pos.ico" />
+    <Resource Include="Assets\pos.png" />
+    <EmbeddedResource Include="Assets\web\**\*">
+      <LogicalName>LexPosWeb/$([System.String]::Copy('%(RecursiveDir)%(Filename)%(Extension)').Replace('\', '/'))</LogicalName>
+    </EmbeddedResource>
+    <None Update="Assets\web\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Lex Alerts</string>
+    <string name="listener_service_label">Lex Alerts • Monitor de Cobros</string>
+    <string name="widget_name">Lex Alerts • Resumen Hoy</string>
+</resources>

@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lex Junior Browser v2.8.7 — Navegador Privado, Rápido y Sin Telemetría Propia</title>
-  <meta name="description" content="Descarga Lex Junior Browser v2.8.7 para Windows 10/11. Navegador privado con Perfiles de Privacidad A/B/C, LexShield Core, Lex PDF Studio, +Lex (Lex Class, Lex Media y Lex Player APK) y amplificador 300%." />
+  <title>Lex Junior — Catálogo Oficial de Apps Gratuitas y Sin Telemetría</title>
+  <meta name="description" content="Ecosistema Lex Junior por Junior Pacherrez: aplicaciones gratuitas, rápidas y locales para Android, Windows y Web. Descarga Lex Alerts APK, Lex Junior POS, Lex Junior Browser, LexSticker Web y Lex Class." />
   <link rel="canonical" href="https://lexjunior.pages.dev/" />
   <meta name="theme-color" content="#07070B" />
-  <meta property="og:title" content="Lex Junior Browser v2.8.7 — Navegador Privado para Windows" />
-  <meta property="og:description" content="Sin telemetría propia, Perfiles de Privacidad A/B/C, LexShield Core, Lex PDF Studio, +Lex (Lex Class, Lex Media y Lex Player APK) y amplificador de volumen hasta 300%." />
+  <meta property="og:title" content="Lex Junior — Catálogo Oficial de Aplicaciones Gratuitas" />
+  <meta property="og:description" content="Software peruano gratuito, privado y local: Lex Alerts (alertas Yape/Plin por voz), Lex Junior POS (ventas e inventario local), Lex Junior Browser (Windows), LexSticker Web y Lex Class." />
   <meta property="og:url" content="https://lexjunior.pages.dev/" />
   <meta property="og:image" content="https://lexjunior.pages.dev/assets/logo.png" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Lex Junior Browser" />
+  <meta property="og:site_name" content="Lex Junior" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Lex Junior Browser v2.8.7 — Navegador Privado para Windows" />
-  <meta name="twitter:description" content="Sin telemetría propia, Perfiles de Privacidad A/B/C, LexShield Core, Lex PDF Studio (locales y virtuales), amplificador 300%, +Lex (Lex Class, Lex Media, Lex Player APK) y LexSticker." />
+  <meta name="twitter:title" content="Lex Junior — Catálogo Oficial de Apps Gratuitas" />
+  <meta name="twitter:description" content="Lex Alerts APK, Lex Junior POS, Lex Junior Browser, LexSticker Web y Lex Class. Todo 100% gratis, sin anuncios ni telemetría propia." />
   <meta name="twitter:image" content="https://lexjunior.pages.dev/assets/logo.png" />
   <link rel="icon" type="image/x-icon" href="assets/favicon.ico" />
   <link rel="stylesheet" href="style.css" />
@@ -32,12 +32,20 @@
       <a href="#/inicio" class="brand" data-route-link="inicio">
         <img src="assets/logo.png" alt="Lex Junior Logo" class="brand-logo" />
         <span class="brand-name">LEX JUNIOR</span>
-        <span class="brand-badge" id="nav-version-badge">v2.8.7</span>
+        <span class="brand-badge">ECOSISTEMA</span>
       </a>
 
       <nav class="nav-links" id="nav-links" aria-label="Navegación principal por rutas">
         <a href="#/inicio" class="nav-route-link active" data-route="inicio">Inicio</a>
-        <a href="#/funciones" class="nav-route-link" data-route="funciones">Funciones</a>
+        <a href="#/lex-alerts" class="nav-route-link" data-route="lex-alerts">
+          <span>🔔 Lex Alerts</span>
+          <span class="nav-alert-pill">APK</span>
+        </a>
+        <a href="#/lex-pos" class="nav-route-link" data-route="lex-pos">
+          <span>🧾 Lex POS</span>
+          <span class="nav-pos-pill">PC</span>
+        </a>
+        <a href="#/funciones" class="nav-route-link" data-route="funciones">Browser</a>
         <a href="#/lex-sticker" class="nav-route-link nav-link-sticker" data-route="lex-sticker">
           <span>🎙️ LexSticker</span>
           <span class="nav-sticker-pill">WEB</span>
@@ -45,15 +53,14 @@
         <a href="#/lex-class" class="nav-route-link nav-link-class" data-route="lex-class">
           <span>🎓 Lex Class</span>
         </a>
-        <a href="#/documentacion" class="nav-route-link" data-route="documentacion">Documentación</a>
-        <a href="#/faq" class="nav-route-link" data-route="faq">FAQ</a>
-        <a href="#/novedades" class="nav-route-link" data-route="novedades">Novedades</a>
+        <a href="#/documentacion" class="nav-route-link" data-route="documentacion">Docs</a>
+        <a href="#/donaciones" class="nav-route-link nav-donate-link" data-route="donaciones">❤️ Apoyar</a>
       </nav>
 
       <div class="nav-actions">
-        <a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" class="btn btn-primary btn-sm" download>
-          <span>⬇ Descargar v2.8.7</span>
-        </a>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-nav-catalog">
+          <span>⬇ Catálogo</span>
+        </button>
         <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Abrir menú">☰</button>
       </div>
     </div>
@@ -61,36 +68,36 @@
 
   <main class="routes-viewport">
     <!-- ═══════════════════════════════════════════════════════════════════ -->
-    <!-- RUTA 1: #/inicio (PORTADA, SIMULADOR EN VIVO Y ACCESOS RÁPIDOS)     -->
+    <!-- RUTA 1: #/inicio (MARCA MATRIZ LEX JUNIOR, CATÁLOGO Y SIMULADOR)    -->
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="route-page active" id="route-inicio" data-route-page="inicio">
       <section class="hero">
         <div class="container hero-content">
           <div class="hero-pill reveal visible">
             <span class="pulse-dot"></span>
-            <span id="hero-release-text">Lanzamiento Oficial v2.8.7 · Windows 10 y 11 (64-bit)</span>
+            <span>ESTUDIO LEX JUNIOR · POR JUNIOR PACHERREZ (PERÚ)</span>
           </div>
 
           <h1 class="hero-title reveal visible">
-            Navega privado, veloz y sin distracciones.<br />
-            <span class="gradient-text">Perfiles de Privacidad. Sin telemetría propia.</span>
+            Software útil, veloz y 100% gratuito.<br />
+            <span class="gradient-text">Ecosistema Lex Junior para Android, Windows y Web.</span>
           </h1>
 
           <p class="hero-subtitle reveal visible">
-            <strong>Lex Junior Browser v2.8.7</strong> combina el escudo nativo <strong>LexShield Core</strong>, <strong>Perfiles de Privacidad (A / B / C)</strong>, <strong>Lex PDF Studio</strong>, amplificador hasta <strong>300%</strong> y el nuevo menú unificado <strong>+Lex</strong> con <strong>Lex Class</strong>, <strong>Lex Media</strong> y <strong>Lex Player APK</strong>.
+            <strong>Lex Junior</strong> reúne herramientas prácticas diseñadas sin suscripciones, sin anuncios invasivos y con respeto real a tus datos: alertas de pagos en vivo (<strong>Lex Alerts</strong>), sistema comercial local (<strong>Lex Junior POS</strong>), navegador privado (<strong>Lex Junior Browser</strong>), stickers con audio (<strong>LexSticker</strong>) y academia interactiva (<strong>Lex Class</strong>).
           </p>
 
           <div class="hero-cta-group reveal visible">
-            <a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" class="btn btn-primary btn-lg" id="main-download-btn" download>
-              <svg class="btn-icon" viewBox="0 0 24 24" fill="none"><path d="M3 5.5L10.5 4.5V11.5H3V5.5ZM11.5 4.35L21 3V11.5H11.5V4.35ZM3 12.5H10.5V19.5L3 18.5V12.5ZM11.5 12.5H21V21L11.5 19.65V12.5Z" fill="currentColor"/></svg>
-              <div class="btn-text-wrap">
-                <span class="btn-main-label">Descargar para Windows</span>
-                <span class="btn-sub-label" id="download-meta-label">Instalador Oficial Verificado SHA-256 (LexJuniorSetup.exe) · Gratis</span>
-              </div>
+            <button type="button" class="btn btn-primary btn-lg" id="btn-jump-catalog">
+              <span>🚀 Explorar Catálogo de Apps ↓</span>
+            </button>
+
+            <a href="#/lex-alerts" class="btn btn-secondary btn-lg" data-route-link="lex-alerts">
+              <span>🔔 Descargar Lex Alerts APK</span>
             </a>
 
-            <a href="#/documentacion" class="btn btn-secondary btn-lg" data-route-link="documentacion">
-              <span>📘 Leer Documentación Oficial →</span>
+            <a href="#/lex-pos" class="btn btn-secondary btn-lg" data-route-link="lex-pos">
+              <span>🧾 Ver Lex Junior POS</span>
             </a>
           </div>
 
@@ -103,7 +110,7 @@
                   <span class="live-stat-value" id="hero-downloads-count">—</span>
                   <span class="live-stat-tag live-tag-ok"><span class="dot-live"></span> GitHub API</span>
                 </div>
-                <div class="live-stat-label">Descargas oficiales</div>
+                <div class="live-stat-label">Descargas Browser PC</div>
                 <div class="live-stat-sub" id="hero-downloads-sub">Todas las versiones · Windows x64</div>
               </div>
             </div>
@@ -121,45 +128,220 @@
             </div>
           </div>
 
-          <!-- Destacados del Ecosistema: Lex Junior Class & LexSticker -->
-          <div class="hero-ecosystem-row reveal visible">
-            <div class="hero-class-teaser">
-              <div class="hct-left">
-                <span class="hct-badge">🎓 ACADEMIA INTEGRADA EN +LEX</span>
-                <h3>Lex Junior Class — Tu Academia Paso a Paso</h3>
-                <p>Ya disponible desde <strong>+Lex</strong>: 1.° de Primaria hasta Preuniversitario con cuadrículas interactivas, Modo Práctica, Examen y sin telemetría propia.</p>
-              </div>
-              <a href="#/lex-class" class="btn btn-primary btn-sm" data-route-link="lex-class">Ver Lex Class →</a>
-            </div>
+          <div class="hero-trust-badges reveal visible">
+            <div class="trust-item">🔔 <strong>Lex Alerts</strong> Yape y Plin por voz</div>
+            <div class="trust-item">🧾 <strong>Lex Junior POS</strong> Ventas, Excel y SUNAT</div>
+            <div class="trust-item">🛡️ <strong>Lex Junior Browser</strong> Sin telemetría</div>
+            <div class="trust-item">🎙️ <strong>LexSticker</strong> Audio WhatsApp</div>
+            <div class="trust-item">🎓 <strong>Lex Class</strong> Academia Offline</div>
+            <div class="trust-item">💜 <strong>100% Gratis</strong> Apoyo voluntario</div>
+          </div>
+        </div>
+      </section>
 
-            <div class="hero-sticker-teaser">
-              <div class="hst-top">
-                <img src="assets/lexsticker-logo.png" alt="Logo LexSticker" class="hst-logo" />
-                <div class="hct-left">
-                  <span class="hst-badge">🎙️ WEB TEMPORAL · STICKERS WHATSAPP</span>
-                  <h3>LexSticker — Stickers con Audio</h3>
-                  <p>Recorta videos, GIFs o fotos en 512×512 y añade música o tu propia voz directo desde la web.</p>
-                </div>
-              </div>
-              <div class="hst-cta-strip">
-                <span class="hst-cta-label">Web temporal para crear stickers con audio de WhatsApp:</span>
-                <div class="hst-cta-actions">
-                  <a href="./lexsticker/" class="btn btn-sticker btn-sm">🎙️ Abrir LexSticker Web →</a>
-                  <a href="#/lex-sticker" class="btn btn-secondary btn-sm" data-route-link="lex-sticker">Guía paso a paso</a>
-                </div>
-              </div>
-            </div>
+      <!-- CATÁLOGO OFICIAL DE APLICACIONES LEX JUNIOR -->
+      <section class="catalog-section" id="catalogo">
+        <div class="container">
+          <div class="section-header reveal visible">
+            <span class="section-tag">CATÁLOGO OFICIAL LEX JUNIOR</span>
+            <h2>Elige tu aplicación gratuita</h2>
+            <p>Descarga directamente los instaladores verificados o abre nuestras herramientas web oficiales.</p>
           </div>
 
-          <div class="hero-trust-badges reveal visible">
-            <div class="trust-item">🛡️ <strong>LexShield Core</strong> integrado</div>
-            <div class="trust-item">🔒 <strong>Perfiles A / B / C</strong> de privacidad</div>
-            <div class="trust-item">🎙️ <strong>LexSticker</strong> Audio WhatsApp</div>
-            <div class="trust-item">📑 <strong>PDF Studio</strong> Locales y Virtuales</div>
-            <div class="trust-item">📺 <strong>Lex Media</strong> IPTV, VOD &amp; Xtream</div>
-            <div class="trust-item">📱 <strong>Lex Player APK</strong> Streaming Android</div>
-            <div class="trust-item">🔑 <strong>Bóveda DPAPI + PIN</strong> e Invitado</div>
-            <div class="trust-item">🎓 <strong>Lex Class</strong> Integrado</div>
+          <div class="catalog-filters reveal visible" role="group" aria-label="Filtrar aplicaciones por plataforma">
+            <button type="button" class="catalog-filter-pill active" data-catalog-filter="all">Todas (6)</button>
+            <button type="button" class="catalog-filter-pill" data-catalog-filter="android">📱 Android</button>
+            <button type="button" class="catalog-filter-pill" data-catalog-filter="windows">💻 Windows</button>
+            <button type="button" class="catalog-filter-pill" data-catalog-filter="web">🌐 Web</button>
+          </div>
+
+          <div class="catalog-grid">
+            <!-- APP 1: LEX ALERTS -->
+            <article class="catalog-card catalog-card-featured" data-platform="android">
+              <div class="catalog-card-top">
+                <div class="catalog-icon-box">
+                  <img src="assets/lexalerts-logo.svg" alt="Logo oficial Lex Alerts" />
+                </div>
+                <div class="catalog-title-col">
+                  <div class="catalog-meta-row">
+                    <span class="catalog-tag tag-emerald">NUEVA · ANDROID 8.0+</span>
+                    <span class="catalog-tag">v1.0.0 · EDICIÓN WEB</span>
+                    <span class="catalog-tag tag-neutral">CONECTA CON LEX POS PC</span>
+                  </div>
+                  <h3>Lex Alerts — Avisos de Pagos por Voz</h3>
+                  <p class="catalog-subtitle">
+                    Escucha al instante cobros de Yape, Plin, BBVA, BCP, Agora/Sip, Lemon Cash e Izipay con pronunciación peruana natural (RENIEC), widget en vivo, cierre PDF/Excel y conexión cifrada sin internet con <strong>Lex Junior POS</strong> y Multi-Caja.
+                  </p>
+                </div>
+              </div>
+              <ul class="catalog-bullets">
+                <li>Diccionario fonético peruano (lee natural nombres como Jhair / Yair)</li>
+                <li>Puente LAN sin internet con <strong>Lex POS PC</strong> en Modo Negocio y Personal</li>
+                <li>Elige voz en el celular, en la PC/Bluetooth o en ambos + escáner a caja</li>
+                <li>Widget oscuro en pantalla y exportación PDF / Excel / WhatsApp</li>
+              </ul>
+              <div class="catalog-actions">
+                <a href="./downloads/LexAlerts-v1.0.0.apk" class="btn btn-primary btn-sm" id="la-download-btn" download>
+                  <span>⬇ Descargar APK Web (<span id="la-apk-size-label">2.6</span> MB)</span>
+                </a>
+                <a href="#/lex-alerts" class="btn btn-secondary btn-sm" data-route-link="lex-alerts">
+                  <span>Ver guía y detalles →</span>
+                </a>
+                <span class="catalog-dl-meta">Firmado SHA-256 · Próximamente en Play Store</span>
+              </div>
+            </article>
+
+            <!-- APP 2: LEX JUNIOR POS -->
+            <article class="catalog-card catalog-card-featured" data-platform="windows">
+              <div class="catalog-card-top">
+                <div class="catalog-icon-box">
+                  <img src="assets/pos.png" alt="Logo oficial Lex Junior POS" />
+                </div>
+                <div class="catalog-title-col">
+                  <div class="catalog-meta-row">
+                    <span class="catalog-tag">WINDOWS 10 / 11 (64-BIT)</span>
+                    <span class="catalog-tag tag-emerald">100% LOCAL · SQLITE</span>
+                    <span class="catalog-tag tag-purple">v1.0.0</span>
+                  </div>
+                  <h3>Lex Junior POS — Ventas e Inventario</h3>
+                  <p class="catalog-subtitle">
+                    Sistema comercial modular para bodegas, farmacias y tiendas: presentaciones (blíster, docena, granel, desde S/ 0.10), Excel <code>.xlsx</code>, ticketeras/SUNAT, Dólares y vínculo en vivo con Lex Alerts.
+                  </p>
+                </div>
+              </div>
+              <ul class="catalog-bullets">
+                <li>Instalador propio (<code>LexPosSetup.exe</code>) o dentro de <strong>+Lex</strong> en Browser</li>
+                <li>Desinstalación limpia opcional: tú decides si conservar o borrar la BD</li>
+                <li>Importación/Exportación Excel por rubro, Pantalla Cliente y XML SUNAT</li>
+                <li>Blindado localmente: roles/PIN opcionales y respaldo cifrado AES-GCM</li>
+              </ul>
+              <div class="catalog-actions">
+                <a href="https://github.com/JuniorJhair/Lex-Junior/releases/download/pos-v1.0/LexPosSetup.exe" class="btn btn-primary btn-sm" download>
+                  <span>⬇ Descargar Lex POS Windows</span>
+                </a>
+                <a href="#/lex-pos" class="btn btn-secondary btn-sm" data-route-link="lex-pos">Guía y detalles →</a>
+                <span class="catalog-dl-meta">Instalador Oficial LexPosSetup.exe · Gratis y sin nube</span>
+              </div>
+            </article>
+
+            <!-- APP 2: LEX JUNIOR BROWSER -->
+            <article class="catalog-card" data-platform="windows">
+              <div class="catalog-card-top">
+                <div class="catalog-icon-box">
+                  <img src="assets/logo.png" alt="Logo Lex Junior Browser" />
+                </div>
+                <div class="catalog-title-col">
+                  <div class="catalog-meta-row">
+                    <span class="catalog-tag">WINDOWS 10 / 11 (64-BIT)</span>
+                    <span class="catalog-tag tag-purple" id="nav-version-badge">v2.8.7</span>
+                  </div>
+                  <h3>Lex Junior Browser</h3>
+                  <p class="catalog-subtitle">
+                    Navegador privado en .NET 8 con LexShield Core, Perfiles A/B/C, Lex PDF Studio (locales y virtuales), Bóveda DPAPI + PIN y amplificador 300%.
+                  </p>
+                </div>
+              </div>
+              <ul class="catalog-bullets">
+                <li>Sin telemetría propia ni extensiones externas</li>
+                <li>Menú unificado <strong>+Lex</strong> (Lex Media, Class, Player)</li>
+              </ul>
+              <div class="catalog-actions">
+                <a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" class="btn btn-primary btn-sm" id="main-download-btn" download>
+                  <span>⬇ Descargar para Windows</span>
+                </a>
+                <a href="#/funciones" class="btn btn-secondary btn-sm" data-route-link="funciones">Funciones →</a>
+                <span class="catalog-dl-meta" id="download-meta-label">Instalador Oficial Verificado SHA-256 (LexJuniorSetup.exe) · Gratis</span>
+              </div>
+            </article>
+
+            <!-- APP 3: LEXSTICKER WEB -->
+            <article class="catalog-card" data-platform="web">
+              <div class="catalog-card-top">
+                <div class="catalog-icon-box">
+                  <img src="assets/lexsticker-logo.png" alt="Logo LexSticker" />
+                </div>
+                <div class="catalog-title-col">
+                  <div class="catalog-meta-row">
+                    <span class="catalog-tag tag-emerald">HERRAMIENTA WEB</span>
+                    <span class="catalog-tag tag-neutral">MÓVIL Y PC</span>
+                  </div>
+                  <h3>LexSticker — Stickers con Audio</h3>
+                  <p class="catalog-subtitle">
+                    Recorta videos, GIFs o fotos en 512×512, agrega música o voz grabada con micrófono y compártelo por WhatsApp sin instalar nada.
+                  </p>
+                </div>
+              </div>
+              <ul class="catalog-bullets">
+                <li>Encuadre 1:1 y recorte temporal de hasta 10 s</li>
+                <li>Simulador interactivo y envío Docker QR opcional</li>
+              </ul>
+              <div class="catalog-actions">
+                <a href="./lexsticker/" class="btn btn-sticker btn-sm">🎙️ Abrir LexSticker Web →</a>
+                <a href="#/lex-sticker" class="btn btn-secondary btn-sm" data-route-link="lex-sticker">Guía paso a paso</a>
+              </div>
+            </article>
+
+            <!-- APP 4: LEX JUNIOR CLASS -->
+            <article class="catalog-card" data-platform="windows">
+              <div class="catalog-card-top">
+                <div class="catalog-icon-box">🎓</div>
+                <div class="catalog-title-col">
+                  <div class="catalog-meta-row">
+                    <span class="catalog-tag tag-purple">ACADEMIA +LEX</span>
+                    <span class="catalog-tag tag-neutral">100% OFFLINE</span>
+                  </div>
+                  <h3>Lex Junior Class</h3>
+                  <p class="catalog-subtitle">
+                    Plataforma educativa desde 1.° de Primaria hasta Preuniversitario con cuadrículas posicionales paso a paso, Inglés y LexBook.
+                  </p>
+                </div>
+              </div>
+              <ul class="catalog-bullets">
+                <li>Modos Práctica y Examen con nota 0–20</li>
+                <li>Incluida gratis dentro de +Lex en el Navegador</li>
+              </ul>
+              <div class="catalog-actions">
+                <a href="#/lex-class" class="btn btn-primary btn-sm" data-route-link="lex-class">Explorar Lex Class →</a>
+                <a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" class="btn btn-secondary btn-sm" download>Descargar Browser</a>
+              </div>
+            </article>
+
+            <!-- APP 5: LEX PLAYER APK -->
+            <article class="catalog-card" data-platform="windows">
+              <div class="catalog-card-top">
+                <div class="catalog-icon-box">📺</div>
+                <div class="catalog-title-col">
+                  <div class="catalog-meta-row">
+                    <span class="catalog-tag tag-neutral">COMPLEMENTO WINDOWS</span>
+                    <span class="catalog-tag">v1.1 · OPCIONAL</span>
+                  </div>
+                  <h3>Lex Junior Player APK</h3>
+                  <p class="catalog-subtitle">
+                    Lanzador opcional de +Lex optimizado para APKs de streaming en Windows con soporte <code>.xapk</code> / <code>.apks</code> / <code>.apkm</code> y GPU adaptativa.
+                  </p>
+                </div>
+              </div>
+              <ul class="catalog-bullets">
+                <li>Selector manual de SDK y respaldo GPU automático</li>
+                <li>Descarga independiente y verificación WHPX/AEHD</li>
+              </ul>
+              <div class="catalog-actions">
+                <a href="https://github.com/JuniorJhair/Lex-Junior/releases/download/player-v1.1/LexJuniorPlayerSetup.exe" class="btn btn-secondary btn-sm" download>
+                  <span>⬇ Descargar Player v1.1</span>
+                </a>
+                <a href="#/novedades" class="btn btn-secondary btn-sm" data-route-link="novedades">Ver notas →</a>
+              </div>
+            </article>
+          </div>
+
+          <div class="donate-teaser-banner">
+            <div class="donate-teaser-text">
+              <h3>💜 ¿Nuestras herramientas gratuitas ayudan a tu negocio o estudios?</h3>
+              <p>Todo el ecosistema Lex Junior funciona gratis y sin publicidad invasiva. Si deseas aportar voluntariamente, puedes hacerlo con Yape en el apartado oficial de apoyo.</p>
+            </div>
+            <a href="#/donaciones" class="btn btn-primary btn-sm" data-route-link="donaciones">
+              <span>❤️ Apoyar a Lex Junior (Yape)</span>
+            </a>
           </div>
         </div>
       </section>
@@ -168,8 +350,11 @@
       <section class="showcase-section" id="preview">
         <div class="container">
           <div class="section-header reveal visible">
-            <span class="section-tag">SIMULADOR INTERACTIVO EN VIVO</span>
-            <h2>Explora Lex Junior Browser v2.8.7 por dentro</h2>
+            <div class="hero-pill" style="margin-bottom: 14px;">
+              <span class="pulse-dot"></span>
+              <span id="hero-release-text">Lanzamiento Oficial v2.8.7 · Windows 10 y 11 (64-bit)</span>
+            </div>
+            <h2>Explora Lex Junior Browser por dentro</h2>
             <p>Alterna entre los 3 temas visuales (Original, Oscuro y Claro) y haz clic en cualquier herramienta —incluido <strong>🎓 Lex Class</strong> o <strong>📑 Lex PDF Studio</strong>— para probar su interfaz.</p>
           </div>
 
@@ -559,11 +744,27 @@
 
           <!-- Tarjetas de Exploración por Rutas -->
           <div class="route-hub-grid">
+            <a href="#/lex-alerts" class="route-hub-card rh-card-accent" data-route-link="lex-alerts">
+              <span class="rh-icon">🔔</span>
+              <div>
+                <strong>Lex Alerts (Android APK)</strong>
+                <p>Avisos por voz para Yape y Plin, widget en vivo, Multi-Caja Wi-Fi y Finalizar por hoy.</p>
+              </div>
+              <span class="rh-arrow">→</span>
+            </a>
+            <a href="#/donaciones" class="route-hub-card" data-route-link="donaciones">
+              <span class="rh-icon">❤️</span>
+              <div>
+                <strong>Apoyar a Lex Junior (Yape)</strong>
+                <p>QR oficial de Yape, número directo y soporte WhatsApp para impulsar más apps gratis.</p>
+              </div>
+              <span class="rh-arrow">→</span>
+            </a>
             <a href="#/funciones" class="route-hub-card" data-route-link="funciones">
               <span class="rh-icon">🛡️</span>
               <div>
-                <strong>Funciones y Perfiles A/B/C</strong>
-                <p>Conoce LexShield Core, los 3 perfiles de privacidad, PDF Studio virtual y Lex Media.</p>
+                <strong>Lex Junior Browser · Funciones</strong>
+                <p>Conoce LexShield Core, los 3 perfiles de privacidad A/B/C, PDF Studio y Lex Media.</p>
               </div>
               <span class="rh-arrow">→</span>
             </a>
@@ -704,6 +905,15 @@
                 Convierte tus videos (<code>MP4 / MOV / WEBM</code>), <code>GIF</code> o fotos en stickers <code>512×512</code> de hasta 10 segundos con audio original, pistas <code>MP3/WAV/OGG/M4A</code> o voz grabada con el micrófono, y envíalos directo a WhatsApp por QR o código de 8 dígitos.
               </p>
               <a href="#/lex-sticker" class="btn btn-sticker btn-sm" style="margin-top: 14px;" data-route-link="lex-sticker">Abrir Estudio Interactivo y Guía →</a>
+            </article>
+
+            <article class="bento-card bento-wide">
+              <div class="card-icon">🧾</div>
+              <h3>+Lex · Lex Junior POS (Complemento Comercial Opcional o App Independiente)</h3>
+              <p>
+                Instálalo en 1 clic desde el menú <strong>+Lex → Lex Junior POS</strong> dentro del navegador (o aparte con <code>LexPosSetup.exe</code>) para gestionar inventario, presentaciones (unidad/blíster/docena/granel), cobros en Soles/Dólares, ticketeras <code>58mm/80mm/A4</code>, Excel <code>.xlsx</code> y alertas en vivo desde <strong>Lex Alerts Android</strong>.
+              </p>
+              <a href="#/lex-pos" class="btn btn-primary btn-sm" style="margin-top: 14px;" data-route-link="lex-pos">Explorar Lex Junior POS →</a>
             </article>
           </div>
         </div>
@@ -1396,7 +1606,8 @@
                 <button type="button" class="doc-nav-btn" data-doc-target="doc-seguridad">5. Bóveda PIN, Anti-Downgrade y Recuperación</button>
                 <button type="button" class="doc-nav-btn" data-doc-target="doc-tv">6. +Lex (Lex Media, Lex Player APK) y 300%</button>
                 <button type="button" class="doc-nav-btn" data-doc-target="doc-lexsticker">7. LexSticker (Stickers con Audio)</button>
-                <button type="button" class="doc-nav-btn" data-doc-target="doc-atajos">8. Referencia de Atajos de Teclado</button>
+                <button type="button" class="doc-nav-btn" data-doc-target="doc-lexpos">8. Lex Junior POS e Instalador Limpio</button>
+                <button type="button" class="doc-nav-btn" data-doc-target="doc-atajos">9. Referencia de Atajos de Teclado</button>
               </div>
             </aside>
 
@@ -1504,9 +1715,23 @@
                 </ul>
               </article>
 
-              <!-- DOC 8 -->
-              <article class="doc-card" id="doc-atajos">
+              <!-- DOC 8: LEX JUNIOR POS -->
+              <article class="doc-card" id="doc-lexpos">
                 <span class="doc-badge">SECCIÓN 8</span>
+                <h3>Lex Junior POS: Instalador Propio, Desinstalación Limpia y Conexión con Lex Alerts</h3>
+                <p>
+                  <strong>Lex Junior POS</strong> (<code>LexPosSetup.exe</code>) funciona de manera independiente en Windows 10/11 (64-bit) o integrado dentro de <strong>✦ +Lex → 🧾 Lex Junior POS</strong> en Lex Junior Browser, almacenando todos tus datos localmente en <code>%LOCALAPPDATA%\LexJuniorPOS\lexpos.db</code>.
+                </p>
+                <ul class="doc-list">
+                  <li><strong>Instalador dedicado y registro en Windows:</strong> Comprueba WebView2 Runtime, detecta si ya existe una base de datos previa para preservarla al actualizar y registra el programa en <em>Aplicaciones instaladas / Programas y características</em>.</li>
+                  <li><strong>Desinstalación limpia opcional:</strong> Al desinstalar, limpia el programa, accesos directos, clave del Registro y caché temporal de WebView2, y te pregunta explícitamente si deseas <strong>conservar tu base de datos</strong> (avisándote que al reinstalar retomarás todo lo que hiciste) o <strong>eliminarla por completo</strong> dejando tu PC 100 % limpia.</li>
+                  <li><strong>Puente Wi-Fi/Hotspot/USB con Lex Alerts:</strong> Recibe cobros de Yape, Plin, BCP, BBVA, Agora/Sip, Lemon Cash e Izipay desde tu celular (tanto en <strong>Modo Negocio</strong> como en <strong>Modo Personal</strong>) sin depender de internet, con código de seguridad 6 dígitos, escáner QR/barras desde la cámara y Auto-Match opcional en caja.</li>
+                </ul>
+              </article>
+
+              <!-- DOC 9 -->
+              <article class="doc-card" id="doc-atajos">
+                <span class="doc-badge">SECCIÓN 9</span>
                 <h3>Referencia Completa de Atajos de Teclado</h3>
                 <div class="shortcuts-table-wrap">
                   <table class="profiles-table">
@@ -1560,6 +1785,8 @@
             <input type="search" id="faq-search-input" class="faq-search-box" placeholder="🔍 Buscar pregunta (ej. PDF virtual, perfiles, PIN, actualizar, Lex Class)..." aria-label="Buscar en preguntas frecuentes" />
             <div class="faq-category-pills" role="tablist">
               <button type="button" class="faq-cat-pill active" data-faq-cat="all">Todas</button>
+              <button type="button" class="faq-cat-pill" data-faq-cat="lexpos">🧾 Lex POS</button>
+              <button type="button" class="faq-cat-pill" data-faq-cat="lexalerts">🔔 Lex Alerts</button>
               <button type="button" class="faq-cat-pill" data-faq-cat="general">General</button>
               <button type="button" class="faq-cat-pill" data-faq-cat="privacidad">Privacidad y Perfiles</button>
               <button type="button" class="faq-cat-pill" data-faq-cat="pdf-media">PDFs y Multimedia</button>
@@ -1570,6 +1797,30 @@
           </div>
 
           <div class="faq-list" id="faq-list">
+            <details class="faq-item" data-cat="lexpos" open>
+              <summary>¿Qué pasa con mi base de datos y ventas si desinstalo Lex Junior POS?</summary>
+              <p>Al desinstalar desde Windows o con <code>--uninstall</code>, siempre limpiamos el programa, los accesos directos, la caché temporal de WebView2 y el registro, pero <strong>tú eliges</strong> qué hacer con <code>lexpos.db</code>: si eliges <strong>NO eliminarla</strong> (opción segura recomendada), el desinstalador te avisa que tu base de datos y logos permanecen intactos en <code>%LOCALAPPDATA%\LexJuniorPOS</code> para que, si vuelves a instalar Lex Junior POS más adelante, recuperes todo tu negocio tal como lo dejaste; si eliges <strong>SÍ eliminarla</strong> (previa confirmación de seguridad), borra todo dejando la PC 100 % limpia.</p>
+            </details>
+            <details class="faq-item" data-cat="lexpos" open>
+              <summary>¿Necesito Lex Junior Browser o internet para usar Lex Junior POS?</summary>
+              <p>No. Puedes descargar el instalador independiente <code>LexPosSetup.exe</code> o abrirlo como complemento opcional desde <strong>+Lex → Lex Junior POS</strong> en Lex Junior Browser. Funciona <strong>100 % local en SQLite</strong> sin internet; el tipo de cambio en dólares (USD/PEN) se actualiza automáticamente si tienes red o trabaja en modo local sin conexión según elijas, y las exportaciones SUNAT XML UBL 2.1 se generan directo en tu equipo.</p>
+            </details>
+            <details class="faq-item" data-cat="lexpos">
+              <summary>¿Puedo conectar Lex Alerts con Lex Junior POS en Modo Personal o solo en Modo Negocio?</summary>
+              <p>En ambos. Desde la actualización del puente LAN, tanto en <strong>Modo Negocio</strong> como activando la opción de conexión PC dentro de <strong>Modo Personal</strong> de Lex Alerts puedes vincular tu celular con LexPOS por Wi-Fi, hotspot móvil, router sin internet o cable USB usando código de 6 dígitos.</p>
+            </details>
+            <details class="faq-item" data-cat="lexalerts" open>
+              <summary>¿Qué diferencia hay entre la Edición Web (APK) y la versión de Google Play de Lex Alerts?</summary>
+              <p>Ambas incluyen todas las funciones gratis (voz peruana RENIEC, widget, historial, PDF/Excel y Modo Negocio Wi-Fi). La <strong>Edición Oficial Web</strong> muestra en «Apoyar» el QR oficial de Yape para donaciones voluntarias, mientras que la de <strong>Google Play</strong> lo omite para cumplir las políticas de pagos externos de Google.</p>
+            </details>
+            <details class="faq-item" data-cat="lexalerts" open>
+              <summary>¿Cómo apago Lex Alerts en la noche o al cerrar mi tienda para ahorrar batería?</summary>
+              <p>En la tarjeta principal del monitor pulsa <strong>Apagar</strong> y elige entre <strong>Finalizar por hoy</strong> (quita la notificación fija, ahorra batería y vuelve a encenderse sola mañana a la hora configurada o a las 08:00 a. m.) o <strong>Apagar hasta que lo encienda</strong>. También puedes pulsar <strong>APAGAR</strong> desde la notificación o tocar la insignia en el Widget.</p>
+            </details>
+            <details class="faq-item" data-cat="lexalerts">
+              <summary>¿Por qué Plin Scotiabank o Agora/Sip aparecen marcados como «No recomendado»?</summary>
+              <p>Vienen apagados por defecto en instalaciones nuevas porque las notificaciones push de esas apps bancarias pueden demorar varias horas o no llegar en segundo plano. Si las necesitas igual, puedes activarlas en <strong>Ajustes → Billeteras Monitoreadas</strong> tras confirmar el aviso.</p>
+            </details>
             <details class="faq-item" data-cat="lexsticker" open>
               <summary>¿Cómo creo un sticker con audio para WhatsApp en LexSticker sin descargar archivos .bat?</summary>
               <p>Entra directo a la web independiente de <a href="./lexsticker/" style="color:#6EE7B7;font-weight:700;">LexSticker Web</a> desde el botón <strong>Web temporal para crear stickers con audio de WhatsApp</strong>, sube tu video, GIF o foto, recorta el cuadro <code>1:1</code>, añade audio original, archivo MP3 o grabación con tu micrófono y descárgalo/compártelo en WhatsApp. Si además conectas un servidor Docker opcional en la pestaña <strong>WhatsApp</strong>, podrás enviarlo directo por QR o código de 8 dígitos. Revisa la guía interactiva en <a href="#/lex-sticker" data-route-link="lex-sticker" style="color:#6EE7B7;font-weight:700;">LexSticker</a>.</p>
@@ -1646,13 +1897,28 @@
         <div class="container faq-container">
           <div class="section-header">
             <span class="section-tag">HISTORIAL DE LANZAMIENTOS</span>
-            <h2>Novedades de Lex Junior Browser v2.8.7</h2>
-            <p>Resumen transparente de todas las mejoras, correcciones y blindajes de seguridad incluidos en esta actualización.</p>
+            <h2>Novedades del Ecosistema Lex Junior</h2>
+            <p>Resumen transparente de lanzamientos, mejoras y blindajes de seguridad en todas nuestras aplicaciones.</p>
           </div>
 
           <article class="doc-card changelog-card">
             <div class="cl-header">
-              <span class="doc-badge">LANZAMIENTO ACTUAL · v2.8.7</span>
+              <span class="doc-badge">NUEVO EN EL ECOSISTEMA · Lex Junior POS v1.0.0 + Puente Lex Alerts</span>
+              <span class="cl-date">Windows 10 / 11 (64-bit) · Ventas 100 % Local SQLite · Excel .xlsx · SUNAT · Puente Wi-Fi/USB</span>
+            </div>
+            <h3>🧾 Lanzamiento de Lex Junior POS e Integración con Lex Alerts Android</h3>
+            <ul class="doc-list">
+              <li><strong>🛠️ Instalador Oficial <code>LexPosSetup.exe</code> + Desinstalador Limpio Opcional:</strong> Ventana dedicada para instalar con accesos directos, chequeo de WebView2 y detección de base de datos previa. Al desinstalar, limpia programa, accesos, caché de WebView2 y Registro, preguntándote siempre si deseas <strong>conservar tu base de datos</strong> (con aviso claro para recuperarlo todo si reinstalas) o borrarla por completo dejando la PC 100 % limpia.</li>
+              <li><strong>📦 Presentaciones, Granel y Cobro Mixto:</strong> Venta por unidad, blíster, caja, media docena/docena con código propio, peso a granel (kg/g/L) y venta por monto exacto desde <code>S/ 0.10</code>, en Soles (PEN) y Dólares (USD online u operando 100 % local).</li>
+              <li><strong>🧾 Ticketeras 58mm/80mm/A4, Pantalla Cliente y XML SUNAT:</strong> Comprobantes configurables por tamaño, visor secundario en tiempo real para el cliente y generación local de comprobantes UBL 2.1 para SUNAT (opcional).</li>
+              <li><strong>📊 Migración Masiva Excel <code>.xlsx</code>:</strong> Importación con plantilla personalizada por rubro, detección previa de errores y exportación completa sin depender de Office.</li>
+              <li><strong>📱 Puente LAN Cifrado con Lex Alerts (Modo Negocio y Personal):</strong> Recibe cobros de Yape/Plin/Bancos en vivo sin internet, elige voz en la PC o celular, usa Auto-Match por monto exacto y escanea productos con la cámara del teléfono directo a la caja.</li>
+            </ul>
+          </article>
+
+          <article class="doc-card changelog-card">
+            <div class="cl-header">
+              <span class="doc-badge">LEX JUNIOR BROWSER · v2.8.7</span>
               <span class="cl-date">Windows 10 / 11 (64-bit) · Gmail u/0 · Temas Claro/Oscuro/Clásico · Descargas e Historial estilo Brave · PDF Studio · Blindaje y Licencias GPL-3.0</span>
             </div>
             <h3>✨ Todo lo que incluye la actualización v2.8.7</h3>
@@ -1734,15 +2000,323 @@
       </section>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- RUTA 7: #/lex-alerts (MONITOR DE COBROS YAPE/PLIN PARA ANDROID)     -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="route-page" id="route-lex-alerts" data-route-page="lex-alerts">
+      <section class="la-section">
+        <div class="container">
+          <div class="la-hero-card">
+            <img src="assets/lexalerts-logo.svg" alt="Logo Lex Alerts" class="la-hero-logo" />
+            <div class="la-hero-content">
+              <div class="catalog-meta-row">
+                <span class="catalog-tag tag-emerald">ANDROID 8.0+ · v1.0.0</span>
+                <span class="catalog-tag">100% GRATIS · SIN ANUNCIOS</span>
+                <span class="catalog-tag tag-neutral">SIN NUBE NI SUSCRIPCIONES</span>
+              </div>
+              <h1>Lex Alerts — Lector de Pagos por Voz</h1>
+              <p>
+                Anuncia al instante cada cobro de Yape, Plin, BBVA, BCP, Agora/Sip, Lemon Cash e Izipay con pronunciación peruana natural (RENIEC), widget de pantalla, cierre en PDF/Excel y conexión LAN cifrada con <strong>Lex Junior POS</strong> (tanto en <strong>Modo Negocio</strong> como en <strong>Modo Personal</strong>) y Multi-Caja Wi-Fi sin internet.
+              </p>
+              <div class="catalog-actions">
+                <a href="./downloads/LexAlerts-v1.0.0.apk" class="btn btn-primary btn-lg" id="la-route-download-btn" download>
+                  <span>⬇ Descargar Lex Alerts APK (Edición Web · <span id="la-apk-size-route">2.6</span> MB)</span>
+                </a>
+                <a href="#/lex-pos" class="btn btn-secondary btn-lg" data-route-link="lex-pos">
+                  <span>🧾 Conectar con Lex POS (PC) →</span>
+                </a>
+                <a href="#/donaciones" class="btn btn-secondary btn-lg" data-route-link="donaciones">
+                  <span>❤️ Apoyar con Yape</span>
+                </a>
+              </div>
+              <p class="la-edition-note">
+                <strong>Transparencia de ediciones:</strong> La <strong>Edición Oficial Web (APK)</strong> incluye el apartado opcional de apoyo por Yape. La versión para <strong>Google Play Store</strong> compila sin QR ni pagos externos para cumplir al 100% sus políticas.
+              </p>
+            </div>
+          </div>
+
+          <div class="section-header" style="margin-bottom: 20px;">
+            <span class="section-tag">BILLETERAS COMPATIBLES EN PERÚ</span>
+            <h2>Iconos reales, recomendadas y transparencia</h2>
+            <p>Las apps con entrega push inmediata vienen activadas por defecto; las no recomendadas permanecen apagadas con explicación clara de posibles demoras.</p>
+          </div>
+
+          <div class="la-wallets-strip">
+            <span class="la-wallet-pill pill-recommended">✓ Yape · Recomendado</span>
+            <span class="la-wallet-pill pill-recommended">✓ Plin Interbank · Recomendado</span>
+            <span class="la-wallet-pill pill-recommended">✓ Plin / BBVA · Recomendado</span>
+            <span class="la-wallet-pill pill-recommended">✓ BBVA Empresas · Recomendado</span>
+            <span class="la-wallet-pill pill-recommended">✓ BCP Banca Móvil · Recomendado</span>
+            <span class="la-wallet-pill pill-recommended">✓ Lemon Cash Perú · Recomendado</span>
+            <span class="la-wallet-pill pill-recommended">✓ Izipay / izipayYA · Recomendado</span>
+            <span class="la-wallet-pill pill-optional">ⓘ Plin Scotiabank · Opcional (demoras push)</span>
+            <span class="la-wallet-pill pill-optional">ⓘ Agora / Sip · Opcional (demoras push)</span>
+          </div>
+
+          <div class="bento-grid">
+            <article class="bento-card bento-wide">
+              <div class="card-icon">🗣️</div>
+              <h3>Voz Peruana Natural (Diccionario RENIEC)</h3>
+              <p>
+                Normaliza nombres y apellidos peruanos únicamente al pronunciarlos en voz alta (por ejemplo, <code>Junior Jhair</code> suena como <code>Yúnior Yair</code> en lugar de deletrearse letra por letra), conservando siempre el nombre exacto en pantalla, PDF y Excel.
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">🔋</div>
+              <h3>Silenciar 1h vs Finalizar por hoy</h3>
+              <p>
+                Usa <strong>Silenciar 1h</strong> para callar temporalmente la voz sin perder registros, o <strong>Apagar / Finalizar por hoy</strong> para quitar la notificación fija, ahorrar batería al máximo y reactivar solo al día siguiente.
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">📲</div>
+              <h3>Widget Oscuro en Pantalla</h3>
+              <p>
+                Consulta el total del día, el último cobro, el estado <code>EN VIVO / APAGADO</code> y silencia o reactiva la voz directo desde tu escritorio Android.
+              </p>
+            </article>
+
+            <article class="bento-card bento-wide">
+              <div class="card-icon">🏪</div>
+              <h3>Modo Personal y Modo Negocio + Puente con Lex Junior POS (Wi-Fi / Hotspot / USB)</h3>
+              <p>
+                Alterna entre uso diario personal (solo audífonos o Solo Alerta sin guardar historial) y modo tienda con caja en efectivo, bloqueo por PIN/huella, filtros por rango de fechas personalizado y cierre en PDF/Excel/WhatsApp. Además, <strong>tanto en Modo Negocio como en Modo Personal</strong> puedes vincular tu teléfono con <strong>Lex Junior POS</strong> en Windows mediante código PIN/QR (sin internet), elegir si las alertas hablan por el celular o por tu laptop/Bluetooth, y usar la cámara del celular como escáner de códigos de barras hacia la caja.
+              </p>
+            </article>
+          </div>
+
+          <div class="la-guide-box">
+            <h3>📲 Instalación rápida en Android 13+ y Xiaomi / HyperOS</h3>
+            <p style="color: var(--text-secondary); font-size: 0.92rem;">
+              Al instalar la Edición Web fuera de Play Store, sigue estos 3 pasos dentro del asistente integrado de la app:
+            </p>
+            <div class="la-install-steps">
+              <div class="la-step-item">
+                <span class="la-step-num">1</span>
+                <h4>Ajustes Restringidos (Android 13+)</h4>
+                <p>Si el sistema bloquea el lector de notificaciones, pulsa <strong>Abrir Info de App → ⋮ (3 puntos) → Permitir ajustes restringidos</strong>.</p>
+              </div>
+              <div class="la-step-item">
+                <span class="la-step-num">2</span>
+                <h4>Avisos y Lector de Notificaciones</h4>
+                <p>Concede avisos del sistema y habilita <strong>Lex Alerts</strong> en el lector local de notificaciones para anunciar tus cobros en vivo.</p>
+              </div>
+              <div class="la-step-item">
+                <span class="la-step-num">3</span>
+                <h4>Batería Sin Restricciones</h4>
+                <p>La app abre directo la ficha de batería de Xiaomi/MIUI/Android para elegir <strong>Sin restricciones</strong> e Inicio Automático.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- RUTA 8: #/lex-pos (SISTEMA COMERCIAL LEX JUNIOR POS PARA WINDOWS)   -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="route-page" id="route-lex-pos" data-route-page="lex-pos">
+      <section class="la-section">
+        <div class="container">
+          <div class="lpos-hero-card">
+            <img src="assets/pos.png" alt="Logo Lex Junior POS" class="la-hero-logo" />
+            <div class="la-hero-content">
+              <div class="catalog-meta-row">
+                <span class="catalog-tag">WINDOWS 10 / 11 (64-BIT) · v1.0.0</span>
+                <span class="catalog-tag tag-emerald">100% LOCAL · SQLITE</span>
+                <span class="catalog-tag tag-purple">GRATIS · SIN SUSCRIPCIONES</span>
+              </div>
+              <h1>Lex Junior POS — Sistema Comercial Completo</h1>
+              <p>
+                Controla ventas, presentaciones por unidad/blíster/docena/granel, caja, fiados, dólares, ticketeras, XML para SUNAT, migración masiva Excel <code>.xlsx</code> y cobros digitales en tiempo real desde <strong>Lex Alerts Android</strong>, todo guardado de forma segura y local en tu PC.
+              </p>
+              <div class="catalog-actions">
+                <a href="https://github.com/JuniorJhair/Lex-Junior/releases/download/pos-v1.0/LexPosSetup.exe" class="btn btn-primary btn-lg" download>
+                  <span>⬇ Descargar LexPosSetup.exe (Windows)</span>
+                </a>
+                <a href="#/lex-alerts" class="btn btn-secondary btn-lg" data-route-link="lex-alerts">
+                  <span>🔔 Vincular con Lex Alerts APK →</span>
+                </a>
+                <a href="#/donaciones" class="btn btn-secondary btn-lg" data-route-link="donaciones">
+                  <span>❤️ Apoyar con Yape</span>
+                </a>
+              </div>
+              <p class="la-edition-note">
+                <strong>Dos formas de uso, 100 % a tu elección:</strong> Instálalo aparte con <code>LexPosSetup.exe</code> o ábrelo como complemento opcional desde <strong>✦ +Lex → 🧾 Lex Junior POS</strong> dentro de Lex Junior Browser.
+              </p>
+            </div>
+          </div>
+
+          <div class="bento-grid">
+            <article class="bento-card bento-wide">
+              <div class="card-icon">📦</div>
+              <h3>Presentaciones Flexibles, Granel y Cobro por Monto Exacto</h3>
+              <p>
+                Vende el mismo producto por <strong>unidad, pastilla, blíster, caja, media docena o docena</strong> con precios y códigos de barras propios (descontando automáticamente del inventario base). ¿Tienes bodega o mercado? Activa venta a granel (<code>kg / g / L / m</code>) e ingresa el monto exacto que pide tu cliente (por ejemplo <code>S/ 0.50</code> o <code>S/ 2.80</code> de azúcar).
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">💱</div>
+              <h3>Soles (PEN) y Dólares (USD) + Moneda Menuda</h3>
+              <p>
+                Registra efectivo desde monedas de <code>S/ 0.10</code>, cobros mixtos (Efectivo + Yape/Plin/Tarjeta + Fiado) y permite pagos en dólares calculando el vuelto según el tipo de cambio en vivo con internet o operando <strong>100 % local sin conexión</strong>.
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">🧾</div>
+              <h3>Ticketeras 58mm / 80mm / A4, Pantalla Cliente y SUNAT</h3>
+              <p>
+                Imprime Notas de Venta, Boletas y Facturas adaptadas a ticketeras térmicas (<code>58 mm</code> / <code>80 mm</code>) o impresora A4, muestra la cuenta en tiempo real en una <strong>Pantalla del Cliente</strong> secundaria y genera XML UBL 2.1 listo para declaración SUNAT si tu negocio lo requiere.
+              </p>
+            </article>
+
+            <article class="bento-card bento-wide">
+              <div class="card-icon">📊</div>
+              <h3>Importación y Exportación Profesional en Excel (<code>.xlsx</code>)</h3>
+              <p>
+                Migra tu catálogo de entrada o salida en segundos sin depender de Microsoft Excel instalado: genera una <strong>plantilla de ejemplo personalizada según tu rubro</strong>, previsualiza errores fila por fila (<em>Dry-Run</em>) antes de guardar, crea punto de restauración automático y exporta inventario, stock mínimo y ventas en <code>.xlsx</code> nativo.
+              </p>
+            </article>
+
+            <article class="bento-card bento-wide">
+              <div class="card-icon">📱</div>
+              <h3>Puente Wi-Fi / Hotspot / USB con Lex Alerts (Negocio y Personal)</h3>
+              <p>
+                Enlaza tu celular Android con código de 6 dígitos usando Wi-Fi de router (con o sin internet), zona portátil (hotspot) o cable USB. Recibe notificaciones de Yape/Plin en la bandeja de caja para decidir cuáles corresponden a ventas, cobrar en 1 clic con <strong>Auto-Match por monto exacto</strong>, conciliar el turno y usar el celular como lector de códigos de barras.
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">🛡️</div>
+              <h3>Blindado Localmente (Roles, PIN y Respaldos AES-GCM)</h3>
+              <p>
+                Tu decides si entras directo (negocio unipersonal) o activas roles (Administrador / Cajero / Almacenero) con contraseñas fuertes PBKDF2, autorización por PIN para anular o editar precios, protección anti-valores negativos/IDOR, auditoría inmutable y copias de seguridad cifradas con <code>AES-256-GCM</code>.
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">🛠️</div>
+              <h3>Instalador Oficial y Desinstalación Limpia Opcional</h3>
+              <p>
+                El instalador detecta WebView2 y cualquier base de datos existente para no sobreescribir tus datos al actualizar. Al desinstalar, limpia el programa, accesos directos, Registro y caché de WebView2, pero <strong>siempre te pregunta si quieres conservar o eliminar tu base de datos</strong> —y te avisa claramente si queda respaldada para futuras reinstalaciones.
+              </p>
+            </article>
+          </div>
+
+          <div class="la-guide-box">
+            <h3>🛠️ ¿Cómo funciona el instalador y la desinstalación segura?</h3>
+            <p style="color: var(--text-secondary); font-size: 0.92rem;">
+              Todo el ciclo de vida de Lex Junior POS está diseñado para cuidar la información de tu negocio:
+            </p>
+            <div class="lpos-modes-grid">
+              <div class="la-step-item">
+                <span class="la-step-num">1</span>
+                <h4>Instalación sin rodeos</h4>
+                <p>Ejecuta <code>LexPosSetup.exe</code> (sin permisos de administrador): instala en <code>%LOCALAPPDATA%\Programs\LexJuniorPOS</code>, verifica WebView2, crea accesos directos y respeta tu <code>lexpos.db</code> previa si ya existía.</p>
+              </div>
+              <div class="la-step-item">
+                <span class="la-step-num">2</span>
+                <h4>Tú decides al desinstalar</h4>
+                <p>Desde Aplicaciones de Windows se abre el desinstalador visual con 2 opciones claras: <strong>Conservar base de datos</strong> (por defecto, por seguridad) o <strong>Eliminar TODO por completo</strong> con doble confirmación.</p>
+              </div>
+              <div class="la-step-item">
+                <span class="la-step-num">3</span>
+                <h4>Aviso transparente siempre</h4>
+                <p>Si eliges no borrar tu base de datos, el programa, accesos directos y cachés se limpian igual, y se te avisa la ruta exacta de tus datos para que al reinstalar retomes tu negocio exactamente donde lo dejaste.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- RUTA 9: #/donaciones (APOYO VOLUNTARIO OFICIAL LEX JUNIOR / YAPE)   -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="route-page" id="route-donaciones" data-route-page="donaciones">
+      <section class="donate-section">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-tag">APOYO VOLUNTARIO · ECOSISTEMA LEX JUNIOR</span>
+            <h2>Apoya el desarrollo gratuito de Lex Junior</h2>
+            <p>Todas nuestras aplicaciones son gratis, locales y sin suscripciones. Tu aporte voluntario ayuda a mantener servidores, dominios, licencias y nuevas mejoras.</p>
+          </div>
+
+          <div class="donate-grid">
+            <article class="donate-qr-card">
+              <span class="donate-yape-pill">💜 YAPE OFICIAL · PERÚ</span>
+              <div class="donate-qr-frame">
+                <img src="assets/yape-qr-lexjunior.png" alt="QR oficial Yape de Junior Jhair Pacherrez Neira" />
+              </div>
+              <div class="donate-owner-name">Junior Jhair Pacherrez Neira</div>
+              <div class="donate-phone-box">+51 922 840 585</div>
+              <div class="donate-card-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="donate-copy-yape">
+                  <span>📋 Copiar número Yape</span>
+                </button>
+                <a href="assets/yape-qr-lexjunior.png" class="btn btn-secondary btn-sm" download="Yape-LexJunior.png">
+                  <span>⬇ Guardar imagen QR</span>
+                </a>
+              </div>
+              <p style="font-size: 0.82rem; color: var(--text-muted);">
+                Escanea directo desde la app Yape o Plin (QR interoperable Perú). Aporte 100% opcional.
+              </p>
+            </article>
+
+            <article class="donate-info-card">
+              <span class="section-tag" style="align-self: flex-start;">TRANSPARENCIA Y SOPORTE</span>
+              <h3>¿En qué ayuda tu colaboración?</h3>
+              <ul class="donate-list">
+                <li><strong>Mantener todo gratis:</strong> Lex Alerts, Lex Junior Browser, LexSticker y Lex Class siguen disponibles sin cobros mensuales ni funciones bloqueadas.</li>
+                <li><strong>Infraestructura web y descargas:</strong> mantenimiento de <code>lexjunior.pages.dev</code> y backend gratuito de procesamiento para LexSticker Web.</li>
+                <li><strong>Distribución móvil y escritorio:</strong> soporte de publicación en Google Play Store y nuevas herramientas para emprendedores y estudiantes.</li>
+                <li><strong>Soporte directo al usuario:</strong> atención por WhatsApp y correo ante dudas, compatibilidad con billeteras o reportes.</li>
+              </ul>
+
+              <div class="donate-support-box">
+                <strong style="color: #FFFFFF;">Soporte Oficial Lex Junior</strong>
+                <p style="font-size: 0.88rem; color: var(--text-secondary);">
+                  ¿Necesitas ayuda con Lex Alerts APK, el navegador o quieres reportar una sugerencia?
+                </p>
+                <div class="donate-support-actions">
+                  <a href="https://wa.me/51922840585?text=Hola%20Lex%20Junior%2C%20te%20escribo%20desde%20la%20web%20oficial:" target="_blank" rel="noopener noreferrer" class="btn btn-sticker btn-sm">
+                    <span>💬 WhatsApp +51 922 840 585</span>
+                  </a>
+                  <a href="mailto:juniortopscr7@gmail.com?subject=Contacto%20Lex%20Junior" class="btn btn-secondary btn-sm">
+                    <span>📧 juniortopscr7@gmail.com</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
+
     <!-- CTA FINAL COMÚN -->
     <section class="final-cta">
       <div class="container final-cta-box">
         <img src="assets/logo.png" alt="Lex Junior Logo" class="cta-logo" />
-        <h2>¿Listo para navegar con privacidad real y herramientas integradas?</h2>
-        <p>Descarga el instalador oficial v2.8.7 para Windows y mantén el control total en cada pestaña.</p>
-        <a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" class="btn btn-primary btn-lg" download>
-          <span>⬇ Descargar Lex Junior Browser v2.8.7 Gratis</span>
-        </a>
+        <h2>Software local, rápido y gratuito con el sello Lex Junior</h2>
+        <p>Descarga Lex Alerts APK para tus cobros en Android, Lex Junior POS para tu tienda o Lex Junior Browser para tu PC con Windows.</p>
+        <div class="hero-cta-group" style="margin-bottom: 0;">
+          <a href="./downloads/LexAlerts-v1.0.0.apk" class="btn btn-primary btn-lg" download>
+            <span>🔔 Descargar Lex Alerts APK</span>
+          </a>
+          <a href="https://github.com/JuniorJhair/Lex-Junior/releases/download/pos-v1.0/LexPosSetup.exe" class="btn btn-secondary btn-lg" download>
+            <span>🧾 Descargar Lex POS Windows</span>
+          </a>
+          <a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" class="btn btn-secondary btn-lg" download>
+            <span>💻 Descargar Browser Windows</span>
+          </a>
+          <a href="#/donaciones" class="btn btn-secondary btn-lg" data-route-link="donaciones">
+            <span>❤️ Apoyar con Yape</span>
+          </a>
+        </div>
       </div>
     </section>
   </main>
@@ -1751,17 +2325,19 @@
     <div class="container footer-inner">
       <div class="footer-brand">
         <img src="assets/logo.png" alt="Lex Junior" />
-        <span><strong>Lex Junior Browser v2.8.7</strong> · Por Junior Pacherrez — Sin telemetría propia · Menos anuncios · Privado · Licencia GPL-3.0</span>
+        <span><strong>Lex Junior · Ecosistema de Apps Gratuitas</strong> · Por Junior Jhair Pacherrez Neira — Sin telemetría propia · Software privado y local</span>
       </div>
       <div class="footer-links">
-        <a href="#/inicio" data-route-link="inicio">Inicio</a>
-        <a href="#/funciones" data-route-link="funciones">Funciones</a>
-        <a href="#/lex-sticker" data-route-link="lex-sticker">LexSticker (Stickers + Audio)</a>
+        <a href="#/inicio" data-route-link="inicio">Catálogo</a>
+        <a href="#/lex-alerts" data-route-link="lex-alerts">Lex Alerts APK</a>
+        <a href="#/lex-pos" data-route-link="lex-pos">Lex Junior POS</a>
+        <a href="#/funciones" data-route-link="funciones">Browser</a>
+        <a href="#/lex-sticker" data-route-link="lex-sticker">LexSticker Web</a>
         <a href="#/lex-class" data-route-link="lex-class">Lex Class</a>
         <a href="#/documentacion" data-route-link="documentacion">Documentación</a>
-        <a href="#/faq" data-route-link="faq">Preguntas y Respuestas</a>
+        <a href="#/faq" data-route-link="faq">FAQ</a>
         <a href="#/novedades" data-route-link="novedades">Novedades</a>
-        <a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" download>Descargar Instalador</a>
+        <a href="#/donaciones" data-route-link="donaciones">❤️ Apoyar (Yape)</a>
       </div>
     </div>
     <div class="container footer-telemetry-strip" aria-label="Contadores públicos en vivo">

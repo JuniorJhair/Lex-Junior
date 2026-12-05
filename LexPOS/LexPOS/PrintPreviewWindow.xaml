@@ -1,0 +1,29 @@
+<Window x:Class="LexPOS.PrintPreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Vista previa de impresión - Lex Junior POS"
+        Width="700" Height="720"
+        MinWidth="340" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Icon="Assets/pos.ico"
+        Background="#0F172A">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#1E293B" Padding="14,10" BorderBrush="#334155" BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="False">
+                <TextBlock x:Name="TxtTitle" Text="Comprobante" Foreground="#F8FAFC" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <Button x:Name="BtnPrint" Content="Imprimir / Guardar PDF" Style="{StaticResource PrimaryBtn}" Padding="14,7" Click="BtnPrint_Click" Margin="0,0,8,0"/>
+                    <Button Content="Cerrar" Padding="14,7" Background="#334155" Foreground="#E2E8F0" BorderThickness="0" Click="BtnClose_Click" Cursor="Hand"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <wv2:WebView2 x:Name="PreviewWebView" Grid.Row="1"/>
+    </Grid>
+</Window>

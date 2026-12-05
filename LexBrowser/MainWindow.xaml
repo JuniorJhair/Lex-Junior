@@ -1096,6 +1096,26 @@
                                     </Border>
                                 </Grid>
                             </Button>
+
+                            <!-- 4. Lex Junior POS (Complemento modular 100% local para negocios) -->
+                            <Button x:Name="BtnLexMenuPos" Style="{StaticResource LexHubCardBtn}" Margin="0,8,0,0" Background="{DynamicResource PanelInfoPillBg}" BorderBrush="{DynamicResource PanelInfoPillBorder}" Click="BtnLexMenuPos_Click">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="🧾" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Lex Junior POS" Foreground="{DynamicResource PanelTextStrong}" FontSize="13" FontWeight="Bold"/>
+                                        <TextBlock Text="Punto de ventas, granel, presentaciones y SUNAT 100% local" Foreground="{DynamicResource PanelInfoPillFg}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Background="{DynamicResource PanelPopupBg}" BorderBrush="{DynamicResource PanelInfoPillBorder}" BorderThickness="1" CornerRadius="6"
+                                            Padding="8,3" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtLexPosMenuBadge" Text="Opcional" Foreground="{DynamicResource PanelInfoPillFg}" FontSize="10.5" FontWeight="Bold"/>
+                                    </Border>
+                                </Grid>
+                            </Button>
                         </StackPanel>
                     </Border>
                 </Popup>

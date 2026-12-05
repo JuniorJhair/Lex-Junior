@@ -1,0 +1,22 @@
+<Window x:Class="LexPOS.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Lex Junior POS"
+        Width="1180" Height="740"
+        MinWidth="380" MinHeight="480"
+        WindowStartupLocation="Manual"
+        Icon="Assets/pos.ico"
+        Background="#0F172A">
+    <Grid>
+        <wv2:WebView2 x:Name="PosWebView" DefaultBackgroundColor="#0F172A"/>
+
+        <Border x:Name="LoadingOverlay" Background="#0F172A" Visibility="Visible">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Image Source="Assets/pos.png" Width="76" Height="76" Margin="0,0,0,16"/>
+                <TextBlock Text="Lex Junior POS" Foreground="#F8FAFC" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="Iniciando motor seguro 100% local..." Foreground="#94A3B8" FontSize="13" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

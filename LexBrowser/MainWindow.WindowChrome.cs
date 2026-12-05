@@ -1092,6 +1092,10 @@ public partial class MainWindow
             {
                 TxtLexPlayerMenuBadge.Text = LexPlayerLauncher.IsPlayerInstalled() ? "Abrir" : "Ver / Instalar";
             }
+            if (TxtLexPosMenuBadge != null)
+            {
+                TxtLexPosMenuBadge.Text = LexPosLauncher.IsPosInstalled() ? "Abrir" : "Opcional";
+            }
         });
     }
 
@@ -1114,6 +1118,36 @@ public partial class MainWindow
         e.Handled = true;
         if (PopupLexHub != null) PopupLexHub.IsOpen = false;
         OpenOrInstallLexPlayer();
+    }
+
+    private void BtnLexMenuPos_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (PopupLexHub != null) PopupLexHub.IsOpen = false;
+        OpenOrInstallLexPos();
+    }
+
+    internal void OpenOrInstallLexPos()
+    {
+        if (IsLocked) return;
+
+        if (LexPosLauncher.TryLaunchPos())
+        {
+            return;
+        }
+
+        try
+        {
+            var dlg = new UI.Views.LexPosSetupDialog
+            {
+                Owner = this
+            };
+            dlg.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[LexPOS] Error al abrir complemento Lex POS: {ex}");
+        }
     }
 
     internal void OpenOrInstallLexPlayer()
