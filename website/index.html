@@ -6,7 +6,7 @@
   <title>Lex Junior — Catálogo Oficial de Apps Gratuitas y Sin Telemetría</title>
   <meta name="description" content="Ecosistema Lex Junior por Junior Pacherrez: aplicaciones gratuitas, rápidas y locales para Android, Windows y Web. Descarga Lex Alerts APK, Lex Junior POS, Lex Junior Browser, LexSticker Web y Lex Class." />
   <link rel="canonical" href="https://lexjunior.pages.dev/" />
-  <meta name="theme-color" content="#07070B" />
+  <meta name="theme-color" id="meta-theme-color" content="#F7F8FC" />
   <meta property="og:title" content="Lex Junior — Catálogo Oficial de Aplicaciones Gratuitas" />
   <meta property="og:description" content="Software peruano gratuito, privado y local: Lex Alerts (alertas Yape/Plin por voz), Lex Junior POS (ventas e inventario local), Lex Junior Browser (Windows), LexSticker Web y Lex Class." />
   <meta property="og:url" content="https://lexjunior.pages.dev/" />
@@ -18,6 +18,17 @@
   <meta name="twitter:description" content="Lex Alerts APK, Lex Junior POS, Lex Junior Browser, LexSticker Web y Lex Class. Todo 100% gratis, sin anuncios ni telemetría propia." />
   <meta name="twitter:image" content="https://lexjunior.pages.dev/assets/logo.png" />
   <link rel="icon" type="image/x-icon" href="assets/favicon.ico" />
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('lex_web_theme') === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          var meta = document.getElementById('meta-theme-color');
+          if (meta) meta.setAttribute('content', '#0C0E14');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -58,6 +69,10 @@
       </nav>
 
       <div class="nav-actions">
+        <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" aria-label="Activar tema oscuro" aria-pressed="false" title="Cambiar entre tema claro y oscuro">
+          <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+          <span class="theme-toggle-text">Oscuro</span>
+        </button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-nav-catalog">
           <span>⬇ Catálogo</span>
         </button>
@@ -1412,7 +1427,7 @@
                     <span class="ls-step-num">1</span>
                     <div>
                       <h4>Pulsa «Abrir LexSticker Web»</h4>
-                      <p>Entra a la web independiente en <a href="./lexsticker/" style="color:#6EE7B7;font-weight:700;">lexjunior.pages.dev/lexsticker/</a> desde tu PC o celular.</p>
+                      <p>Entra a la web independiente en <a href="./lexsticker/" class="inline-emerald-link">lexjunior.pages.dev/lexsticker/</a> desde tu PC o celular.</p>
                     </div>
                   </div>
                   <div class="ls-launch-step">
@@ -1438,7 +1453,7 @@
                     <span class="ls-step-num">1</span>
                     <div>
                       <h4>Servidor Público Gratis Conectado</h4>
-                      <p><a href="./lexsticker/" style="color:#6EE7B7;font-weight:700;">LexSticker Web</a> se conecta automáticamente a nuestro backend gratuito en Render (<code>lexsticker.onrender.com</code>) con FFmpeg + WebP + Opus y sesiones aisladas por usuario.</p>
+                      <p><a href="./lexsticker/" class="inline-emerald-link">LexSticker Web</a> se conecta automáticamente a nuestro backend gratuito en Render (<code>lexsticker.onrender.com</code>) con FFmpeg + WebP + Opus y sesiones aisladas por usuario.</p>
                     </div>
                   </div>
                   <div class="ls-launch-step">
@@ -1487,7 +1502,7 @@
                     <h3>Abre LexSticker Web sin descargar ni usar .bat</h3>
                   </div>
                   <p>
-                    Haz clic en el botón <strong>Abrir LexSticker Web</strong> (<a href="./lexsticker/" style="color:#6EE7B7;font-weight:700;"><code>lexjunior.pages.dev/lexsticker/</code></a>) desde tu laptop o celular. Se abrirá el estudio completo con su propio diseño listo para usar.
+                    Haz clic en el botón <strong>Abrir LexSticker Web</strong> (<a href="./lexsticker/" class="inline-emerald-link"><code>lexjunior.pages.dev/lexsticker/</code></a>) desde tu laptop o celular. Se abrirá el estudio completo con su propio diseño listo para usar.
                   </p>
                   <div class="ls-step-tip">
                     💡 <strong>Opcional (envío por QR):</strong> Si quieres que el sticker llegue solo a tu WhatsApp por QR o código de 8 dígitos (como <code>audioStickerMessage</code>), conecta la URL de tu servidor Docker en la pestaña <strong>WhatsApp Vincular</strong>.
@@ -1706,12 +1721,12 @@
                 <span class="doc-badge">SECCIÓN 7</span>
                 <h3>LexSticker: Web Temporal para Stickers con Audio de WhatsApp</h3>
                 <p>
-                  Accesible directamente desde tu navegador en <a href="./lexsticker/" style="color:#6EE7B7;font-weight:700;"><code>lexjunior.pages.dev/lexsticker/</code></a> con diseño propio e independiente, sin instalar programas ni ejecutar archivos <code>.bat</code>.
+                  Accesible directamente desde tu navegador en <a href="./lexsticker/" class="inline-emerald-link"><code>lexjunior.pages.dev/lexsticker/</code></a> con diseño propio e independiente, sin instalar programas ni ejecutar archivos <code>.bat</code>.
                 </p>
                 <ul class="doc-list">
                   <li><strong>Entradas compatibles:</strong> Videos (<code>MP4</code>, <code>MOV</code>, <code>WEBM</code>), <code>GIF</code> animados e imágenes (<code>JPG</code>, <code>PNG</code>, <code>WebP</code>) recortados en <code>512×512</code> y rango configurable de <code>5 s</code> o <code>10 s</code>.</li>
                   <li><strong>Audio y voz en el navegador:</strong> Conserva el sonido original del video, carga pistas (<code>MP3</code>, <code>WAV</code>, <code>OGG</code>, <code>M4A</code>) o graba tu propia voz con el micrófono para exportar o compartir tu clip por WhatsApp.</li>
-                  <li><strong>Conexión Docker opcional para QR directo:</strong> Si conectas un backend de <code>LexStickers</code> (Docker con FFmpeg + WhatsApp), habilitas vinculación por QR o código de 8 dígitos y envío nativo (<code>audioSticker</code>, <code>stickerDirect</code> y <code>dual</code>). <a href="#/lex-sticker" data-route-link="lex-sticker" style="color:#6EE7B7;font-weight:700;">Ver simulador y guía paso a paso →</a></li>
+                  <li><strong>Conexión Docker opcional para QR directo:</strong> Si conectas un backend de <code>LexStickers</code> (Docker con FFmpeg + WhatsApp), habilitas vinculación por QR o código de 8 dígitos y envío nativo (<code>audioSticker</code>, <code>stickerDirect</code> y <code>dual</code>). <a href="#/lex-sticker" data-route-link="lex-sticker" class="inline-emerald-link">Ver simulador y guía paso a paso →</a></li>
                 </ul>
               </article>
 
@@ -1823,7 +1838,7 @@
             </details>
             <details class="faq-item" data-cat="lexsticker" open>
               <summary>¿Cómo creo un sticker con audio para WhatsApp en LexSticker sin descargar archivos .bat?</summary>
-              <p>Entra directo a la web independiente de <a href="./lexsticker/" style="color:#6EE7B7;font-weight:700;">LexSticker Web</a> desde el botón <strong>Web temporal para crear stickers con audio de WhatsApp</strong>, sube tu video, GIF o foto, recorta el cuadro <code>1:1</code>, añade audio original, archivo MP3 o grabación con tu micrófono y descárgalo/compártelo en WhatsApp. Si además conectas un servidor Docker opcional en la pestaña <strong>WhatsApp</strong>, podrás enviarlo directo por QR o código de 8 dígitos. Revisa la guía interactiva en <a href="#/lex-sticker" data-route-link="lex-sticker" style="color:#6EE7B7;font-weight:700;">LexSticker</a>.</p>
+              <p>Entra directo a la web independiente de <a href="./lexsticker/" class="inline-emerald-link">LexSticker Web</a> desde el botón <strong>Web temporal para crear stickers con audio de WhatsApp</strong>, sube tu video, GIF o foto, recorta el cuadro <code>1:1</code>, añade audio original, archivo MP3 o grabación con tu micrófono y descárgalo/compártelo en WhatsApp. Si además conectas un servidor Docker opcional en la pestaña <strong>WhatsApp</strong>, podrás enviarlo directo por QR o código de 8 dígitos. Revisa la guía interactiva en <a href="#/lex-sticker" data-route-link="lex-sticker" class="inline-emerald-link">LexSticker</a>.</p>
             </details>
             <details class="faq-item" data-cat="general" open>
               <summary>¿Necesito instalar extensiones para bloquear anuncios, editar PDFs o subir el volumen a 300%?</summary>
@@ -2278,7 +2293,7 @@
               </ul>
 
               <div class="donate-support-box">
-                <strong style="color: #FFFFFF;">Soporte Oficial Lex Junior</strong>
+                <strong class="donate-support-title">Soporte Oficial Lex Junior</strong>
                 <p style="font-size: 0.88rem; color: var(--text-secondary);">
                   ¿Necesitas ayuda con Lex Alerts APK, el navegador o quieres reportar una sugerencia?
                 </p>

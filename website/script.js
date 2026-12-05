@@ -3,6 +3,45 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 document.addEventListener('DOMContentLoaded', () => {
+  // 0. Selector de tema global (Claro por defecto, Oscuro opcional)
+  const themeToggleBtn = document.getElementById('btn-theme-toggle');
+  const metaThemeColor = document.getElementById('meta-theme-color');
+  const THEME_STORAGE_KEY = 'lex_web_theme';
+
+  const applySiteTheme = (theme, persist = false) => {
+    const isDark = theme === 'dark';
+    if (isDark) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute('content', isDark ? '#0C0E14' : '#F7F8FC');
+    }
+    if (themeToggleBtn) {
+      const ico = themeToggleBtn.querySelector('.theme-toggle-icon');
+      const txt = themeToggleBtn.querySelector('.theme-toggle-text');
+      if (ico) ico.textContent = isDark ? '☀️' : '🌙';
+      if (txt) txt.textContent = isDark ? 'Claro' : 'Oscuro';
+      themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+      themeToggleBtn.setAttribute('aria-label', isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
+      themeToggleBtn.setAttribute('title', isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  applySiteTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
+  themeToggleBtn?.addEventListener('click', () => {
+    const currentIsDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    applySiteTheme(currentIsDark ? 'light' : 'dark', true);
+  });
+
   // 1. Router Cliente Multi-Ruta (#/inicio, #/funciones, #/lex-class, #/documentacion, #/faq, #/novedades)
   const routePages = document.querySelectorAll('.route-page');
   const navRouteLinks = document.querySelectorAll('.nav-route-link');
