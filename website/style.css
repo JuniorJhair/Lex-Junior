@@ -4466,7 +4466,575 @@ section {
   .ls-launch-grid,
   .ls-modes-grid,
   .ls-dual-sliders,
-  .ls-sound-grid {
+  .ls-sound-grid,
+  .catalog-grid,
+  .donate-grid,
+  .la-hero-card {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ECOSISTEMA LEX JUNIOR · CATÁLOGO, LEX ALERTS Y DONACIONES
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.nav-alert-pill {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.52);
+  color: #6EE7B7;
+}
+
+.nav-donate-link {
+  color: #FDBA74 !important;
+  border-color: rgba(255, 107, 0, 0.28) !important;
+  background: rgba(255, 107, 0, 0.08);
+}
+
+.nav-donate-link:hover,
+.nav-donate-link.active {
+  color: #FFFFFF !important;
+  background: linear-gradient(135deg, rgba(255, 107, 0, 0.25), rgba(234, 88, 12, 0.24)) !important;
+  border-color: rgba(255, 107, 0, 0.58) !important;
+}
+
+.catalog-section {
+  padding: 40px 0 64px;
+}
+
+.catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 auto 30px;
+}
+
+.catalog-filter-pill {
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.catalog-filter-pill:hover {
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.catalog-filter-pill.active {
+  color: #FFFFFF;
+  background: linear-gradient(135deg, rgba(255, 107, 0, 0.28), rgba(124, 58, 237, 0.3));
+  border-color: rgba(255, 107, 0, 0.6);
+  box-shadow: 0 8px 24px rgba(255, 107, 0, 0.16);
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px;
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(16px);
+  transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
+}
+
+.catalog-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 107, 0, 0.42);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.catalog-card.catalog-card-featured {
+  grid-column: span 2;
+  background: linear-gradient(135deg, rgba(255, 107, 0, 0.12), rgba(18, 17, 27, 0.9) 52%, rgba(16, 185, 129, 0.11));
+  border-color: rgba(255, 107, 0, 0.45);
+}
+
+.catalog-card.hidden-by-filter {
+  display: none;
+}
+
+.catalog-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.catalog-icon-box {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 1.75rem;
+}
+
+.catalog-icon-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.catalog-title-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.catalog-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.catalog-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 107, 0, 0.16);
+  border: 1px solid rgba(255, 107, 0, 0.42);
+  color: #FDBA74;
+}
+
+.catalog-tag.tag-emerald {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.46);
+  color: #6EE7B7;
+}
+
+.catalog-tag.tag-purple {
+  background: rgba(124, 58, 237, 0.2);
+  border-color: rgba(168, 85, 247, 0.46);
+  color: #DDD6FE;
+}
+
+.catalog-tag.tag-neutral {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #E2E8F0;
+}
+
+.catalog-card h3 {
+  font-size: 1.25rem;
+  color: #FFFFFF;
+  margin-bottom: 4px;
+}
+
+.catalog-subtitle {
+  font-size: 0.94rem;
+  color: var(--text-secondary);
+}
+
+.catalog-bullets {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin-top: 2px;
+}
+
+.catalog-bullets li {
+  font-size: 0.88rem;
+  color: #D4D4E4;
+  padding-left: 18px;
+  position: relative;
+}
+
+.catalog-bullets li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: var(--accent-emerald);
+  font-weight: 800;
+}
+
+.catalog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.catalog-dl-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+/* ─── Banner de Donación en Inicio ─── */
+.donate-teaser-banner {
+  margin-top: 28px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.18), rgba(255, 107, 0, 0.12));
+  border: 1px solid rgba(168, 85, 247, 0.42);
+}
+
+.donate-teaser-text h3 {
+  font-size: 1.08rem;
+  color: #FFFFFF;
+  margin-bottom: 4px;
+}
+
+.donate-teaser-text p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* ─── Ruta Lex Alerts ─── */
+.la-section {
+  padding: 56px 0 80px;
+}
+
+.la-hero-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 28px;
+  align-items: center;
+  padding: 32px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(255, 107, 0, 0.16), rgba(18, 17, 27, 0.92) 55%, rgba(16, 185, 129, 0.12));
+  border: 1px solid rgba(255, 107, 0, 0.45);
+  box-shadow: var(--shadow-deep);
+  margin-bottom: 36px;
+}
+
+.la-hero-logo {
+  width: 112px;
+  height: 112px;
+  border-radius: 26px;
+  box-shadow: 0 18px 42px rgba(234, 88, 12, 0.34);
+}
+
+.la-hero-content h1 {
+  font-size: clamp(2rem, 4vw, 2.85rem);
+  color: #FFFFFF;
+  margin: 8px 0 10px;
+}
+
+.la-hero-content p {
+  color: var(--text-secondary);
+  font-size: 1.02rem;
+  max-width: 760px;
+  margin-bottom: 18px;
+}
+
+.la-edition-note {
+  margin-top: 12px;
+  font-size: 0.84rem;
+  color: #CBD5E1;
+}
+
+.la-wallets-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 22px 0 36px;
+}
+
+.la-wallet-pill {
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #F3F4F6;
+}
+
+.la-wallet-pill.pill-recommended {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.11);
+  color: #A7F3D0;
+}
+
+.la-wallet-pill.pill-optional {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.1);
+  color: #FDE68A;
+}
+
+.la-guide-box {
+  margin-top: 32px;
+  padding: 26px;
+  border-radius: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.la-guide-box h3 {
+  font-size: 1.2rem;
+  color: #FFFFFF;
+  margin-bottom: 12px;
+}
+
+.la-install-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.la-step-item {
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.la-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(255, 107, 0, 0.24);
+  color: #FDBA74;
+  font-weight: 800;
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+
+.la-step-item h4 {
+  font-size: 0.98rem;
+  color: #FFFFFF;
+  margin-bottom: 4px;
+}
+
+.la-step-item p {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+/* ─── Ruta Lex Junior POS (#/lex-pos) ─── */
+.nav-pos-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: rgba(249, 115, 22, 0.22);
+  border: 1px solid rgba(251, 146, 60, 0.52);
+  color: #FED7AA;
+  margin-left: 5px;
+}
+
+.lpos-hero-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 28px;
+  align-items: center;
+  padding: 32px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.18), rgba(15, 23, 42, 0.94) 55%, rgba(56, 189, 248, 0.12));
+  border: 1px solid rgba(249, 115, 22, 0.48);
+  box-shadow: var(--shadow-deep);
+  margin-bottom: 36px;
+}
+
+.lpos-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+@media (max-width: 920px) {
+  .lpos-hero-card {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+  }
+  .lpos-modes-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ─── Ruta Donaciones (#/donaciones) ─── */
+.donate-section {
+  padding: 56px 0 84px;
+}
+
+.donate-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.donate-qr-card,
+.donate-info-card {
+  padding: 28px;
+  border-radius: 22px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.donate-qr-card {
+  align-items: center;
+  text-align: center;
+  background: linear-gradient(155deg, rgba(109, 40, 217, 0.24), rgba(18, 17, 27, 0.92) 60%, rgba(16, 185, 129, 0.14));
+  border-color: rgba(168, 85, 247, 0.45);
+}
+
+.donate-yape-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  background: rgba(124, 58, 237, 0.28);
+  border: 1px solid rgba(192, 132, 252, 0.55);
+  color: #F3E8FF;
+}
+
+.donate-qr-frame {
+  padding: 16px;
+  background: #FFFFFF;
+  border-radius: 22px;
+  box-shadow: 0 18px 46px rgba(109, 40, 217, 0.35);
+}
+
+.donate-qr-frame img {
+  display: block;
+  width: 240px;
+  height: 240px;
+  border-radius: 10px;
+}
+
+.donate-owner-name {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.donate-phone-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #FDE68A;
+  letter-spacing: 0.4px;
+}
+
+.donate-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.donate-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.donate-list li {
+  position: relative;
+  padding-left: 22px;
+  color: #D4D4E4;
+  font-size: 0.94rem;
+}
+
+.donate-list li::before {
+  content: "♥";
+  position: absolute;
+  left: 0;
+  color: #FB923C;
+}
+
+.donate-support-box {
+  margin-top: auto;
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.donate-support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 920px) {
+  .catalog-card.catalog-card-featured {
+    grid-column: span 1;
+  }
+  .la-install-steps {
+    grid-template-columns: 1fr;
+  }
+  .donate-teaser-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .catalog-bullets {
+    grid-template-columns: 1fr;
+  }
+  .catalog-dl-meta {
+    margin-left: 0;
+    width: 100%;
+  }
+  .donate-qr-frame img {
+    width: 205px;
+    height: 205px;
   }
 }

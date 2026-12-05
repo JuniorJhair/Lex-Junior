@@ -1,0 +1,3 @@
+-keep class com.lexjunior.lexalerts.data.local.** { *; }
+-keep class com.lexjunior.lexalerts.network.** { *; }
+-dontwarn com.google.zxing.**

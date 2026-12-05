@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Arco inferior naranja LexJunior -->
+    <path android:pathData="M34,37 C23,49 23,66 36,75 C44,80 56,81 65,77 C52,79 41,75 35,69 C28,61 29,48 34,37 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="64"
+                android:endY="79"
+                android:startX="24"
+                android:startY="40"
+                android:type="linear">
+                <item android:color="#FFFB923C" android:offset="0.0" />
+                <item android:color="#FFEA580C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Cuerpo geométrico "L" de la familia LexJunior -->
+    <path
+        android:fillColor="#FF111218"
+        android:pathData="M56,28 C44,30 35,44 33,67 C33,70 35,72 39,72 L78,72 C76,65 69,63 51,63 L55,34 C56,31 58,28 56,28 Z" />
+
+    <!-- Faceta naranja interior de la L -->
+    <path android:pathData="M56,28 L51,63 L36,68 C39,51 47,36 56,28 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="36"
+                android:endY="68"
+                android:startX="56"
+                android:startY="28"
+                android:type="linear">
+                <item android:color="#FFFB923C" android:offset="0.0" />
+                <item android:color="#FFEA580C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Faceta inferior acento marca -->
+    <path android:pathData="M41,72 L78,72 C76,68 70,66 60,67 L41,72 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="78"
+                android:endY="71"
+                android:startX="41"
+                android:startY="69"
+                android:type="linear">
+                <item android:color="#FFEA580C" android:offset="0.0" />
+                <item android:color="#FFC2410C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Ondas de alerta sonora + punto de notificación activa (Lex Alerts) -->
+    <path
+        android:fillColor="#FFEA580C"
+        android:pathData="M61,39 C70,39 77,45 77,54 L73,54 C73,47.5 67.8,43 61,43 Z" />
+    <path
+        android:fillColor="#FFFB923C"
+        android:pathData="M61,47 C66,47 69,50 69,54.5 L65.2,54.5 C65.2,51.8 63.3,50.5 61,50.5 Z" />
+    <path
+        android:fillColor="#FF059669"
+        android:pathData="M62,56.5 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+</vector>

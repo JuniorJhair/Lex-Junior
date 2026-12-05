@@ -88,6 +88,10 @@ public static class BrowserThemeManager
                 {
                     lpsd.UpdateThemeStyles(target);
                 }
+                else if (win is UI.Views.LexPosSetupDialog lposd)
+                {
+                    lposd.UpdateThemeStyles(target);
+                }
                 else if (win is UI.Views.ImportWizardWindow iww)
                 {
                     iww.UpdateThemeStyles(target);

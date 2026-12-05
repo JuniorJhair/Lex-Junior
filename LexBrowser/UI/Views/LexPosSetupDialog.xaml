@@ -1,0 +1,40 @@
+<Window x:Class="LexBrowser.UI.Views.LexPosSetupDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lex Junior POS — Complemento Opcional"
+        Width="520"
+        Height="430"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        WindowStyle="ToolWindow">
+    <Border x:Name="RootBorder" Padding="24">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                <TextBlock Text="🧾 Lex Junior POS (Sistema de Ventas 100% Local)" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TxtSubtitle" Text="Complemento modular opcional para negocios — funciona dentro del menú +Lex o descargado como app independiente." FontSize="12.5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <Border x:Name="InfoCard" Grid.Row="1" CornerRadius="12" BorderThickness="1" Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="¿Qué incluye Lex Junior POS?" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="TxtBullets" TextWrapping="Wrap" LineHeight="21" FontSize="12.5"
+                               Text="• Presentaciones por producto: unidad, pastilla/blíster/caja, media docena y docena con código de barras propio.&#x0a;• Venta a granel (kg/gramos/litros) y por monto exacto (ej. S/ 0.50 o S/ 2.80 de azúcar).&#x0a;• Base de datos SQLite 100% local en tu PC, respaldo cifrado AES-GCM y modos de acceso elegibles (directo, PIN o roles).&#x0a;• Efectivo desde S/ 0.10, Yape/Plin, Fiados, Dólares (USD online u operando 100% local), ticketeras 58mm/80mm/A4 y SUNAT UBL 2.1 opcional."/>
+                    <TextBlock x:Name="TxtStatus" Text="" FontSize="12.5" FontWeight="SemiBold" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                    <ProgressBar x:Name="InstallProgress" Height="7" Margin="0,8,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="BtnCancel" Content="Cerrar" Padding="16,9" Margin="0,0,10,0" Click="BtnCancel_Click" Cursor="Hand"/>
+                <Button x:Name="BtnAction" Content="Instalar y Abrir Lex POS" Padding="18,9" FontWeight="Bold" Cursor="Hand"
+                        Background="#F97316" Foreground="White" BorderThickness="0" Click="BtnAction_Click"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

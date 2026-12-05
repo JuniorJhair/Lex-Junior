@@ -9,24 +9,30 @@ document.addEventListener('DOMContentLoaded', () => {
   const navLinksContainer = document.getElementById('nav-links');
 
   const routeTitles = {
-    'inicio': 'Lex Junior Browser v2.8.7 — Navegador Privado, Rápido y Sin Telemetría Propia',
-    'funciones': 'Funciones y Perfiles de Privacidad A/B/C — Lex Junior Browser v2.8.7',
-    'lex-sticker': 'LexSticker — Estudio de Stickers con Audio para WhatsApp',
-    'lex-class': 'Lex Junior Class — Academia Interactiva en Lex Junior',
-    'documentacion': 'Documentación Oficial y Manual Técnico — Lex Junior Browser v2.8.7',
-    'faq': 'Preguntas y Respuestas (FAQ) — Lex Junior Browser v2.8.7',
-    'novedades': 'Novedades y Changelog v2.8.7 — Lex Junior Browser'
+    'inicio': 'Lex Junior — Catálogo Oficial de Apps Gratuitas y Sin Telemetría',
+    'lex-alerts': 'Lex Alerts APK — Monitor de Cobros Yape y Plin por Voz | Lex Junior',
+    'lex-pos': 'Lex Junior POS — Sistema de Ventas, Caja, SUNAT e Inventario 100% Local | Lex Junior',
+    'funciones': 'Lex Junior Browser — Funciones y Perfiles de Privacidad A/B/C',
+    'lex-sticker': 'LexSticker — Estudio de Stickers con Audio para WhatsApp | Lex Junior',
+    'lex-class': 'Lex Junior Class — Academia Interactiva | Lex Junior',
+    'documentacion': 'Documentación Oficial y Manual Técnico — Lex Junior',
+    'faq': 'Preguntas y Respuestas (FAQ) — Lex Junior',
+    'novedades': 'Novedades y Changelog — Lex Junior',
+    'donaciones': 'Apoyar a Lex Junior — Donación Voluntaria por Yape'
   };
 
   const normalizeRoute = (rawHash) => {
     const clean = (rawHash || '').replace(/^#\/?/, '').trim().toLowerCase();
-    if (!clean || clean === 'inicio' || clean === 'preview') return 'inicio';
-    if (clean === 'funciones' || clean === 'features' || clean === 'telemetry') return 'funciones';
+    if (!clean || clean === 'inicio' || clean === 'preview' || clean === 'catalogo') return 'inicio';
+    if (clean === 'lex-alerts' || clean === 'lexalerts' || clean === 'alerts' || clean === 'pagos') return 'lex-alerts';
+    if (clean === 'lex-pos' || clean === 'lexpos' || clean === 'pos' || clean === 'ventas') return 'lex-pos';
+    if (clean === 'funciones' || clean === 'features' || clean === 'telemetry' || clean === 'browser') return 'funciones';
     if (clean === 'lex-sticker' || clean === 'lexsticker' || clean === 'sticker' || clean === 'stickers') return 'lex-sticker';
     if (clean === 'lex-class' || clean === 'lexclass' || clean === 'class') return 'lex-class';
     if (clean === 'documentacion' || clean === 'docs' || clean === 'specs') return 'documentacion';
     if (clean === 'faq' || clean === 'preguntas') return 'faq';
     if (clean === 'novedades' || clean === 'changelog') return 'novedades';
+    if (clean === 'donaciones' || clean === 'donacion' || clean === 'apoyar' || clean === 'yape') return 'donaciones';
     return 'inicio';
   };
 
@@ -1088,4 +1094,65 @@ document.addEventListener('DOMContentLoaded', () => {
   renderLsMedia();
   renderLsControls();
   updateLsProgress();
+
+  // 11. Catálogo de Aplicaciones Lex Junior (filtros por plataforma + salto suave)
+  const catalogFilterPills = document.querySelectorAll('.catalog-filter-pill');
+  const catalogCards = document.querySelectorAll('.catalog-card');
+  catalogFilterPills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      const target = pill.dataset.catalogFilter || 'all';
+      catalogFilterPills.forEach((p) => p.classList.remove('active'));
+      pill.classList.add('active');
+      catalogCards.forEach((card) => {
+        const platforms = (card.dataset.platform || '').split(/\s+/);
+        const show = target === 'all' || platforms.includes(target);
+        card.classList.toggle('hidden-by-filter', !show);
+      });
+    });
+  });
+
+  const scrollToCatalog = () => {
+    const go = () => document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (normalizeRoute(window.location.hash) !== 'inicio') {
+      window.location.hash = '#/inicio';
+      activateRoute('inicio', false);
+      setTimeout(go, 80);
+    } else {
+      go();
+    }
+  };
+
+  document.getElementById('btn-jump-catalog')?.addEventListener('click', scrollToCatalog);
+  document.getElementById('btn-nav-catalog')?.addEventListener('click', scrollToCatalog);
+
+  // 12. Botón copiar número Yape en apartado Donaciones (#/donaciones)
+  const copyYapeBtn = document.getElementById('donate-copy-yape');
+  if (copyYapeBtn) {
+    copyYapeBtn.addEventListener('click', async () => {
+      const phone = '+51 922 840 585';
+      const orig = copyYapeBtn.textContent;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(phone);
+        copied = true;
+      } catch {
+        try {
+          const tmp = document.createElement('textarea');
+          tmp.value = phone;
+          tmp.style.position = 'fixed';
+          tmp.style.opacity = '0';
+          document.body.appendChild(tmp);
+          tmp.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(tmp);
+        } catch {
+          copied = false;
+        }
+      }
+      copyYapeBtn.textContent = copied ? '✅ Número copiado' : phone;
+      setTimeout(() => {
+        copyYapeBtn.textContent = orig;
+      }, 2000);
+    });
+  }
 });
