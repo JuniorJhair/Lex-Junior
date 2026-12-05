@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.lexjunior.lexalerts.BuildConfig
 import com.lexjunior.lexalerts.LexAlertsApp
 import com.lexjunior.lexalerts.data.backup.AutoBackupEntry
 import com.lexjunior.lexalerts.data.export.PdfClosureWriter
@@ -26,10 +27,13 @@ import com.lexjunior.lexalerts.domain.model.PcVoiceMode
 import com.lexjunior.lexalerts.domain.model.ScheduleConfig
 import com.lexjunior.lexalerts.domain.model.ThemeMode
 import com.lexjunior.lexalerts.domain.model.UsageMode
+import com.lexjunior.lexalerts.domain.model.VoiceBoostLevel
 import com.lexjunior.lexalerts.domain.model.VoiceProfileMode
 import com.lexjunior.lexalerts.domain.model.VoiceStyle
 import com.lexjunior.lexalerts.domain.schedule.ScheduleEvaluator
 import com.lexjunior.lexalerts.domain.security.PinCrypto
+import com.lexjunior.lexalerts.domain.update.InstallChannel
+import com.lexjunior.lexalerts.domain.update.UpdateEvaluation
 import com.lexjunior.lexalerts.network.ClientConnectionState
 import com.lexjunior.lexalerts.network.ConnectedLanClient
 import com.lexjunior.lexalerts.network.LanSyncServer
@@ -41,6 +45,9 @@ import com.lexjunior.lexalerts.service.OEMStabilityHelper
 import com.lexjunior.lexalerts.service.PaymentForegroundService
 import com.lexjunior.lexalerts.service.SetupReminderNotifier
 import com.lexjunior.lexalerts.service.SystemHealthSnapshot
+import com.lexjunior.lexalerts.update.PlatformAppUpdater
+import com.lexjunior.lexalerts.update.UpdateInstallProgress
+import com.lexjunior.lexalerts.update.UpdateUiState
 import com.lexjunior.lexalerts.widget.LexAlertsWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -80,7 +87,8 @@ data class DashboardUiState(
     val clientConnectionState: ClientConnectionState = ClientConnectionState.Idle,
     val satelliteEphemeralFeed: List<PaymentRecord> = emptyList(),
     val installedVoices: List<InstalledVoiceOption> = emptyList(),
-    val autoBackups: List<AutoBackupEntry> = emptyList()
+    val autoBackups: List<AutoBackupEntry> = emptyList(),
+    val updateState: UpdateUiState = UpdateUiState(supportsInAppUpdate = PlatformAppUpdater.supportsInAppUpdate)
 )
 
 class LexAlertsViewModel(application: Application) : AndroidViewModel(application) {
@@ -102,6 +110,16 @@ class LexAlertsViewModel(application: Application) : AndroidViewModel(applicatio
     val statusBannerMessage: StateFlow<String?> = _statusBannerMessage.asStateFlow()
 
     private val _autoBackups = MutableStateFlow<List<AutoBackupEntry>>(emptyList())
+    private val _updateState = MutableStateFlow(
+        UpdateUiState(
+            supportsInAppUpdate = PlatformAppUpdater.supportsInAppUpdate,
+            evaluation = if (PlatformAppUpdater.supportsInAppUpdate) {
+                PlatformAppUpdater.loadCachedForcedUpdate(application) ?: UpdateEvaluation.UpToDate
+            } else {
+                UpdateEvaluation.UpToDate
+            }
+        )
+    )
 
     init {
         LexAlertsWidgetProvider.syncPinnedState(application)
@@ -109,6 +127,12 @@ class LexAlertsViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             paymentRepo.simulatedAlerts.collect { sim ->
                 showMessage("Prueba OK: lector detectó ${sim.formattedAmount} simulados (no suma a caja)")
+            }
+        }
+        if (PlatformAppUpdater.supportsInAppUpdate) {
+            viewModelScope.launch {
+                delay(1_200L)
+                checkForUpdates(manual = false)
             }
         }
     }
@@ -179,8 +203,9 @@ class LexAlertsViewModel(application: Application) : AndroidViewModel(applicatio
     val uiState: StateFlow<DashboardUiState> = combine(
         baseStateFlow,
         telemetryStateFlow,
-        extrasFlow
-    ) { base, telemetry, extras ->
+        extrasFlow,
+        _updateState
+    ) { base, telemetry, extras, updates ->
         val weekStartMs = LocalDate.now(ZoneId.systemDefault())
             .minusDays(6)
             .atStartOfDay(ZoneId.systemDefault())
@@ -210,7 +235,8 @@ class LexAlertsViewModel(application: Application) : AndroidViewModel(applicatio
             clientConnectionState = telemetry.clientState,
             satelliteEphemeralFeed = telemetry.satelliteFeed,
             installedVoices = extras.voices,
-            autoBackups = extras.backups
+            autoBackups = extras.backups,
+            updateState = updates
         )
     }.stateIn(
         scope = viewModelScope,
@@ -246,6 +272,23 @@ class LexAlertsViewModel(application: Application) : AndroidViewModel(applicatio
             if (!needsListener || health.notificationListenerGranted) {
                 SetupReminderNotifier.cancelAllReminders(app)
             }
+        }
+        val progress = _updateState.value.installProgress
+        if (progress is UpdateInstallProgress.PermissionRequired &&
+            PlatformAppUpdater.canInstallPackages(app)
+        ) {
+            _updateState.value = _updateState.value.copy(
+                installProgress = UpdateInstallProgress.ReadyToInstall(
+                    filePath = progress.filePath,
+                    sha256Short = ""
+                )
+            )
+            showMessage("Permiso activado. Toca 'Instalar ahora' para actualizar.")
+        }
+        if (PlatformAppUpdater.supportsInAppUpdate &&
+            System.currentTimeMillis() - _updateState.value.lastCheckedEpochMs >= 60_000L
+        ) {
+            checkForUpdates(manual = false)
         }
     }
 
@@ -404,6 +447,177 @@ class LexAlertsViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun toggleSmartVolume(enabled: Boolean) {
         settingsRepo.update { it.copy(smartVolumeEnabled = enabled) }
+    }
+
+    fun setVoiceBoostLevel(level: VoiceBoostLevel) {
+        settingsRepo.update { it.copy(voiceBoostLevel = level) }
+    }
+
+    fun toggleProtectHeadphonesFromBoost(enabled: Boolean) {
+        settingsRepo.update { it.copy(protectHeadphonesFromBoost = enabled) }
+    }
+
+    fun toggleClearMarketChime(enabled: Boolean) {
+        settingsRepo.update { it.copy(clearMarketChime = enabled) }
+    }
+
+    fun checkForUpdates(manual: Boolean = true) {
+        if (!PlatformAppUpdater.supportsInAppUpdate) return
+        if (_updateState.value.isChecking) return
+
+        viewModelScope.launch {
+            _updateState.value = _updateState.value.copy(
+                isChecking = true,
+                lastCheckFailedMessage = null
+            )
+            val result = PlatformAppUpdater.checkManually(app)
+            result.onSuccess { evaluation ->
+                _updateState.value = _updateState.value.copy(
+                    isChecking = false,
+                    evaluation = evaluation,
+                    lastCheckedEpochMs = System.currentTimeMillis(),
+                    lastCheckFailedMessage = null
+                )
+                PaymentForegroundService.syncState(app, settingsRepo.current)
+                LexAlertsWidgetProvider.requestUpdate(app)
+                if (manual) {
+                    when (evaluation) {
+                        is UpdateEvaluation.UpToDate ->
+                            showMessage("Ya tienes la última versión (v${BuildConfig.VERSION_NAME})")
+                        is UpdateEvaluation.OptionalUpdate ->
+                            showMessage("Nueva versión ${evaluation.latestVersionName} disponible")
+                        is UpdateEvaluation.ForcedUpdateRequired ->
+                            showMessage("Actualización importante ${evaluation.latestVersionName} disponible")
+                    }
+                }
+            }.onFailure { err ->
+                val msg = err.message ?: "No se pudo consultar actualizaciones"
+                _updateState.value = _updateState.value.copy(
+                    isChecking = false,
+                    lastCheckedEpochMs = System.currentTimeMillis(),
+                    lastCheckFailedMessage = if (manual) msg else null
+                )
+                if (manual) {
+                    showMessage("Sin conexión al servidor de actualizaciones")
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateBanner() {
+        val code = when (val eval = _updateState.value.evaluation) {
+            is UpdateEvaluation.OptionalUpdate -> eval.latestVersionCode.coerceAtLeast(1)
+            else -> return
+        }
+        _updateState.value = _updateState.value.copy(bannerDismissedForVersion = code)
+    }
+
+    fun downloadAndInstallUpdate(onOpenIntent: (Intent) -> Unit) {
+        if (!PlatformAppUpdater.supportsInAppUpdate) return
+        val currentProgress = _updateState.value.installProgress
+        if (currentProgress is UpdateInstallProgress.Downloading ||
+            currentProgress is UpdateInstallProgress.VerifyingIntegrity
+        ) {
+            return
+        }
+
+        val eval = _updateState.value.evaluation
+        val targetChannel: InstallChannel
+        val actionUrl: String
+        val apkUrl: String
+        val backupApkUrl: String
+        val sha256: String
+        val versionCode: Int
+        val versionName: String
+
+        when (eval) {
+            is UpdateEvaluation.OptionalUpdate -> {
+                targetChannel = eval.targetChannel
+                actionUrl = eval.actionUrl
+                apkUrl = eval.apkDownloadUrl
+                backupApkUrl = eval.backupApkDownloadUrl
+                sha256 = eval.sha256
+                versionCode = eval.latestVersionCode
+                versionName = eval.latestVersionName
+            }
+            is UpdateEvaluation.ForcedUpdateRequired -> {
+                targetChannel = eval.targetChannel
+                actionUrl = eval.actionUrl
+                apkUrl = eval.apkDownloadUrl
+                backupApkUrl = eval.backupApkDownloadUrl
+                sha256 = eval.sha256
+                versionCode = eval.latestVersionCode
+                versionName = eval.latestVersionName
+            }
+            is UpdateEvaluation.UpToDate -> {
+                checkForUpdates(manual = true)
+                return
+            }
+        }
+
+        if (targetChannel == InstallChannel.PLAY_STORE || (apkUrl.isBlank() && backupApkUrl.isBlank())) {
+            val uri = Uri.parse(actionUrl.ifBlank { "https://lexjunior.pages.dev/#lex-alerts" })
+            onOpenIntent(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+
+        viewModelScope.launch {
+            runCatching {
+                val all = paymentRepo.getAllPaymentsSnapshot()
+                app.localBackupManager.createDailyAutoBackupIfNeeded(
+                    settings = settingsRepo.current,
+                    payments = all,
+                    forceUpdateToday = true
+                )
+                _autoBackups.value = app.localBackupManager.listAutoBackups()
+            }
+
+            val outcome = PlatformAppUpdater.downloadVerifiedApk(
+                context = app,
+                apkUrl = apkUrl,
+                backupApkUrl = backupApkUrl,
+                expectedSha256 = sha256,
+                targetVersionCode = versionCode,
+                targetVersionName = versionName
+            ) { progress ->
+                _updateState.value = _updateState.value.copy(installProgress = progress)
+            }
+
+            when (outcome) {
+                is UpdateInstallProgress.ReadyToInstall -> {
+                    PlatformAppUpdater.createInstallIntent(app, outcome.filePath)?.let(onOpenIntent)
+                }
+                is UpdateInstallProgress.PermissionRequired -> {
+                    showMessage("Activa 'Permitir desde esta fuente' y regresa para instalar")
+                    openUnknownSourcesPermission(onOpenIntent)
+                }
+                is UpdateInstallProgress.Error -> {
+                    showMessage(outcome.message)
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    fun installReadyApk(filePath: String, onOpenIntent: (Intent) -> Unit) {
+        if (!PlatformAppUpdater.canInstallPackages(app)) {
+            _updateState.value = _updateState.value.copy(
+                installProgress = UpdateInstallProgress.PermissionRequired(filePath)
+            )
+            openUnknownSourcesPermission(onOpenIntent)
+            return
+        }
+        val intent = PlatformAppUpdater.createInstallIntent(app, filePath)
+        if (intent != null) {
+            onOpenIntent(intent)
+        } else {
+            _updateState.value = _updateState.value.copy(installProgress = UpdateInstallProgress.Idle)
+            showMessage("El instalador expiró; vuelve a descargar la actualización")
+        }
+    }
+
+    fun openUnknownSourcesPermission(onOpenIntent: (Intent) -> Unit) {
+        PlatformAppUpdater.createUnknownSourcesIntent(app)?.let(onOpenIntent)
     }
 
     fun toggleAutoDismiss(enabled: Boolean) {

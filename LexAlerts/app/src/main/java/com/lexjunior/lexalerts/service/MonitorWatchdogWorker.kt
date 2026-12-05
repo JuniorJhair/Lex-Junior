@@ -7,6 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.lexjunior.lexalerts.LexAlertsApp
+import com.lexjunior.lexalerts.update.PlatformAppUpdater
 import com.lexjunior.lexalerts.widget.LexAlertsWidgetProvider
 import java.util.concurrent.TimeUnit
 
@@ -33,8 +34,12 @@ class MonitorWatchdogWorker(
         app.paymentRepository.applyRetention(settings.historyRetention)
         val snapshot = app.paymentRepository.getAllPaymentsSnapshot()
         app.localBackupManager.createDailyAutoBackupIfNeeded(settings, snapshot)
+        if (PlatformAppUpdater.supportsInAppUpdate) {
+            PlatformAppUpdater.checkInBackgroundIfDue(applicationContext)
+        }
         OEMStabilityHelper.requestListenerRebindIfPermitted(applicationContext)
         PaymentForegroundService.syncState(applicationContext, settings)
+        LexAlertsWidgetProvider.requestUpdate(applicationContext)
         SetupReminderNotifier.evaluateAndNotifyIfNeeded(applicationContext, app.settingsRepository, nowMs)
         return Result.success()
     }

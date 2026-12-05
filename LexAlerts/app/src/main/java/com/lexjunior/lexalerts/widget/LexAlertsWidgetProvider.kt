@@ -16,6 +16,7 @@ import com.lexjunior.lexalerts.domain.model.DeviceRole
 import com.lexjunior.lexalerts.domain.model.PaymentRecord
 import com.lexjunior.lexalerts.domain.model.UsageMode
 import com.lexjunior.lexalerts.domain.schedule.ScheduleEvaluator
+import com.lexjunior.lexalerts.update.PlatformAppUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -162,15 +163,18 @@ class LexAlertsWidgetProvider : AppWidgetProvider() {
                 }
 
                 val nowMs = System.currentTimeMillis()
+                val forcedLock = PlatformAppUpdater.isForcedLockActive(context)
                 val withinSchedule = ScheduleEvaluator.isWithinSchedule(settings.scheduleConfig, nowMs)
-                val isActive = settings.monitorEnabled && withinSchedule
+                val isActive = !forcedLock && settings.monitorEnabled && withinSchedule
 
                 val lastSender = when {
+                    forcedLock -> "Actualización obligatoria"
                     isSatellite -> "Escucha sincronizada"
                     latest == null -> if (settings.monitorEnabled) "Esperando cobros..." else "Monitor apagado"
                     else -> latest.senderName
                 }
                 val lastMeta = when {
+                    forcedLock -> "Toca aquí para actualizar Lex Alerts"
                     !settings.monitorEnabled && settings.autoResumeAtEpochMs > nowMs ->
                         "Finalizado • Reactiva ${ScheduleEvaluator.formatResumeTimeLabel(settings.autoResumeAtEpochMs, nowMs)}"
                     !settings.monitorEnabled -> "Ahorrando batería • Toca APAGADO para encender"
@@ -209,6 +213,7 @@ class LexAlertsWidgetProvider : AppWidgetProvider() {
                 )
 
                 val badgeText = when {
+                    forcedLock -> "ACTUALIZAR"
                     isActive -> "EN VIVO"
                     settings.monitorEnabled -> "HORARIO"
                     else -> "APAGADO"

@@ -12,6 +12,7 @@ import com.lexjunior.lexalerts.domain.model.PaymentRecord
 import com.lexjunior.lexalerts.domain.model.ScheduleConfig
 import com.lexjunior.lexalerts.domain.model.ThemeMode
 import com.lexjunior.lexalerts.domain.model.UsageMode
+import com.lexjunior.lexalerts.domain.model.VoiceBoostLevel
 import com.lexjunior.lexalerts.domain.model.WalletProvider
 import java.time.LocalDate
 import java.time.ZoneId
@@ -24,6 +25,7 @@ import com.lexjunior.lexalerts.domain.update.AppUpdateEvaluator
 import com.lexjunior.lexalerts.domain.update.DisabledAppUpdateChecker
 import com.lexjunior.lexalerts.domain.update.InstallChannel
 import com.lexjunior.lexalerts.domain.update.RemoteUpdateManifest
+import com.lexjunior.lexalerts.domain.update.RemoteUpdateManifestParser
 import com.lexjunior.lexalerts.domain.update.UpdateEvaluation
 import com.lexjunior.lexalerts.network.LanSyncProtocol
 import com.lexjunior.lexalerts.network.PairingQrPayload
@@ -472,5 +474,161 @@ class CoreModulesUnitTest {
                 nowMs = firstReminderTime
             )
         )
+    }
+
+    @Test
+    fun `bim peru wallet is registered and enabled by default`() {
+        assertEquals(WalletProvider.BIM, WalletProvider.findByPackage("com.pdp.bim"))
+        assertTrue(WalletProvider.BIM.id in WalletProvider.defaultEnabledIds)
+        assertTrue(WalletProvider.BIM.id in WalletProvider.allMonitorableIds)
+        assertEquals("Bim", WalletProvider.BIM.speechLabel)
+    }
+
+    @Test
+    fun `audio boost dsp protects headphones, parses wav pcm, and soft limits peaks`() {
+        assertEquals(
+            850,
+            VoiceAnnouncementEngine.AudioBoostDsp.computeEffectiveGainMb(
+                boostLevel = VoiceBoostLevel.TURBO_MARKET,
+                headphonesConnected = false,
+                protectHeadphones = true
+            )
+        )
+        assertEquals(
+            0,
+            VoiceAnnouncementEngine.AudioBoostDsp.computeEffectiveGainMb(
+                boostLevel = VoiceBoostLevel.MAX_BOOTH,
+                headphonesConnected = true,
+                protectHeadphones = true
+            )
+        )
+        assertEquals(
+            1300,
+            VoiceAnnouncementEngine.AudioBoostDsp.computeEffectiveGainMb(
+                boostLevel = VoiceBoostLevel.MAX_BOOTH,
+                headphonesConnected = true,
+                protectHeadphones = false
+            )
+        )
+
+        // Construir WAV PCM 16-bit mono mínimo (4 muestras: -20000, 0, 20000, 32000)
+        val pcmSamples = shortArrayOf(-20_000, 0, 20_000, 32_000)
+        val dataSize = pcmSamples.size * 2
+        val wav = ByteArray(44 + dataSize)
+        fun writeAscii(off: Int, text: String) {
+            text.forEachIndexed { idx, c -> wav[off + idx] = c.code.toByte() }
+        }
+        fun writeIntLE(off: Int, v: Int) {
+            wav[off] = (v and 0xFF).toByte()
+            wav[off + 1] = ((v shr 8) and 0xFF).toByte()
+            wav[off + 2] = ((v shr 16) and 0xFF).toByte()
+            wav[off + 3] = ((v shr 24) and 0xFF).toByte()
+        }
+        fun writeShortLE(off: Int, v: Int) {
+            wav[off] = (v and 0xFF).toByte()
+            wav[off + 1] = ((v shr 8) and 0xFF).toByte()
+        }
+        writeAscii(0, "RIFF")
+        writeIntLE(4, 36 + dataSize)
+        writeAscii(8, "WAVE")
+        writeAscii(12, "fmt ")
+        writeIntLE(16, 16)
+        writeShortLE(20, 1) // PCM
+        writeShortLE(22, 1) // Mono
+        writeIntLE(24, 22_050)
+        writeIntLE(28, 44_100)
+        writeShortLE(32, 2)
+        writeShortLE(34, 16)
+        writeAscii(36, "data")
+        writeIntLE(40, dataSize)
+        pcmSamples.forEachIndexed { idx, s -> writeShortLE(44 + idx * 2, s.toInt()) }
+
+        val parsed = VoiceAnnouncementEngine.AudioBoostDsp.parseWavPcm(wav)
+        assertNotNull(parsed)
+        assertEquals(22_050, parsed!!.sampleRate)
+        assertEquals(1, parsed.channels)
+        assertEquals(dataSize, parsed.pcmBytes.size)
+        assertNull(VoiceAnnouncementEngine.AudioBoostDsp.parseWavPcm(byteArrayOf(1, 2, 3)))
+
+        val limited = VoiceAnnouncementEngine.AudioBoostDsp.applySoftLimiterGain(parsed.pcmBytes, 1.50f)
+        assertEquals(dataSize, limited.size)
+        val firstLimited = ((limited[0].toInt() and 0xFF) or (limited[1].toInt() shl 8)).toShort().toInt()
+        val lastLimited = ((limited[6].toInt() and 0xFF) or (limited[7].toInt() shl 8)).toShort().toInt()
+        assertTrue(firstLimited < -20_000)
+        assertTrue(lastLimited in 25_000..32_000)
+    }
+
+    @Test
+    fun `remote update manifest parser validates urls, sha256, and evaluates direct apk fields`() {
+        val sampleHash = "a".repeat(64)
+        val json = """
+            {
+              "latestVersionCode": 3,
+              "latestVersionName": "1.2.0",
+              "minRequiredVersionCode": 1,
+              "forceUpdate": false,
+              "playStoreActive": false,
+              "playStoreUrl": "https://play.google.com/store/apps/details?id=com.lexjunior.lexalerts",
+              "directUrl": "./#lex-alerts",
+              "apkDownloadUrl": "./downloads/LexAlerts-v1.2.0.apk",
+              "sha256": "$sampleHash",
+              "fileSizeBytes": 2841200,
+              "releaseNotes": "Incluye Bim y Volumen Turbo.\nMejoras de estabilidad."
+            }
+        """.trimIndent()
+
+        val manifest = RemoteUpdateManifestParser.parseJson(json)
+        assertNotNull(manifest)
+        assertEquals(3, manifest!!.latestVersionCode)
+        assertEquals("1.2.0", manifest.latestVersionName)
+        assertEquals(sampleHash, manifest.sha256)
+        assertEquals(2_841_200L, manifest.fileSizeBytes)
+        assertTrue(manifest.releaseNotes.contains("\n"))
+
+        val evalDirect = AppUpdateEvaluator.evaluate(
+            manifest = manifest,
+            currentVersionCode = 2,
+            isPlayDistribution = false
+        )
+        assertTrue(evalDirect is UpdateEvaluation.OptionalUpdate)
+        val opt = evalDirect as UpdateEvaluation.OptionalUpdate
+        assertEquals("https://lexjunior.pages.dev/downloads/LexAlerts-v1.2.0.apk", opt.apkDownloadUrl)
+        assertEquals(sampleHash, opt.sha256)
+        assertEquals(3, opt.latestVersionCode)
+
+        val evalPlay = AppUpdateEvaluator.evaluate(
+            manifest = manifest,
+            currentVersionCode = 2,
+            isPlayDistribution = true
+        )
+        assertTrue(evalPlay is UpdateEvaluation.OptionalUpdate)
+        assertEquals("", (evalPlay as UpdateEvaluation.OptionalUpdate).apkDownloadUrl)
+
+        val forcedManifestJson = json.replace("\"minRequiredVersionCode\": 1,", "\"minRequiredVersionCode\": 3,")
+            .replace("\"forceUpdate\": false,", "\"forceUpdate\": true,")
+        val forcedManifest = RemoteUpdateManifestParser.parseJson(forcedManifestJson)!!
+        val evalForced = AppUpdateEvaluator.evaluate(
+            manifest = forcedManifest,
+            currentVersionCode = 2,
+            isPlayDistribution = false
+        )
+        assertTrue(evalForced is UpdateEvaluation.ForcedUpdateRequired)
+        assertEquals(
+            "https://lexjunior.pages.dev/downloads/LexAlerts-v1.2.0.apk",
+            (evalForced as UpdateEvaluation.ForcedUpdateRequired).apkDownloadUrl
+        )
+        assertEquals(sampleHash, evalForced.sha256)
+
+        assertTrue(RemoteUpdateManifestParser.isAllowedUpdateUrl("https://lexjunior.pages.dev/downloads/LexAlerts-v1.1.0.apk"))
+        assertTrue(RemoteUpdateManifestParser.isAllowedUpdateUrl("https://raw.githubusercontent.com/JuniorJhair/Lex-Junior/master/website/updates/lexalerts.json"))
+        assertFalse(RemoteUpdateManifestParser.isAllowedUpdateUrl("http://lexjunior.pages.dev/downloads/LexAlerts.apk"))
+        assertFalse(RemoteUpdateManifestParser.isAllowedUpdateUrl("https://evil.example.com/LexAlerts.apk"))
+
+        val merged = RemoteUpdateManifestParser.pickStrongerManifest(manifest, forcedManifest)
+        assertTrue(merged?.forceUpdate == true)
+
+        val helloHash = RemoteUpdateManifestParser.computeSha256Hex("lex".toByteArray())
+        assertTrue(RemoteUpdateManifestParser.isValidSha256Match(helloHash, helloHash.uppercase()))
+        assertFalse(RemoteUpdateManifestParser.isValidSha256Match(helloHash, "bad"))
     }
 }

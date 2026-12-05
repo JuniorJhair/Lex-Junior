@@ -20,6 +20,7 @@ import com.lexjunior.lexalerts.domain.model.DeviceRole
 import com.lexjunior.lexalerts.domain.model.PcVoiceMode
 import com.lexjunior.lexalerts.domain.model.UsageMode
 import com.lexjunior.lexalerts.domain.schedule.ScheduleEvaluator
+import com.lexjunior.lexalerts.update.PlatformAppUpdater
 import com.lexjunior.lexalerts.widget.LexAlertsWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +47,10 @@ class PaymentForegroundService : Service() {
         paymentCollectorJob = scope.launch {
             app.paymentRepository.newPayments.collect { payment ->
                 val settings = app.settingsRepository.current
-                if (settings.monitorEnabled && ScheduleEvaluator.isWithinSchedule(settings.scheduleConfig)) {
+                if (!PlatformAppUpdater.isForcedLockActive(applicationContext) &&
+                    settings.monitorEnabled &&
+                    ScheduleEvaluator.isWithinSchedule(settings.scheduleConfig)
+                ) {
                     if (settings.usageMode == UsageMode.PERSONAL || settings.deviceRole == DeviceRole.PRINCIPAL) {
                         val bridgeActive = settings.usageMode == UsageMode.BUSINESS || settings.personalLexPosEnabled
                         val pcConnected = bridgeActive && app.lanSyncServer.hasActiveLexPosClient()
@@ -69,7 +73,10 @@ class PaymentForegroundService : Service() {
         simulatedCollectorJob = scope.launch {
             app.paymentRepository.simulatedAlerts.collect { simPayment ->
                 val settings = app.settingsRepository.current
-                if (settings.monitorEnabled && ScheduleEvaluator.isWithinSchedule(settings.scheduleConfig)) {
+                if (!PlatformAppUpdater.isForcedLockActive(applicationContext) &&
+                    settings.monitorEnabled &&
+                    ScheduleEvaluator.isWithinSchedule(settings.scheduleConfig)
+                ) {
                     if (settings.usageMode == UsageMode.PERSONAL || settings.deviceRole == DeviceRole.PRINCIPAL) {
                         val bridgeActive = settings.usageMode == UsageMode.BUSINESS || settings.personalLexPosEnabled
                         val pcConnected = bridgeActive && app.lanSyncServer.hasActiveLexPosClient()
@@ -92,7 +99,7 @@ class PaymentForegroundService : Service() {
         settingsCollectorJob = scope.launch {
             app.settingsRepository.settings.collectLatest { settings ->
                 applyNetworkMode(app, settings)
-                if (shouldRunForeground(settings)) {
+                if (shouldRunForeground(this@PaymentForegroundService, settings)) {
                     updateForegroundNotification(settings)
                 } else {
                     stopMonitorCleanly()
@@ -122,7 +129,7 @@ class PaymentForegroundService : Service() {
         }
 
         val settings = app.settingsRepository.current
-        if (!shouldRunForeground(settings)) {
+        if (!shouldRunForeground(this, settings)) {
             stopMonitorCleanly()
             return START_NOT_STICKY
         }
@@ -140,6 +147,11 @@ class PaymentForegroundService : Service() {
     }
 
     private fun applyNetworkMode(app: LexAlertsApp, settings: AppSettings) {
+        if (PlatformAppUpdater.isForcedLockActive(this)) {
+            app.lanSyncClient.stop()
+            app.lanSyncServer.stop()
+            return
+        }
         if (settings.usageMode == UsageMode.PERSONAL) {
             app.lanSyncClient.stop()
             if (settings.monitorEnabled && settings.personalLexPosEnabled) {
@@ -177,7 +189,7 @@ class PaymentForegroundService : Service() {
     }
 
     private fun updateForegroundNotification(settings: AppSettings) {
-        if (!shouldRunForeground(settings)) {
+        if (!shouldRunForeground(this, settings)) {
             stopMonitorCleanly()
             return
         }
@@ -300,13 +312,15 @@ class PaymentForegroundService : Service() {
         const val ACTION_TOGGLE_VOICE = "com.lexjunior.lexalerts.TOGGLE_VOICE"
         const val ACTION_PAUSE_MONITOR = "com.lexjunior.lexalerts.PAUSE_MONITOR"
 
-        fun shouldRunForeground(settings: AppSettings): Boolean =
-            settings.monitorEnabled && ScheduleEvaluator.isWithinSchedule(settings.scheduleConfig)
+        fun shouldRunForeground(context: Context, settings: AppSettings): Boolean =
+            !PlatformAppUpdater.isForcedLockActive(context) &&
+                settings.monitorEnabled &&
+                ScheduleEvaluator.isWithinSchedule(settings.scheduleConfig)
 
         fun syncState(context: Context, settings: AppSettings) {
             val appCtx = context.applicationContext
             val intent = Intent(appCtx, PaymentForegroundService::class.java)
-            if (shouldRunForeground(settings)) {
+            if (shouldRunForeground(appCtx, settings)) {
                 runCatching { appCtx.startForegroundService(intent) }
             } else {
                 runCatching { appCtx.stopService(intent) }

@@ -450,6 +450,67 @@ class WalletNotificationParserTest {
         assertEquals(WalletProvider.BCP_MOVIL, (bcpInbox as ParseOutcome.Matched).payment.wallet)
         assertEquals("Carlos Ruiz", bcpInbox.payment.senderName)
         assertEquals(1500L, bcpInbox.payment.amountCents)
+
+        val bimDirect = WalletNotificationParser.parse(
+            input = RawNotificationInput(
+                packageName = "com.pdp.bim",
+                title = "Bim",
+                text = "¡LUCIA VEGA te bimeó S/ 18.50!",
+                postTimeMs = 1_700_000_360_000L
+            ),
+            enabledWalletIds = allWallets,
+            deviceAlias = "Principal",
+            selfPackageName = selfPkg
+        )
+        assertTrue(bimDirect is ParseOutcome.Matched)
+        assertEquals(WalletProvider.BIM, (bimDirect as ParseOutcome.Matched).payment.wallet)
+        assertEquals("Lucia Vega", bimDirect.payment.senderName)
+        assertEquals(1850L, bimDirect.payment.amountCents)
+
+        val bimInteroperable = WalletNotificationParser.parse(
+            input = RawNotificationInput(
+                packageName = "com.pdp.bim",
+                title = "¡Recibiste un Bim!",
+                text = "Recibiste S/ 45.00 de PEDRO SANCHEZ por Yape a tu Bim",
+                postTimeMs = 1_700_000_370_000L
+            ),
+            enabledWalletIds = allWallets,
+            deviceAlias = "Principal",
+            selfPackageName = selfPkg
+        )
+        assertTrue(bimInteroperable is ParseOutcome.Matched)
+        assertEquals(WalletProvider.BIM, (bimInteroperable as ParseOutcome.Matched).payment.wallet)
+        assertEquals("Pedro Sanchez", bimInteroperable.payment.senderName)
+        assertEquals(4500L, bimInteroperable.payment.amountCents)
+
+        val bimReceivedPhrase = WalletNotificationParser.parse(
+            input = RawNotificationInput(
+                packageName = "com.pdp.bim",
+                title = "Bim",
+                text = "Recibiste un Bim de MARIA LOPEZ por S/ 12.00",
+                postTimeMs = 1_700_000_375_000L
+            ),
+            enabledWalletIds = allWallets,
+            deviceAlias = "Principal",
+            selfPackageName = selfPkg
+        )
+        assertTrue(bimReceivedPhrase is ParseOutcome.Matched)
+        assertEquals(WalletProvider.BIM, (bimReceivedPhrase as ParseOutcome.Matched).payment.wallet)
+        assertEquals("Maria Lopez", bimReceivedPhrase.payment.senderName)
+        assertEquals(1200L, bimReceivedPhrase.payment.amountCents)
+
+        val bimOutgoing = WalletNotificationParser.parse(
+            input = RawNotificationInput(
+                packageName = "com.pdp.bim",
+                title = "Bim",
+                text = "Bimeaste S/ 22.00 a CARLOS",
+                postTimeMs = 1_700_000_380_000L
+            ),
+            enabledWalletIds = allWallets,
+            deviceAlias = "Principal",
+            selfPackageName = selfPkg
+        )
+        assertTrue(bimOutgoing is ParseOutcome.Ignored)
     }
 
     @Test

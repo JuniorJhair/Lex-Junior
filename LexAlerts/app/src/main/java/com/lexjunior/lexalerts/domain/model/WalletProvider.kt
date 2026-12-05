@@ -79,6 +79,15 @@ enum class WalletProvider(
         accentHex = 0xFF16A34A,
         packageNames = listOf("com.applemoncash")
     ),
+    BIM(
+        id = "bim",
+        displayName = "Bim",
+        shortBadge = "BIM",
+        speechLabel = "Bim",
+        accentHex = 0xFF7B1FA2,
+        packageNames = listOf("com.pdp.bim"),
+        isRecommended = true
+    ),
     IZIPAY(
         id = "izipay",
         displayName = "Izipay / izipayYA",

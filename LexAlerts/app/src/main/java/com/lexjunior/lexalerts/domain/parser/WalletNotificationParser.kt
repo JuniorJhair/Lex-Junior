@@ -88,7 +88,11 @@ object WalletNotificationParser {
         "pago rechazado",
         "pendiente de confirmacion",
         "por confirmar",
-        "no se pudo completar"
+        "no se pudo completar",
+        "bimeaste",
+        "enviaste un bim",
+        "mandaste plata",
+        "hiciste un bim"
     )
 
     private val INCOMING_CONFIRMATION_MARKERS = listOf(
@@ -136,13 +140,17 @@ object WalletNotificationParser {
         "cobro confirmado",
         "cobro exitoso",
         "cobro con qr",
-        "cobro simulado"
+        "cobro simulado",
+        "te bimeo",
+        "te ha bimeado",
+        "recibiste un bim",
+        "a tu bim"
     )
 
     private const val SENDER_CHAR_CLASS = """[@${'$'}A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .'\-_()*]"""
 
     private val LEADING_WALLET_HEADER_REGEX = Regex(
-        """(?i)^(?:¡?\s*(?:confirmaci[oó]n\s+de\s+pago|notificaci[oó]n\s+(?:bcp|bbva|interbank|scotiabank)|oh!pay\s*\|\s*recibiste\s+un\s+pago|oh!pay|sip|yape|plin|agora(?:\s+pay)?|lemon(?:\s+cash)?|izipay(?:\s*ya)?|bbva(?:\s+empresas|\s+per[uú])?|interbank(?:\s+app)?|scotiabank|bcp)\s*[:!\-•|]*\s+)+"""
+        """(?i)^(?:¡?\s*(?:confirmaci[oó]n\s+de\s+pago|notificaci[oó]n\s+(?:bcp|bbva|interbank|scotiabank)|oh!pay\s*\|\s*recibiste\s+un\s+pago|manda\s+plata|oh!pay|sip|yape|plin|bim|agora(?:\s+pay)?|lemon(?:\s+cash)?|izipay(?:\s*ya)?|bbva(?:\s+empresas|\s+per[uú])?|interbank(?:\s+app)?|scotiabank|bcp)\s*[:!\-•|]*\s+)+"""
     )
 
     private val MASKED_PHONE_SUFFIX_REGEX = Regex(
@@ -154,20 +162,20 @@ object WalletNotificationParser {
     )
 
     private val TRAILING_WALLET_CHANNEL_REGEX = Regex(
-        """(?i)(?:\s+(?:en\s+(?:agora|sip|yape|plin|lemon(?:\s+cash)?|izipay)|por\s+(?:yape|plin|lemon(?:\s+cash)?|transferencia|izipay)|v[ií]a\s+(?:yape|plin|interbank|bbva|bcp|scotiabank|lemon)|desde\s+(?:yape|plin|bcp|bbva|interbank|scotiabank))|\s*[•|\-]\s*(?:yape|plin|agora|sip|lemon(?:\s+cash)?|bcp|bbva|interbank|scotiabank|izipay))$"""
+        """(?i)(?:\s+(?:en\s+(?:agora|sip|yape|plin|bim|lemon(?:\s+cash)?|izipay)|a\s+tu\s+bim|por\s+(?:yape|plin|bim|lemon(?:\s+cash)?|transferencia|izipay)|v[ií]a\s+(?:yape|plin|bim|interbank|bbva|bcp|scotiabank|lemon)|desde\s+(?:yape|plin|bim|bcp|bbva|interbank|scotiabank))|\s*[•|\-]\s*(?:yape|plin|bim|agora|sip|lemon(?:\s+cash)?|bcp|bbva|interbank|scotiabank|izipay))$"""
     )
 
     private val SPANISH_CONNECTOR_WORDS = setOf("de", "del", "la", "las", "los", "y", "e", "da", "do", "dos", "das")
 
     private const val TRANSFER_VERB_ALT =
-        """(?:envi[oó]|enviado|enviaron|yape[oó]|yapeado|yapearon|pline[oó]|plineado|plinearon|transfiri[oó]|transferido|transfirieron|pag[oó]|pagado|pagaron|acredit[oó]|acreditado|acreditaron|hicieron\s+un\s+plin)"""
+        """(?:envi[oó]|enviado|enviaron|yape[oó]|yapeado|yapearon|pline[oó]|plineado|plinearon|bime[oó]|bimeado|bimearon|transfiri[oó]|transferido|transfirieron|pag[oó]|pagado|pagaron|acredit[oó]|acreditado|acreditaron|hicieron\s+un\s+plin|hizo\s+un\s+bim|hicieron\s+un\s+bim)"""
 
     private val PATTERN_SENDER_BEFORE_VERB = Regex(
-        """(?i)^\s*(${SENDER_CHAR_CLASS}{2,70}?)\s+te\s+(?:ha\s+|han\s+)?${TRANSFER_VERB_ALT}(?=\s|$|[.!])"""
+        """(?i)^\s*[¡!\-•|]*\s*(${SENDER_CHAR_CLASS}{2,70}?)\s+te\s+(?:ha\s+|han\s+)?${TRANSFER_VERB_ALT}(?=\s|$|[.!])"""
     )
 
     private val PATTERN_SENDER_AFTER_DE = Regex(
-        """(?i)(?:recibiste\s+(?:un\s+(?:yape|plin|pago|abono|dep[oó]sito|cobro)|una\s+transferencia(?:\s+en\s+soles)?)|has\s+recibido\s+(?:un\s+(?:yape|plin|pago|abono|dep[oó]sito)|una\s+transferencia(?:\s+en\s+soles)?)|pago(?:\s+recibido)?|plin(?:\s+recibido)?|yape(?:\s+recibido)?|transferencia(?:\s+recibida)?|abono(?:\s+(?:recibido|en\s+cuenta))?|dep[oó]sito(?:\s+recibido)?|cobro(?:\s+recibido|\s+exitoso)?|te\s+(?:ha\s+|han\s+)?${TRANSFER_VERB_ALT}.*?|recibiste(?:\s+(?:S\s*/|PEN).*?)?)\s+de\s+(?!S\s*/|PEN)(${SENDER_CHAR_CLASS}{2,70}?)(?=\s+(?:por\b|con\b|de\s+(?:S/|PEN)|en\b|v[ií]a\b|desde\b|mediante\b|el\s+c[oó]d|S\s*/|PEN)|\.(?=\s*(?:$|(?:el\s+)?c[oó]d|revisa|ver\b|ingresa|para\b|en\b))|,|!|\s+\d|$)"""
+        """(?i)(?:recibiste\s+(?:un\s+(?:yape|plin|bim|pago|abono|dep[oó]sito|cobro)|una\s+transferencia(?:\s+en\s+soles)?)|has\s+recibido\s+(?:un\s+(?:yape|plin|bim|pago|abono|dep[oó]sito)|una\s+transferencia(?:\s+en\s+soles)?)|pago(?:\s+recibido)?|plin(?:\s+recibido)?|bim(?:\s+recibido)?|yape(?:\s+recibido)?|transferencia(?:\s+recibida)?|abono(?:\s+(?:recibido|en\s+cuenta))?|dep[oó]sito(?:\s+recibido)?|cobro(?:\s+recibido|\s+exitoso)?|te\s+(?:ha\s+|han\s+)?${TRANSFER_VERB_ALT}.*?|recibiste(?:\s+(?:S\s*/|PEN).*?)?)\s+de\s+(?!S\s*/|PEN)(${SENDER_CHAR_CLASS}{2,70}?)(?=\s+(?:por\b|con\b|de\s+(?:S/|PEN)|en\b|v[ií]a\b|desde\b|mediante\b|el\s+c[oó]d|S\s*/|PEN)|\.(?=\s*(?:$|(?:el\s+)?c[oó]d|revisa|ver\b|ingresa|para\b|en\b))|,|!|\s+\d|$)"""
     )
 
     private val PATTERN_DE_COLON = Regex(
@@ -365,7 +373,7 @@ object WalletNotificationParser {
         if (value.length < 2) return null
         val lowered = normalizeAsciiLower(value)
         if (lowered in setOf(
-                "pago", "yape", "plin", "agora", "sip", "lemon", "lemon cash", "izipay",
+                "pago", "yape", "plin", "bim", "agora", "sip", "lemon", "lemon cash", "izipay",
                 "un pago", "tu cliente", "transferencia", "transferencia en soles", "cliente"
             )
         ) {

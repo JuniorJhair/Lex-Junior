@@ -7,6 +7,7 @@ import com.lexjunior.lexalerts.LexAlertsApp
 import com.lexjunior.lexalerts.service.MonitorAutoResumeWorker
 import com.lexjunior.lexalerts.service.OEMStabilityHelper
 import com.lexjunior.lexalerts.service.PaymentForegroundService
+import com.lexjunior.lexalerts.update.PlatformAppUpdater
 
 /**
  * Receptor privado (no exportado) para acciones internas del widget, evitando que
@@ -15,6 +16,10 @@ import com.lexjunior.lexalerts.service.PaymentForegroundService
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
+        if (PlatformAppUpdater.isForcedLockActive(context)) {
+            LexAlertsWidgetProvider.requestUpdate(context)
+            return
+        }
         when (action) {
             LexAlertsWidgetProvider.ACTION_TOGGLE_VOICE -> {
                 val app = LexAlertsApp.from(context.applicationContext)

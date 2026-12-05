@@ -1,0 +1,15 @@
+{
+    "schemaVersion":  1,
+    "latestVersionCode":  2,
+    "latestVersionName":  "1.1.0",
+    "minRequiredVersionCode":  1,
+    "forceUpdate":  false,
+    "playStoreActive":  false,
+    "playStoreUrl":  "https://play.google.com/store/apps/details?id=com.lexjunior.lexalerts",
+    "directUrl":  "./#lex-alerts",
+    "apkDownloadUrl":  "./downloads/LexAlerts-v1.1.0.apk",
+    "backupApkDownloadUrl":  "https://raw.githubusercontent.com/JuniorJhair/Lex-Junior/master/website/downloads/LexAlerts-v1.1.0.apk",
+    "sha256":  "a60b7e7c83ee63d369de8c3a21e02f7c9723dc8cd63c938ef0bb68272ef832de",
+    "fileSizeBytes":  2721373,
+    "releaseNotes":  "Incluye billetera Bim Perú, refuerzo de volumen Turbo Mercado con protección auditiva y actualizaciones directas desde la app."
+}

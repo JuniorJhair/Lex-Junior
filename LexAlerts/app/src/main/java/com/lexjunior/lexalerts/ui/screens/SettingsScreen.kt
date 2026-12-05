@@ -50,18 +50,22 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -95,10 +99,12 @@ import com.lexjunior.lexalerts.domain.model.HistoryRetention
 import com.lexjunior.lexalerts.domain.model.ScheduleConfig
 import com.lexjunior.lexalerts.domain.model.ThemeMode
 import com.lexjunior.lexalerts.domain.model.UsageMode
+import com.lexjunior.lexalerts.domain.model.VoiceBoostLevel
 import com.lexjunior.lexalerts.domain.model.VoiceProfileMode
 import com.lexjunior.lexalerts.domain.model.VoiceStyle
 import com.lexjunior.lexalerts.domain.model.WalletProvider
 import com.lexjunior.lexalerts.domain.schedule.ScheduleEvaluator
+import com.lexjunior.lexalerts.domain.update.UpdateEvaluation
 import com.lexjunior.lexalerts.service.DeviceAuthHelper
 import com.lexjunior.lexalerts.service.OEMStabilityHelper
 import com.lexjunior.lexalerts.ui.DashboardUiState
@@ -108,6 +114,7 @@ import com.lexjunior.lexalerts.ui.components.SetupPinDialog
 import com.lexjunior.lexalerts.ui.components.ThemePreviewGrid
 import com.lexjunior.lexalerts.ui.components.WalletAppIconBadge
 import com.lexjunior.lexalerts.ui.theme.LocalLexColors
+import com.lexjunior.lexalerts.update.UpdateInstallProgress
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -141,6 +148,9 @@ fun SettingsScreen(
     onToggleAnnounceYapeSecurityCode: (Boolean) -> Unit,
     onSetSpeechRate: (Float) -> Unit,
     onToggleSmartVolume: (Boolean) -> Unit,
+    onSetVoiceBoostLevel: (VoiceBoostLevel) -> Unit,
+    onToggleProtectHeadphonesFromBoost: (Boolean) -> Unit,
+    onToggleClearMarketChime: (Boolean) -> Unit,
     onToggleHeadphonesOnly: (Boolean) -> Unit,
     onToggleEphemeralOnly: (Boolean) -> Unit,
     onTestVoice: () -> Unit,
@@ -166,7 +176,11 @@ fun SettingsScreen(
     onPinWidget: () -> Unit,
     onRepeatOnboarding: () -> Unit,
     onOpenDonations: () -> Unit,
-    onOpenPrivacy: () -> Unit
+    onOpenPrivacy: () -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onDownloadAndInstallUpdate: () -> Unit,
+    onInstallReadyApk: (String) -> Unit,
+    onOpenUnknownSourcesSettings: () -> Unit
 ) {
     val context = LocalContext.current
     val lexColors = LocalLexColors.current
@@ -437,6 +451,182 @@ fun SettingsScreen(
                         }
                     }
 
+                    if (state.updateState.supportsInAppUpdate) {
+                        item {
+                            val u = state.updateState
+                            val eval = u.evaluation
+                            val progress = u.installProgress
+                            LexCard {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.SystemUpdate,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Actualizaciones de la App",
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                        Text(
+                                            text = when (eval) {
+                                                is UpdateEvaluation.OptionalUpdate ->
+                                                    "Disponible: v${eval.latestVersionName}"
+                                                is UpdateEvaluation.ForcedUpdateRequired ->
+                                                    "Recomendada / urgente: v${eval.latestVersionName}"
+                                                UpdateEvaluation.UpToDate ->
+                                                    "Instalada: v${BuildConfig.VERSION_NAME} (Al día)"
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = lexColors.mutedText
+                                        )
+                                    }
+                                    if (u.isChecking) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    }
+                                }
+
+                                val releaseNotes = when (eval) {
+                                    is UpdateEvaluation.OptionalUpdate -> eval.releaseNotes
+                                    is UpdateEvaluation.ForcedUpdateRequired -> eval.releaseNotes
+                                    UpdateEvaluation.UpToDate -> ""
+                                }
+                                if (releaseNotes.isNotBlank()) {
+                                    Text(
+                                        text = releaseNotes,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = lexColors.mutedText
+                                    )
+                                }
+
+                                when (progress) {
+                                    is UpdateInstallProgress.Downloading -> {
+                                        LinearProgressIndicator(
+                                            progress = { (progress.percent / 100f).coerceIn(0f, 1f) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        val downloadedMb = String.format("%.2f", progress.downloadedBytes / (1024f * 1024f))
+                                        val totalMb = if (progress.totalBytes > 0L) {
+                                            " / ${String.format("%.2f", progress.totalBytes / (1024f * 1024f))} MB"
+                                        } else {
+                                            ""
+                                        }
+                                        Text(
+                                            text = "Descargando ${progress.percent}% ($downloadedMb$totalMb)",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = lexColors.mutedText
+                                        )
+                                    }
+                                    UpdateInstallProgress.VerifyingIntegrity -> {
+                                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                        Text(
+                                            text = "Verificando integridad SHA-256...",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = lexColors.mutedText
+                                        )
+                                    }
+                                    is UpdateInstallProgress.ReadyToInstall -> {
+                                        Surface(
+                                            color = lexColors.emeraldSoft,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.VerifiedUser,
+                                                    contentDescription = null,
+                                                    tint = lexColors.emerald
+                                                )
+                                                Text(
+                                                    text = "Firma SHA-256 verificada. Lista para instalar (se guardó respaldo previo).",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = lexColors.emerald
+                                                )
+                                            }
+                                        }
+                                        Button(
+                                            onClick = { onInstallReadyApk(progress.filePath) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("Instalar ahora")
+                                        }
+                                    }
+                                    is UpdateInstallProgress.PermissionRequired -> {
+                                        Text(
+                                            text = "Activa 'Permitir instalar aplicaciones de esta fuente' para continuar.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = lexColors.warning
+                                        )
+                                        Button(
+                                            onClick = onOpenUnknownSourcesSettings,
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("Activar permiso de instalación")
+                                        }
+                                    }
+                                    is UpdateInstallProgress.Error -> {
+                                        Text(
+                                            text = progress.message,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                    UpdateInstallProgress.Idle,
+                                    UpdateInstallProgress.Checking -> Unit
+                                }
+
+                                if (u.lastCheckFailedMessage != null && progress !is UpdateInstallProgress.Error) {
+                                    Text(
+                                        text = u.lastCheckFailedMessage,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = onCheckForUpdates,
+                                        enabled = !u.isChecking &&
+                                            progress !is UpdateInstallProgress.Downloading &&
+                                            progress !is UpdateInstallProgress.VerifyingIntegrity,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Buscar")
+                                    }
+                                    if (eval is UpdateEvaluation.OptionalUpdate ||
+                                        eval is UpdateEvaluation.ForcedUpdateRequired
+                                    ) {
+                                        Button(
+                                            onClick = onDownloadAndInstallUpdate,
+                                            enabled = progress !is UpdateInstallProgress.Downloading &&
+                                                progress !is UpdateInstallProgress.VerifyingIntegrity,
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.weight(1.4f)
+                                        ) {
+                                            Text("Actualizar ahora")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     item { Spacer(Modifier.height(16.dp)) }
                 }
             }
@@ -649,6 +839,65 @@ fun SettingsScreen(
                                 checked = s.smartVolumeEnabled,
                                 onCheckedChange = onToggleSmartVolume
                             )
+                            HorizontalDivider(color = lexColors.cardBorder)
+                            Text(
+                                text = "Potencia de Sonido y Voz (Turbo)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = s.voiceBoostLevel.subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = lexColors.mutedText
+                            )
+                            val boostRows = VoiceBoostLevel.entries.chunked(2)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val boostChipColors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = lexColors.chipSelectedBg,
+                                    selectedLabelColor = lexColors.chipSelectedText
+                                )
+                                boostRows.forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        rowItems.forEach { level ->
+                                            FilterChip(
+                                                selected = s.voiceBoostLevel == level,
+                                                onClick = { onSetVoiceBoostLevel(level) },
+                                                label = {
+                                                    Text(
+                                                        text = level.label,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                },
+                                                colors = boostChipColors,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            SwitchRow(
+                                title = "Timbre nítido de bodega",
+                                subtitle = "Refuerza armónicos de campana para destacar entre ruido callejero",
+                                checked = s.clearMarketChime,
+                                onCheckedChange = onToggleClearMarketChime
+                            )
+                            SwitchRow(
+                                title = "Proteger oídos en audífonos / BT",
+                                subtitle = "Desactiva la amplificación Turbo automáticamente al conectar auriculares",
+                                checked = s.protectHeadphonesFromBoost,
+                                onCheckedChange = onToggleProtectHeadphonesFromBoost
+                            )
+                            if (state.headphonesConnected && s.protectHeadphonesFromBoost) {
+                                Text(
+                                    text = "Audífonos/BT detectados: el refuerzo Turbo queda limitado para cuidar tus oídos.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = lexColors.emerald
+                                )
+                            }
                             if (s.usageMode == UsageMode.PERSONAL) {
                                 SwitchRow(
                                     title = "Hablar solo con audífonos",

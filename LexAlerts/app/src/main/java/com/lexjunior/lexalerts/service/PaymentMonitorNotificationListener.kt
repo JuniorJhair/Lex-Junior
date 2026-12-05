@@ -12,6 +12,7 @@ import com.lexjunior.lexalerts.domain.parser.ParseOutcome
 import com.lexjunior.lexalerts.domain.parser.RawNotificationInput
 import com.lexjunior.lexalerts.domain.parser.WalletNotificationParser
 import com.lexjunior.lexalerts.domain.schedule.ScheduleEvaluator
+import com.lexjunior.lexalerts.update.PlatformAppUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +45,7 @@ class PaymentMonitorNotificationListener : NotificationListenerService() {
 
         if (settings.usageMode == UsageMode.BUSINESS && settings.deviceRole != DeviceRole.PRINCIPAL) return
         if (!settings.monitorEnabled) return
+        if (PlatformAppUpdater.isForcedLockActive(applicationContext)) return
         if (!ScheduleEvaluator.isWithinSchedule(settings.scheduleConfig)) return
 
         val notification = sbn.notification ?: return

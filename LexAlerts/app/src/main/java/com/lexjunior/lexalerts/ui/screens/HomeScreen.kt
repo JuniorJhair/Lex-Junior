@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Snooze
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -54,6 +55,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -89,6 +91,7 @@ import com.lexjunior.lexalerts.domain.model.PaymentSortOrder
 import com.lexjunior.lexalerts.domain.model.UsageMode
 import com.lexjunior.lexalerts.domain.model.WalletProvider
 import com.lexjunior.lexalerts.domain.schedule.ScheduleEvaluator
+import com.lexjunior.lexalerts.domain.update.UpdateEvaluation
 import com.lexjunior.lexalerts.network.ClientConnectionState
 import com.lexjunior.lexalerts.service.OEMStabilityHelper
 import com.lexjunior.lexalerts.ui.DashboardUiState
@@ -99,6 +102,7 @@ import com.lexjunior.lexalerts.ui.components.ManualSaleDialog
 import com.lexjunior.lexalerts.ui.components.VerifyPinDialog
 import com.lexjunior.lexalerts.ui.components.WalletAppIconBadge
 import com.lexjunior.lexalerts.ui.theme.LocalLexColors
+import com.lexjunior.lexalerts.update.UpdateInstallProgress
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -131,7 +135,11 @@ fun HomeScreen(
     onDismissWidgetBanner: () -> Unit,
     onOpenSummary: () -> Unit,
     onSwitchBackToPrincipal: () -> Unit,
-    onOpenModeSettings: () -> Unit
+    onOpenModeSettings: () -> Unit,
+    onDownloadAndInstallUpdate: () -> Unit,
+    onInstallReadyApk: (String) -> Unit,
+    onOpenUnknownSourcesSettings: () -> Unit,
+    onDismissUpdateBanner: () -> Unit
 ) {
     val context = LocalContext.current
     val lexColors = LocalLexColors.current
@@ -233,6 +241,125 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = lexColors.mutedText
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.updateState.supportsInAppUpdate) {
+                val u = state.updateState
+                val eval = u.evaluation
+                val showUpdateBanner = when (eval) {
+                    is UpdateEvaluation.ForcedUpdateRequired -> true
+                    is UpdateEvaluation.OptionalUpdate ->
+                        eval.latestVersionCode > u.bannerDismissedForVersion ||
+                            u.installProgress !is UpdateInstallProgress.Idle
+                    UpdateEvaluation.UpToDate -> false
+                }
+                if (showUpdateBanner) {
+                    val versionLabel = when (eval) {
+                        is UpdateEvaluation.OptionalUpdate -> eval.latestVersionName
+                        is UpdateEvaluation.ForcedUpdateRequired -> eval.latestVersionName
+                        UpdateEvaluation.UpToDate -> ""
+                    }
+                    val notes = when (eval) {
+                        is UpdateEvaluation.OptionalUpdate -> eval.releaseNotes
+                        is UpdateEvaluation.ForcedUpdateRequired -> eval.releaseNotes
+                        UpdateEvaluation.UpToDate -> ""
+                    }
+                    val progress = u.installProgress
+                    item {
+                        Surface(
+                            color = lexColors.emeraldSoft,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, lexColors.emerald.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.SystemUpdate,
+                                        contentDescription = null,
+                                        tint = lexColors.emerald
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Actualización v$versionLabel disponible",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (notes.isNotBlank()) {
+                                            Text(
+                                                text = notes,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = lexColors.mutedText,
+                                                maxLines = 3,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                when (progress) {
+                                    is UpdateInstallProgress.Downloading -> {
+                                        LinearProgressIndicator(
+                                            progress = { (progress.percent / 100f).coerceIn(0f, 1f) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Text(
+                                            text = "Descargando ${progress.percent}%...",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = lexColors.mutedText
+                                        )
+                                    }
+                                    UpdateInstallProgress.VerifyingIntegrity -> {
+                                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                        Text(
+                                            text = "Verificando SHA-256...",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = lexColors.mutedText
+                                        )
+                                    }
+                                    else -> Unit
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    when (progress) {
+                                        is UpdateInstallProgress.ReadyToInstall -> {
+                                            Button(
+                                                onClick = { onInstallReadyApk(progress.filePath) },
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) { Text("Instalar ahora") }
+                                        }
+                                        is UpdateInstallProgress.PermissionRequired -> {
+                                            Button(
+                                                onClick = onOpenUnknownSourcesSettings,
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) { Text("Activar permiso") }
+                                        }
+                                        else -> {
+                                            Button(
+                                                onClick = onDownloadAndInstallUpdate,
+                                                enabled = progress !is UpdateInstallProgress.Downloading &&
+                                                    progress !is UpdateInstallProgress.VerifyingIntegrity,
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) { Text("Actualizar ahora") }
+                                        }
+                                    }
+                                    if (eval is UpdateEvaluation.OptionalUpdate &&
+                                        progress is UpdateInstallProgress.Idle
+                                    ) {
+                                        TextButton(onClick = onDismissUpdateBanner) {
+                                            Text("Más tarde")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

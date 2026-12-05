@@ -49,8 +49,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.lexjunior.lexalerts.domain.model.DeviceRole
 import com.lexjunior.lexalerts.domain.model.UsageMode
+import com.lexjunior.lexalerts.domain.update.UpdateEvaluation
 import com.lexjunior.lexalerts.service.SetupReminderNotifier
 import com.lexjunior.lexalerts.ui.LexAlertsViewModel
+import com.lexjunior.lexalerts.ui.components.ForcedUpdateBlockingScreen
 import com.lexjunior.lexalerts.ui.components.VerifyPinDialog
 import com.lexjunior.lexalerts.ui.screens.BusinessOperationsScreen
 import com.lexjunior.lexalerts.ui.screens.DonationsScreen
@@ -160,10 +162,38 @@ class MainActivity : ComponentActivity() {
                     onDispose {}
                 }
 
-                NavHost(
-                    navController = navController,
-                    startDestination = startDestination
-                ) {
+                val forcedUpdate = if (state.updateState.supportsInAppUpdate) {
+                    state.updateState.evaluation as? UpdateEvaluation.ForcedUpdateRequired
+                } else {
+                    null
+                }
+
+                if (forcedUpdate != null) {
+                    ForcedUpdateBlockingScreen(
+                        forcedUpdate = forcedUpdate,
+                        updateState = state.updateState,
+                        onCheckAgain = { viewModel.checkForUpdates(manual = true) },
+                        onDownloadAndInstall = {
+                            viewModel.downloadAndInstallUpdate { intent ->
+                                runCatching { startActivity(intent) }
+                            }
+                        },
+                        onInstallReadyApk = { filePath ->
+                            viewModel.installReadyApk(filePath) { intent ->
+                                runCatching { startActivity(intent) }
+                            }
+                        },
+                        onOpenUnknownSourcesSettings = {
+                            viewModel.openUnknownSourcesPermission { intent ->
+                                runCatching { startActivity(intent) }
+                            }
+                        }
+                    )
+                } else {
+                    NavHost(
+                        navController = navController,
+                        startDestination = startDestination
+                    ) {
                     composable(Routes.ONBOARDING) {
                         OnboardingScreen(
                             state = state,
@@ -266,7 +296,23 @@ class MainActivity : ComponentActivity() {
                                         onOpenModeSettings = {
                                             settingsInitialSection = SettingsSection.PROFILE_MODE
                                             selectedTab = 2
-                                        }
+                                        },
+                                        onDownloadAndInstallUpdate = {
+                                            viewModel.downloadAndInstallUpdate { intent ->
+                                                runCatching { startActivity(intent) }
+                                            }
+                                        },
+                                        onInstallReadyApk = { filePath ->
+                                            viewModel.installReadyApk(filePath) { intent ->
+                                                runCatching { startActivity(intent) }
+                                            }
+                                        },
+                                        onOpenUnknownSourcesSettings = {
+                                            viewModel.openUnknownSourcesPermission { intent ->
+                                                runCatching { startActivity(intent) }
+                                            }
+                                        },
+                                        onDismissUpdateBanner = viewModel::dismissUpdateBanner
                                     )
 
                                     1 -> if (isPersonal) {
@@ -340,6 +386,9 @@ class MainActivity : ComponentActivity() {
                                         onToggleAnnounceYapeSecurityCode = viewModel::toggleAnnounceYapeSecurityCode,
                                         onSetSpeechRate = viewModel::setSpeechRate,
                                         onToggleSmartVolume = viewModel::toggleSmartVolume,
+                                        onSetVoiceBoostLevel = viewModel::setVoiceBoostLevel,
+                                        onToggleProtectHeadphonesFromBoost = viewModel::toggleProtectHeadphonesFromBoost,
+                                        onToggleClearMarketChime = viewModel::toggleClearMarketChime,
                                         onToggleHeadphonesOnly = viewModel::toggleHeadphonesOnly,
                                         onToggleEphemeralOnly = viewModel::toggleEphemeralAlertOnly,
                                         onTestVoice = viewModel::testVoiceAnnouncement,
@@ -377,7 +426,23 @@ class MainActivity : ComponentActivity() {
                                         onPinWidget = viewModel::requestPinWidgetFromUi,
                                         onRepeatOnboarding = { navController.navigate(Routes.ONBOARDING) },
                                         onOpenDonations = { navController.navigate(Routes.DONATIONS) },
-                                        onOpenPrivacy = { navController.navigate(Routes.PRIVACY) }
+                                        onOpenPrivacy = { navController.navigate(Routes.PRIVACY) },
+                                        onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
+                                        onDownloadAndInstallUpdate = {
+                                            viewModel.downloadAndInstallUpdate { intent ->
+                                                runCatching { startActivity(intent) }
+                                            }
+                                        },
+                                        onInstallReadyApk = { filePath ->
+                                            viewModel.installReadyApk(filePath) { intent ->
+                                                runCatching { startActivity(intent) }
+                                            }
+                                        },
+                                        onOpenUnknownSourcesSettings = {
+                                            viewModel.openUnknownSourcesPermission { intent ->
+                                                runCatching { startActivity(intent) }
+                                            }
+                                        }
                                     )
                                 }
                             }
@@ -427,6 +492,7 @@ class MainActivity : ComponentActivity() {
 
                     composable(Routes.PRIVACY) {
                         PrivacyPolicyScreen(onBack = { navController.popBackStack() })
+                    }
                     }
                 }
             }

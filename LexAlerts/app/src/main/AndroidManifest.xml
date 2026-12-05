@@ -36,6 +36,7 @@
         <package android:name="pe.com.izipay" />
         <package android:name="pe.izipay.apps" />
         <package android:name="pe.izipay.apps.izipay" />
+        <package android:name="com.pdp.bim" />
     </queries>
 
     <application

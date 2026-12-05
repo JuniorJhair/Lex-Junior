@@ -7,6 +7,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.audiofx.LoudnessEnhancer
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -17,6 +18,7 @@ import android.util.Log
 import com.lexjunior.lexalerts.data.preferences.SettingsRepository
 import com.lexjunior.lexalerts.domain.model.PaymentRecord
 import com.lexjunior.lexalerts.domain.model.UsageMode
+import com.lexjunior.lexalerts.domain.model.VoiceBoostLevel
 import com.lexjunior.lexalerts.domain.model.VoiceProfileMode
 import com.lexjunior.lexalerts.domain.model.VoiceStyle
 import com.lexjunior.lexalerts.domain.parser.SpeechFormatter
@@ -31,7 +33,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -39,6 +43,7 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.tanh
 
 data class InstalledVoiceOption(
     val voiceName: String,
@@ -67,7 +72,7 @@ class VoiceAnnouncementEngine(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val queue = Channel<QueuedSpeechItem>(Channel.UNLIMITED)
-    private val utteranceCallbacks = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+    private val utteranceCallbacks = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -84,8 +89,6 @@ class VoiceAnnouncementEngine(
     private val _availableSpanishVoices = MutableStateFlow<List<InstalledVoiceOption>>(emptyList())
     val availableSpanishVoices: StateFlow<List<InstalledVoiceOption>> = _availableSpanishVoices.asStateFlow()
 
-    private val chimePcmBytes: ByteArray by lazy { synthesizeChimePcm() }
-
     init {
         initTts()
         startWorkerLoop()
@@ -97,16 +100,16 @@ class VoiceAnnouncementEngine(
                 setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
                     override fun onDone(utteranceId: String?) {
-                        if (utteranceId != null) utteranceCallbacks.remove(utteranceId)?.complete(Unit)
+                        if (utteranceId != null) utteranceCallbacks.remove(utteranceId)?.complete(true)
                     }
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
-                        if (utteranceId != null) utteranceCallbacks.remove(utteranceId)?.complete(Unit)
+                        if (utteranceId != null) utteranceCallbacks.remove(utteranceId)?.complete(false)
                     }
 
                     override fun onError(utteranceId: String?, errorCode: Int) {
-                        if (utteranceId != null) utteranceCallbacks.remove(utteranceId)?.complete(Unit)
+                        if (utteranceId != null) utteranceCallbacks.remove(utteranceId)?.complete(false)
                     }
                 })
             }
@@ -241,17 +244,31 @@ class VoiceAnnouncementEngine(
                 val useMediaStream = isExternalAudioOutputConnected()
                 val targetStream = if (useMediaStream) AudioManager.STREAM_MUSIC else AudioManager.STREAM_ALARM
                 val usage = if (useMediaStream) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM
+                val boostLevel = settings.voiceBoostLevel
+                val headphonesProtected = useMediaStream && settings.protectHeadphonesFromBoost
+                val effectiveGainMb = AudioBoostDsp.computeEffectiveGainMb(
+                    boostLevel = boostLevel,
+                    headphonesConnected = useMediaStream,
+                    protectHeadphones = settings.protectHeadphonesFromBoost
+                )
 
                 var previousVolume: Int? = null
                 val focusRequest = requestTransientAudioFocus(usage, targetStream)
                 try {
                     if (settings.smartVolumeEnabled) {
-                        previousVolume = boostStreamVolumeSafely(targetStream)
+                        val streamFraction = if (headphonesProtected) 0.78f else boostLevel.streamVolumeFraction
+                        previousVolume = boostStreamVolumeSafely(targetStream, streamFraction)
                     }
 
                     if (settings.chimeEnabled && !item.isManualTest) {
-                        playChimePcm(usage)
-                        delay(160L)
+                        val chimeAmp = if (headphonesProtected) 20_000.0 else boostLevel.chimeAmplitude
+                        playChimePcm(
+                            usage = usage,
+                            amplitude = chimeAmp,
+                            clearMarketChime = settings.clearMarketChime && !headphonesProtected,
+                            gainMb = effectiveGainMb
+                        )
+                        delay(150L)
                     }
 
                     if (settings.voiceEnabled || item.isManualTest) {
@@ -263,7 +280,9 @@ class VoiceAnnouncementEngine(
                             profileMode = effectiveProfile,
                             customVoiceName = effectiveCustom,
                             streamType = targetStream,
-                            usage = usage
+                            usage = usage,
+                            effectiveGainMb = effectiveGainMb,
+                            softPreGain = if (headphonesProtected) 1.0f else boostLevel.softPreGain
                         )
                     }
                 } catch (e: Exception) {
@@ -332,11 +351,12 @@ class VoiceAnnouncementEngine(
         }
     }
 
-    private fun boostStreamVolumeSafely(stream: Int): Int? {
+    private fun boostStreamVolumeSafely(stream: Int, targetFraction: Float): Int? {
         return try {
             val current = audioManager.getStreamVolume(stream)
             val max = audioManager.getStreamMaxVolume(stream).coerceAtLeast(1)
-            val target = (max * 0.88f).roundToInt().coerceIn(current, max)
+            val clampedFraction = targetFraction.coerceIn(0.4f, 1.0f)
+            val target = (max * clampedFraction).roundToInt().coerceIn(current, max)
             if (target > current) {
                 audioManager.setStreamVolume(stream, target, 0)
                 current
@@ -356,8 +376,14 @@ class VoiceAnnouncementEngine(
         }
     }
 
-    private suspend fun playChimePcm(usage: Int) {
+    private suspend fun playChimePcm(
+        usage: Int,
+        amplitude: Double,
+        clearMarketChime: Boolean,
+        gainMb: Int
+    ) {
         runCatching {
+            val pcm = synthesizeChimePcm(amplitude = amplitude, clearMarketChime = clearMarketChime)
             val sampleRate = 22_050
             val attrs = AudioAttributes.Builder()
                 .setUsage(usage)
@@ -372,15 +398,28 @@ class VoiceAnnouncementEngine(
             val track = AudioTrack.Builder()
                 .setAudioAttributes(attrs)
                 .setAudioFormat(format)
-                .setBufferSizeInBytes(chimePcmBytes.size)
+                .setBufferSizeInBytes(pcm.size)
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
 
+            var enhancer: LoudnessEnhancer? = null
             try {
-                track.write(chimePcmBytes, 0, chimePcmBytes.size)
+                if (gainMb > 0) {
+                    enhancer = runCatching {
+                        LoudnessEnhancer(track.audioSessionId).apply {
+                            setTargetGain(gainMb)
+                            enabled = true
+                        }
+                    }.getOrNull()
+                }
+                track.write(pcm, 0, pcm.size)
                 track.play()
-                delay(320L)
+                delay(330L)
             } finally {
+                runCatching {
+                    enhancer?.enabled = false
+                    enhancer?.release()
+                }
                 runCatching { track.stop() }
                 track.release()
             }
@@ -393,7 +432,9 @@ class VoiceAnnouncementEngine(
         profileMode: VoiceProfileMode,
         customVoiceName: String,
         streamType: Int,
-        usage: Int
+        usage: Int,
+        effectiveGainMb: Int,
+        softPreGain: Float
     ) {
         val engine = tts ?: return
         if (!ttsReady) {
@@ -404,24 +445,144 @@ class VoiceAnnouncementEngine(
         }
         if (!ttsReady) return
 
-        val utteranceId = "lex_${UUID.randomUUID()}"
-        val done = CompletableDeferred<Unit>()
-        utteranceCallbacks[utteranceId] = done
-
         val attrs = AudioAttributes.Builder()
             .setUsage(usage)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
         engine.setAudioAttributes(attrs)
         engine.setSpeechRate(speechRate.coerceIn(0.6f, 1.6f))
-
         configureVoiceAndPitch(engine, profileMode, customVoiceName)
 
+        if (effectiveGainMb > 0) {
+            val boostedPlayed = speakBoostedViaSynthesizeToFile(
+                engine = engine,
+                text = text,
+                usage = usage,
+                gainMb = effectiveGainMb,
+                softPreGain = softPreGain
+            )
+            if (boostedPlayed) return
+        }
+
+        speakDirectTts(engine = engine, text = text, streamType = streamType)
+    }
+
+    private suspend fun speakBoostedViaSynthesizeToFile(
+        engine: TextToSpeech,
+        text: String,
+        usage: Int,
+        gainMb: Int,
+        softPreGain: Float
+    ): Boolean {
+        val utteranceId = "lex_boost_${UUID.randomUUID()}"
+        val wavFile = File(context.cacheDir, "$utteranceId.wav")
+        val done = CompletableDeferred<Boolean>()
+        utteranceCallbacks[utteranceId] = done
+        return try {
+            val params = Bundle().apply {
+                putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+            }
+            val queued = engine.synthesizeToFile(text, params, wavFile, utteranceId)
+            if (queued != TextToSpeech.SUCCESS) return false
+
+            val completed = withTimeoutOrNull(4_500L) { done.await() } == true
+            if (!completed || !wavFile.exists() || wavFile.length() <= 44L) return false
+
+            val wavBytes = withContext(Dispatchers.IO) { wavFile.readBytes() }
+            val parsedWav = AudioBoostDsp.parseWavPcm(wavBytes) ?: return false
+            val limitedPcm = AudioBoostDsp.applySoftLimiterGain(parsedWav.pcmBytes, softPreGain)
+            playPcmWithLoudnessEnhancer(
+                pcm = limitedPcm,
+                sampleRate = parsedWav.sampleRate,
+                channels = parsedWav.channels,
+                usage = usage,
+                gainMb = gainMb
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Boosted WAV TTS playback failed, falling back to direct TTS", e)
+            false
+        } finally {
+            utteranceCallbacks.remove(utteranceId)
+            runCatching { wavFile.delete() }
+        }
+    }
+
+    private suspend fun playPcmWithLoudnessEnhancer(
+        pcm: ByteArray,
+        sampleRate: Int,
+        channels: Int,
+        usage: Int,
+        gainMb: Int
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (pcm.isEmpty()) return@withContext false
+        val channelMask = if (channels >= 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
+        val minBuf = AudioTrack.getMinBufferSize(sampleRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
+        if (minBuf <= 0) return@withContext false
+        val bufferSize = maxOf(minBuf * 2, 16_384)
+
+        val attrs = AudioAttributes.Builder()
+            .setUsage(usage)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val format = AudioFormat.Builder()
+            .setSampleRate(sampleRate)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setChannelMask(channelMask)
+            .build()
+
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(attrs)
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(bufferSize)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+
+        var enhancer: LoudnessEnhancer? = null
+        try {
+            enhancer = runCatching {
+                LoudnessEnhancer(track.audioSessionId).apply {
+                    setTargetGain(gainMb)
+                    enabled = true
+                }
+            }.getOrNull()
+
+            track.play()
+            var offset = 0
+            val chunkSize = 8_192
+            while (offset < pcm.size) {
+                val len = minOf(chunkSize, pcm.size - offset)
+                val written = track.write(pcm, offset, len, AudioTrack.WRITE_BLOCKING)
+                if (written <= 0) break
+                offset += written
+            }
+            val bytesPerSecond = (sampleRate * channels.coerceAtLeast(1) * 2).coerceAtLeast(1)
+            val tailDelayMs = ((bufferSize * 1000L) / bytesPerSecond).coerceIn(120L, 450L)
+            delay(tailDelayMs)
+            true
+        } finally {
+            runCatching {
+                enhancer?.enabled = false
+                enhancer?.release()
+            }
+            runCatching { track.stop() }
+            track.release()
+        }
+    }
+
+    private suspend fun speakDirectTts(
+        engine: TextToSpeech,
+        text: String,
+        streamType: Int
+    ) {
+        val utteranceId = "lex_${UUID.randomUUID()}"
+        val done = CompletableDeferred<Boolean>()
+        utteranceCallbacks[utteranceId] = done
         val params = Bundle().apply {
             putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, streamType)
             putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
         }
-
         val queued = engine.speak(text, TextToSpeech.QUEUE_ADD, params, utteranceId)
         if (queued == TextToSpeech.SUCCESS) {
             withTimeoutOrNull(12_000L) {
@@ -493,18 +654,30 @@ class VoiceAnnouncementEngine(
         }
     }
 
-    private fun synthesizeChimePcm(): ByteArray {
+    private fun synthesizeChimePcm(
+        amplitude: Double = 24_000.0,
+        clearMarketChime: Boolean = true
+    ): ByteArray {
         val sampleRate = 22_050
-        val totalSamples = (sampleRate * 0.28).toInt()
+        val totalSamples = (sampleRate * 0.29).toInt()
         val out = ByteArray(totalSamples * 2)
         for (i in 0 until totalSamples) {
             val t = i.toDouble() / sampleRate
-            val note1 = if (t < 0.12) sin(2.0 * PI * 659.25 * t) * exp(-18.0 * t) else 0.0
-            val note2 = if (t >= 0.07) {
-                val t2 = t - 0.07
-                sin(2.0 * PI * 987.77 * t2) * exp(-12.0 * t2)
+            val note1 = if (t < 0.12) {
+                val base1 = sin(2.0 * PI * 659.25 * t) * exp(-17.0 * t)
+                val overtone1 = if (clearMarketChime) 0.28 * sin(2.0 * PI * 1318.5 * t) * exp(-22.0 * t) else 0.0
+                base1 + overtone1
             } else 0.0
-            val sample = ((note1 * 0.45 + note2 * 0.55) * 20_000.0).roundToInt()
+            val note2 = if (t >= 0.065) {
+                val t2 = t - 0.065
+                val base2 = sin(2.0 * PI * 987.77 * t2) * exp(-11.0 * t2)
+                val overtone2 = if (clearMarketChime) 0.26 * sin(2.0 * PI * 1975.53 * t2) * exp(-18.0 * t2) else 0.0
+                base2 + overtone2
+            } else 0.0
+            val mixed = note1 * 0.44 + note2 * 0.56
+            // Soft clipper tanh evita saturación metálica incluso a amplitudes máximas
+            val shaped = tanh(mixed * 1.15)
+            val sample = (shaped * amplitude).roundToInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             out[i * 2] = (sample and 0xFF).toByte()
             out[i * 2 + 1] = ((sample shr 8) and 0xFF).toByte()
@@ -520,6 +693,112 @@ class VoiceAnnouncementEngine(
             tts?.shutdown()
         }
         tts = null
+    }
+
+    internal data class WavPcmData(
+        val sampleRate: Int,
+        val channels: Int,
+        val bitsPerSample: Int,
+        val pcmBytes: ByteArray
+    )
+
+    internal object AudioBoostDsp {
+        fun computeEffectiveGainMb(
+            boostLevel: VoiceBoostLevel,
+            headphonesConnected: Boolean,
+            protectHeadphones: Boolean
+        ): Int {
+            if (headphonesConnected && protectHeadphones) return 0
+            return boostLevel.loudnessGainMb.coerceAtLeast(0)
+        }
+
+        fun parseWavPcm(wavBytes: ByteArray): WavPcmData? {
+            if (wavBytes.size < 44) return null
+            if (!matchesAscii(wavBytes, 0, "RIFF") || !matchesAscii(wavBytes, 8, "WAVE")) {
+                return null
+            }
+            var offset = 12
+            var audioFormat = -1
+            var channels = 1
+            var sampleRate = 22_050
+            var bitsPerSample = 16
+            var dataBytes: ByteArray? = null
+
+            while (offset + 8 <= wavBytes.size) {
+                val chunkSize = readIntLE(wavBytes, offset + 4)
+                if (chunkSize < 0) return null
+                val payloadStart = offset + 8
+                val safeEnd = (payloadStart.toLong() + chunkSize.toLong())
+                    .coerceAtMost(wavBytes.size.toLong())
+                    .toInt()
+                when {
+                    matchesAscii(wavBytes, offset, "fmt ") && safeEnd - payloadStart >= 16 -> {
+                        audioFormat = readUShortLE(wavBytes, payloadStart)
+                        channels = readUShortLE(wavBytes, payloadStart + 2)
+                        sampleRate = readIntLE(wavBytes, payloadStart + 4)
+                        bitsPerSample = readUShortLE(wavBytes, payloadStart + 14)
+                    }
+                    matchesAscii(wavBytes, offset, "data") && safeEnd > payloadStart -> {
+                        dataBytes = wavBytes.copyOfRange(payloadStart, safeEnd)
+                    }
+                }
+                val paddedSize = if (chunkSize % 2 == 1) chunkSize + 1 else chunkSize
+                val nextOffset = payloadStart.toLong() + paddedSize.toLong()
+                if (nextOffset <= offset || nextOffset > wavBytes.size) break
+                offset = nextOffset.toInt()
+            }
+
+            val pcm = dataBytes ?: return null
+            if (audioFormat != 1 || bitsPerSample != 16 || sampleRate <= 0 || channels !in 1..2) {
+                return null
+            }
+            return WavPcmData(
+                sampleRate = sampleRate,
+                channels = channels,
+                bitsPerSample = bitsPerSample,
+                pcmBytes = pcm
+            )
+        }
+
+        fun applySoftLimiterGain(pcmBytes: ByteArray, gainMultiplier: Float): ByteArray {
+            if (gainMultiplier <= 1.02f || pcmBytes.size < 2) return pcmBytes
+            val gain = gainMultiplier.coerceIn(1.0f, 3.0f).toDouble()
+            val normDenom = tanh(gain)
+            val out = ByteArray(pcmBytes.size)
+            var i = 0
+            while (i + 1 < pcmBytes.size) {
+                val lo = pcmBytes[i].toInt() and 0xFF
+                val hi = pcmBytes[i + 1].toInt() shl 8
+                val rawSample = (lo or hi).toShort().toInt()
+                val normalized = rawSample / 32768.0
+                val limited = (tanh(normalized * gain) / normDenom) * 31_800.0
+                val clamped = limited.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                out[i] = (clamped and 0xFF).toByte()
+                out[i + 1] = ((clamped shr 8) and 0xFF).toByte()
+                i += 2
+            }
+            return out
+        }
+
+        private fun matchesAscii(bytes: ByteArray, offset: Int, tag: String): Boolean {
+            if (offset + tag.length > bytes.size) return false
+            for (i in tag.indices) {
+                if (bytes[offset + i].toInt().toChar() != tag[i]) return false
+            }
+            return true
+        }
+
+        private fun readUShortLE(bytes: ByteArray, offset: Int): Int {
+            return (bytes[offset].toInt() and 0xFF) or
+                ((bytes[offset + 1].toInt() and 0xFF) shl 8)
+        }
+
+        private fun readIntLE(bytes: ByteArray, offset: Int): Int {
+            return (bytes[offset].toInt() and 0xFF) or
+                ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+                ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
+                ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+        }
     }
 
     internal data class VoiceDescriptor(

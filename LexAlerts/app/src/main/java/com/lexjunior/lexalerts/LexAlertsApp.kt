@@ -11,7 +11,7 @@ import com.lexjunior.lexalerts.domain.model.PaymentRecord
 import com.lexjunior.lexalerts.domain.model.UsageMode
 import com.lexjunior.lexalerts.domain.parser.PeruvianSpeechDictionary
 import com.lexjunior.lexalerts.domain.update.AppUpdateChecker
-import com.lexjunior.lexalerts.domain.update.DisabledAppUpdateChecker
+import com.lexjunior.lexalerts.update.PlatformAppUpdater
 import com.lexjunior.lexalerts.network.LanSyncClient
 import com.lexjunior.lexalerts.network.LanSyncServer
 import com.lexjunior.lexalerts.service.MonitorWatchdogWorker
@@ -40,7 +40,7 @@ class LexAlertsApp : Application() {
     lateinit var lanSyncClient: LanSyncClient
         private set
 
-    val appUpdateChecker: AppUpdateChecker by lazy { DisabledAppUpdateChecker() }
+    val appUpdateChecker: AppUpdateChecker by lazy { PlatformAppUpdater.createChecker(this) }
 
     val localBackupManager: LocalBackupManager by lazy { LocalBackupManager(this) }
 
@@ -64,7 +64,10 @@ class LexAlertsApp : Application() {
         )
         lanSyncClient = LanSyncClient { incomingPayment, role ->
             val currentSettings = settingsRepository.current
-            if (currentSettings.usageMode != UsageMode.BUSINESS || !currentSettings.monitorEnabled) {
+            if (currentSettings.usageMode != UsageMode.BUSINESS ||
+                !currentSettings.monitorEnabled ||
+                PlatformAppUpdater.isForcedLockActive(this)
+            ) {
                 return@LanSyncClient
             }
             voiceEngine.enqueue(incomingPayment)

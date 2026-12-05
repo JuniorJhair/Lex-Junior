@@ -43,6 +43,58 @@ enum class VoiceProfileMode(val id: String, val label: String, val subtitle: Str
     }
 }
 
+enum class VoiceBoostLevel(
+    val id: String,
+    val label: String,
+    val subtitle: String,
+    val loudnessGainMb: Int,
+    val softPreGain: Float,
+    val chimeAmplitude: Double,
+    val streamVolumeFraction: Float
+) {
+    NORMAL(
+        id = "normal",
+        label = "Normal (88%)",
+        subtitle = "Estándar cuidadoso con el altavoz",
+        loudnessGainMb = 0,
+        softPreGain = 1.0f,
+        chimeAmplitude = 20_000.0,
+        streamVolumeFraction = 0.88f
+    ),
+    HIGH(
+        id = "high",
+        label = "Alto (100%)",
+        subtitle = "Aprovecha el 100% real del altavoz",
+        loudnessGainMb = 400,
+        softPreGain = 1.15f,
+        chimeAmplitude = 25_000.0,
+        streamVolumeFraction = 1.0f
+    ),
+    TURBO_MARKET(
+        id = "turbo_market",
+        label = "Turbo Mercado (+8 dB)",
+        subtitle = "Ideal para bodegas, calle o locales con música",
+        loudnessGainMb = 850,
+        softPreGain = 1.32f,
+        chimeAmplitude = 30_000.0,
+        streamVolumeFraction = 1.0f
+    ),
+    MAX_BOOTH(
+        id = "max_booth",
+        label = "Máximo Feria (+13 dB)",
+        subtitle = "Máxima potencia con limitador anti-distorsión",
+        loudnessGainMb = 1300,
+        softPreGain = 1.50f,
+        chimeAmplitude = 31_800.0,
+        streamVolumeFraction = 1.0f
+    );
+
+    companion object {
+        fun fromId(id: String): VoiceBoostLevel =
+            entries.firstOrNull { it.id == id } ?: TURBO_MARKET
+    }
+}
+
 enum class VoiceStyle(val id: String, val label: String) {
     SHORT("short", "Corto (Monto + Nombre)"),
     DETAILED("detailed", "Detallado (Completo)");
@@ -188,6 +240,9 @@ data class AppSettings(
     val announceYapeSecurityCode: Boolean = true,
     val speechRate: Float = 1.0f,
     val smartVolumeEnabled: Boolean = true,
+    val voiceBoostLevel: VoiceBoostLevel = VoiceBoostLevel.TURBO_MARKET,
+    val protectHeadphonesFromBoost: Boolean = true,
+    val clearMarketChime: Boolean = true,
     val speakOnlyWithHeadphones: Boolean = false,
     val ephemeralAlertOnly: Boolean = false,
     val voiceMutedUntilEpochMs: Long = 0L,

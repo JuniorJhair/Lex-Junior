@@ -9,6 +9,7 @@ import com.lexjunior.lexalerts.domain.model.PcVoiceMode
 import com.lexjunior.lexalerts.domain.model.ScheduleConfig
 import com.lexjunior.lexalerts.domain.model.ThemeMode
 import com.lexjunior.lexalerts.domain.model.UsageMode
+import com.lexjunior.lexalerts.domain.model.VoiceBoostLevel
 import com.lexjunior.lexalerts.domain.model.VoiceProfileMode
 import com.lexjunior.lexalerts.domain.model.VoiceStyle
 import com.lexjunior.lexalerts.domain.model.WalletProvider
@@ -202,6 +203,11 @@ class SettingsRepository(context: Context) {
             announceYapeSecurityCode = prefs.getBoolean(KEY_ANNOUNCE_YAPE_CODE, true),
             speechRate = prefs.getFloat(KEY_SPEECH_RATE, 1.0f).coerceIn(0.6f, 1.6f),
             smartVolumeEnabled = prefs.getBoolean(KEY_SMART_VOLUME, true),
+            voiceBoostLevel = VoiceBoostLevel.fromId(
+                prefs.getString(KEY_VOICE_BOOST_LEVEL, VoiceBoostLevel.TURBO_MARKET.id) ?: ""
+            ),
+            protectHeadphonesFromBoost = prefs.getBoolean(KEY_PROTECT_HEADPHONES_BOOST, true),
+            clearMarketChime = prefs.getBoolean(KEY_CLEAR_MARKET_CHIME, true),
             speakOnlyWithHeadphones = prefs.getBoolean(KEY_HEADPHONES_ONLY, false),
             ephemeralAlertOnly = prefs.getBoolean(KEY_EPHEMERAL_ONLY, false),
             voiceMutedUntilEpochMs = prefs.getLong(KEY_VOICE_MUTED_UNTIL, 0L),
@@ -269,6 +275,9 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_ANNOUNCE_YAPE_CODE, s.announceYapeSecurityCode)
             .putFloat(KEY_SPEECH_RATE, s.speechRate)
             .putBoolean(KEY_SMART_VOLUME, s.smartVolumeEnabled)
+            .putString(KEY_VOICE_BOOST_LEVEL, s.voiceBoostLevel.id)
+            .putBoolean(KEY_PROTECT_HEADPHONES_BOOST, s.protectHeadphonesFromBoost)
+            .putBoolean(KEY_CLEAR_MARKET_CHIME, s.clearMarketChime)
             .putBoolean(KEY_HEADPHONES_ONLY, s.speakOnlyWithHeadphones)
             .putBoolean(KEY_EPHEMERAL_ONLY, s.ephemeralAlertOnly)
             .putLong(KEY_VOICE_MUTED_UNTIL, s.voiceMutedUntilEpochMs)
@@ -371,5 +380,8 @@ class SettingsRepository(context: Context) {
         const val KEY_PERSONAL_LEXPOS_ENABLED = "personal_lexpos_enabled"
         const val KEY_DONATION_PHONE = "donation_phone"
         const val KEY_DONATION_OWNER = "donation_owner"
+        const val KEY_VOICE_BOOST_LEVEL = "voice_boost_level"
+        const val KEY_PROTECT_HEADPHONES_BOOST = "protect_headphones_boost"
+        const val KEY_CLEAR_MARKET_CHIME = "clear_market_chime"
     }
 }
