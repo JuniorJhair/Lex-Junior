@@ -6068,6 +6068,35 @@ html[data-theme="dark"] .modal-yape-phone {
   .browser-route-hero {
     grid-template-columns: 1fr;
   }
+  .brh-stats-card {
+    max-width: 340px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 920px) {
+  .lpos-modes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .docs-sidebar {
+    position: static;
+  }
+  .docs-sidebar-box {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 12px;
+    gap: 6px;
+  }
+  .docs-sidebar-title {
+    width: 100%;
+    padding: 2px 6px 4px;
+  }
+  .doc-nav-btn {
+    padding: 7px 11px;
+    font-size: 0.82rem;
+    border-color: var(--border-subtle);
+  }
 }
 
 @media (max-width: 860px) {
@@ -6077,12 +6106,15 @@ html[data-theme="dark"] .modal-yape-phone {
     top: 72px;
     left: 0;
     right: 0;
+    max-height: calc(100vh - 72px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     background: var(--bg-mobile-nav);
     border-bottom: 1px solid var(--border-subtle);
     box-shadow: var(--shadow-deep);
     flex-direction: column;
     align-items: stretch;
-    padding: 16px 20px;
+    padding: 14px 18px 20px;
     gap: 8px;
   }
   .nav-links.open {
@@ -6103,29 +6135,110 @@ html[data-theme="dark"] .modal-yape-phone {
   }
   .nav-dropdown-menu {
     position: static;
+    min-width: 0;
+    width: 100%;
     box-shadow: none;
     margin-top: 6px;
+    border-radius: 12px;
   }
   .hero-visits-float {
     position: static;
-    margin-bottom: 18px;
+    margin: 0 auto 18px;
+  }
+  .footer-inner {
+    flex-direction: column;
+    text-align: center;
+  }
+  .footer-brand {
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+  }
+  .footer-links,
+  .footer-telemetry-strip {
+    justify-content: center;
+    gap: 10px 14px;
   }
 }
 
 @media (max-width: 640px) {
+  .hero-clean {
+    padding: 46px 0 38px;
+  }
+  .hero-clean .hero-title {
+    font-size: clamp(1.52rem, 6.2vw, 2.15rem);
+    line-height: 1.2;
+    margin-bottom: 16px;
+  }
+  .hero-clean .hero-subtitle {
+    font-size: 0.95rem;
+    line-height: 1.65;
+    margin-bottom: 24px;
+  }
+  .catalog-section {
+    padding: 20px 0 48px;
+  }
+  .catalog-filter-bar {
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .catalog-filter-btn {
+    padding: 8px 14px;
+    font-size: 0.84rem;
+  }
   .catalog-grid,
+  .lpos-modes-grid,
   .modal-yape-box {
     grid-template-columns: 1fr;
   }
+  .eco-card {
+    padding: 18px;
+  }
+  .eco-card-top {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .browser-route-hero,
+  .lpos-hero-card,
+  .la-hero-card,
+  .ls-hero-card,
+  .lc-hero-card {
+    padding: 20px 16px;
+    border-radius: 18px;
+  }
   .brh-left {
     flex-direction: column;
+    gap: 14px;
+  }
+  .eco-modal-backdrop {
+    padding: 12px;
   }
   .eco-modal {
-    padding: 20px;
+    padding: 20px 16px;
+    border-radius: 18px;
+    max-height: 92vh;
+  }
+  .modal-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .modal-yape-qr {
+    max-width: 210px;
+    margin: 0 auto;
   }
   .donate-qr-frame img {
     width: 205px;
     height: 205px;
+  }
+}
+
+@media (max-width: 520px) {
+  .compare-row {
+    grid-template-columns: 1fr auto;
+    gap: 6px 10px;
+  }
+  .compare-row .comp-track {
+    grid-column: 1 / -1;
   }
 }
 

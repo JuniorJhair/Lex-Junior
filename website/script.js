@@ -1673,7 +1673,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => openCatalogModal(m), 80);
   }
 
-  // 12. Fondo sutil con estrellas discretas y una estrellita fugaz ocasional
+  // 12. Cielo ambiental: nubes y brisas sutiles en tema claro; estrellas y más estrellas fugaces en tema oscuro
   const initAmbientSky = () => {
     const canvas = document.getElementById('ambient-sky-canvas');
     if (!canvas || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -1683,11 +1683,16 @@ document.addEventListener('DOMContentLoaded', () => {
     let width = 0;
     let height = 0;
     let stars = [];
+    let clouds = [];
+    let meteors = [];
+    let wisps = [];
     let rafId = null;
-    let meteor = null;
-    let nextMeteorAt = performance.now() + 2800;
+    let lastTime = performance.now();
+    let nextMeteorAt = lastTime + 1800;
+    let companionMeteorAt = 0;
+    let nextWispAt = lastTime + 2400;
 
-    const rebuildStars = () => {
+    const buildScene = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
@@ -1695,69 +1700,133 @@ document.addEventListener('DOMContentLoaded', () => {
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const count = width < 700 ? 22 : 44;
-      stars = Array.from({ length: count }, () => ({
+      const isCompact = width < 700;
+      const starCount = isCompact ? 30 : 54;
+      stars = Array.from({ length: starCount }, () => ({
         x: Math.random() * width,
-        y: Math.random() * height * 0.85,
-        r: 0.7 + Math.random() * 1.15,
+        y: Math.random() * height * 0.86,
+        r: 0.75 + Math.random() * 1.2,
         phase: Math.random() * Math.PI * 2,
-        speed: 0.0007 + Math.random() * 0.001,
+        speed: 0.0007 + Math.random() * 0.0011,
       }));
+
+      const cloudCount = isCompact ? 5 : 8;
+      clouds = Array.from({ length: cloudCount }, (_, idx) => {
+        const scale = (isCompact ? 0.72 : 1) * (0.85 + Math.random() * 0.55);
+        const w = 220 * scale;
+        const h = 76 * scale;
+        return {
+          x: (width / cloudCount) * idx + (Math.random() - 0.5) * 90,
+          y: height * (0.07 + Math.random() * 0.46),
+          w,
+          h,
+          vx: (0.14 + Math.random() * 0.2) * (idx % 2 === 0 ? 1 : 0.78),
+          alpha: 0.42 + Math.random() * 0.28,
+          puffs: [
+            { dx: -0.28, dy: 0.12, rx: 0.34, ry: 0.42 },
+            { dx: -0.06, dy: -0.14, rx: 0.40, ry: 0.52 },
+            { dx: 0.20, dy: 0.02, rx: 0.36, ry: 0.45 },
+            { dx: 0.36, dy: 0.16, rx: 0.26, ry: 0.34 },
+          ],
+        };
+      });
     };
 
-    const spawnMeteor = (now) => {
-      meteor = {
-        x: width * (0.18 + Math.random() * 0.55),
-        y: height * (0.04 + Math.random() * 0.22),
-        vx: 7.5 + Math.random() * 3.5,
-        vy: 3.1 + Math.random() * 1.5,
-        len: 85 + Math.random() * 45,
+    const spawnMeteor = (now, isCompanion = false) => {
+      meteors.push({
+        x: width * (isCompanion ? 0.12 + Math.random() * 0.52 : 0.10 + Math.random() * 0.62),
+        y: height * (0.04 + Math.random() * 0.26),
+        vx: 6.2 + Math.random() * 3.0,
+        vy: 2.3 + Math.random() * 1.3,
+        len: isCompanion ? 105 + Math.random() * 40 : 135 + Math.random() * 55,
+        width: isCompanion ? 1.3 : 1.75,
         born: now,
-        life: 850,
-      };
-      nextMeteorAt = now + 7500 + Math.random() * 6500;
+        life: isCompanion ? 1200 + Math.random() * 300 : 1400 + Math.random() * 380,
+      });
+    };
+
+    const spawnWisp = (now) => {
+      const goRight = Math.random() > 0.25;
+      wisps.push({
+        x: goRight ? width * (0.08 + Math.random() * 0.42) : width * (0.48 + Math.random() * 0.42),
+        y: height * (0.08 + Math.random() * 0.34),
+        vx: (goRight ? 1 : -1) * (2.6 + Math.random() * 1.4),
+        vy: -0.25 + Math.random() * 0.65,
+        len: 110 + Math.random() * 65,
+        born: now,
+        life: 1850 + Math.random() * 650,
+      });
+    };
+
+    const drawCloud = (c) => {
+      for (let i = 0; i < c.puffs.length; i++) {
+        const p = c.puffs[i];
+        const cx = c.x + p.dx * c.w;
+        const cy = c.y + p.dy * c.h;
+        const r = Math.max(c.w * p.rx, c.h * p.ry);
+        const grad = ctx.createRadialGradient(cx, cy - r * 0.12, r * 0.08, cx, cy, r);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${(c.alpha * 0.92).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(244, 247, 255, ${(c.alpha * 0.56).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, c.w * p.rx, c.h * p.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     };
 
     const render = (now) => {
+      const dt = Math.min(Math.max((now - lastTime) / 16.667, 0.2), 2.5);
+      lastTime = now;
       ctx.clearRect(0, 0, width, height);
+
       const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
 
-      // Estrellas muy sutiles (más visibles en modo oscuro, ultra discretas en modo claro)
-      for (let i = 0; i < stars.length; i++) {
-        const s = stars[i];
-        const pulse = 0.55 + 0.45 * Math.sin(now * s.speed + s.phase);
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fillStyle = isDark
-          ? `rgba(226, 232, 255, ${(0.18 + pulse * 0.44).toFixed(3)})`
-          : `rgba(109, 40, 217, ${(0.04 + pulse * 0.09).toFixed(3)})`;
-        ctx.fill();
-      }
+      if (isDark) {
+        // Tema oscuro: estrellas sutiles + estrellas fugaces más duraderas y un poco más seguidas
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          const pulse = 0.55 + 0.45 * Math.sin(now * s.speed + s.phase);
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(226, 232, 255, ${(0.16 + pulse * 0.46).toFixed(3)})`;
+          ctx.fill();
+        }
 
-      // Estrellita fugaz ocasional que cruza suavemente la parte superior
-      if (!meteor && now >= nextMeteorAt) {
-        spawnMeteor(now);
-      }
+        if (now >= nextMeteorAt && meteors.length < 2) {
+          spawnMeteor(now, false);
+          nextMeteorAt = now + 3200 + Math.random() * 3000;
+          if (!companionMeteorAt && Math.random() < 0.32) {
+            companionMeteorAt = now + 700 + Math.random() * 450;
+          }
+        }
+        if (companionMeteorAt && now >= companionMeteorAt) {
+          spawnMeteor(now, true);
+          companionMeteorAt = 0;
+        }
 
-      if (meteor) {
-        const elapsed = now - meteor.born;
-        if (elapsed >= meteor.life) {
-          meteor = null;
-        } else {
-          const t = elapsed / meteor.life;
-          const alpha = Math.sin(t * Math.PI) * (isDark ? 0.75 : 0.36);
-          const x2 = meteor.x;
-          const y2 = meteor.y;
-          const norm = Math.hypot(meteor.vx, meteor.vy) || 1;
-          const tx = x2 - (meteor.vx / norm) * meteor.len;
-          const ty = y2 - (meteor.vy / norm) * meteor.len;
+        for (let i = meteors.length - 1; i >= 0; i--) {
+          const m = meteors[i];
+          const elapsed = now - m.born;
+          if (elapsed >= m.life) {
+            meteors.splice(i, 1);
+            continue;
+          }
+          const t = elapsed / m.life;
+          const alpha = Math.pow(Math.sin(t * Math.PI), 0.78) * 0.84;
+          const x2 = m.x;
+          const y2 = m.y;
+          const norm = Math.hypot(m.vx, m.vy) || 1;
+          const tx = x2 - (m.vx / norm) * m.len;
+          const ty = y2 - (m.vy / norm) * m.len;
 
           const grad = ctx.createLinearGradient(tx, ty, x2, y2);
-          grad.addColorStop(0, isDark ? 'rgba(165, 180, 252, 0)' : 'rgba(109, 40, 217, 0)');
-          grad.addColorStop(1, isDark ? `rgba(255, 255, 255, ${alpha.toFixed(3)})` : `rgba(79, 70, 229, ${alpha.toFixed(3)})`);
+          grad.addColorStop(0, 'rgba(165, 180, 252, 0)');
+          grad.addColorStop(0.55, `rgba(199, 210, 254, ${(alpha * 0.42).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
 
           ctx.strokeStyle = grad;
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = m.width;
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(tx, ty);
@@ -1765,12 +1834,65 @@ document.addEventListener('DOMContentLoaded', () => {
           ctx.stroke();
 
           ctx.beginPath();
-          ctx.arc(x2, y2, 1.8, 0, Math.PI * 2);
-          ctx.fillStyle = isDark ? `rgba(255, 255, 255, ${alpha.toFixed(3)})` : `rgba(79, 70, 229, ${alpha.toFixed(3)})`;
+          ctx.arc(x2, y2, m.width + 0.5, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
           ctx.fill();
 
-          meteor.x += meteor.vx;
-          meteor.y += meteor.vy;
+          m.x += m.vx * dt;
+          m.y += m.vy * dt;
+        }
+      } else {
+        // Tema claro (por defecto): nubes suaves flotando + brisa luminosa ocasional
+        for (let i = 0; i < clouds.length; i++) {
+          const c = clouds[i];
+          drawCloud(c);
+          c.x += c.vx * dt;
+          if (c.x - c.w * 0.7 > width) {
+            c.x = -c.w * 0.85;
+            c.y = height * (0.06 + Math.random() * 0.46);
+          }
+        }
+
+        if (now >= nextWispAt && wisps.length < 2) {
+          spawnWisp(now);
+          nextWispAt = now + 4400 + Math.random() * 3800;
+        }
+
+        for (let i = wisps.length - 1; i >= 0; i--) {
+          const w = wisps[i];
+          const elapsed = now - w.born;
+          if (elapsed >= w.life) {
+            wisps.splice(i, 1);
+            continue;
+          }
+          const t = elapsed / w.life;
+          const alpha = Math.sin(t * Math.PI) * 0.45;
+          const x2 = w.x;
+          const y2 = w.y;
+          const norm = Math.hypot(w.vx, w.vy) || 1;
+          const tx = x2 - (w.vx / norm) * w.len;
+          const ty = y2 - (w.vy / norm) * w.len;
+
+          const grad = ctx.createLinearGradient(tx, ty, x2, y2);
+          grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          grad.addColorStop(0.55, `rgba(196, 181, 253, ${(alpha * 0.48).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
+
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(x2, y2, 2.1, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.9).toFixed(3)})`;
+          ctx.fill();
+
+          w.x += w.vx * dt;
+          w.y += w.vy * dt;
         }
       }
 
@@ -1779,6 +1901,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const start = () => {
       if (rafId || document.hidden) return;
+      lastTime = performance.now();
       rafId = requestAnimationFrame(render);
     };
     const stop = () => {
@@ -1788,9 +1911,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
-    rebuildStars();
+    buildScene();
     start();
-    window.addEventListener('resize', rebuildStars);
+    window.addEventListener('resize', buildScene);
     document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
   };
 
