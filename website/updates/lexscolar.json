@@ -1,0 +1,11 @@
+{
+    "version":  "1.0.0",
+    "demoDays":  10,
+    "demoMaxStudents":  35,
+    "fileName":  "LexScolarDemoSetup.exe",
+    "downloadUrl":  "https://lexjunior.pages.dev/downloads/LexScolarDemoSetup.exe",
+    "sha256":  "f78dd2e28dd843101c52d483fdd7e4bd0d3609d6286529112619e96afbd8172b",
+    "sizeBytes":  1103872,
+    "sizeMb":  1.05,
+    "updatedAtUtc":  "2026-12-06T06:58:40Z"
+}

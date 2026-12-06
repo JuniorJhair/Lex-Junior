@@ -51,6 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
     'inicio': 'Lex Junior — Catálogo Oficial de Apps Gratuitas y Sin Telemetría',
     'lex-alerts': 'Lex Alerts APK — Monitor de Cobros Yape y Plin por Voz | Lex Junior',
     'lex-pos': 'Lex Junior POS — Sistema de Ventas, Caja, SUNAT e Inventario 100% Local | Lex Junior',
+    'lex-scolar': 'LexScolar — Gestión Escolar Local, Portería QR, WhatsApp y Portal 24/7 | Lex Junior',
     'funciones': 'Lex Junior Browser — Funciones y Perfiles de Privacidad A/B/C',
     'lex-sticker': 'LexSticker — Estudio de Stickers con Audio para WhatsApp | Lex Junior',
     'lex-class': 'Lex Junior Class — Academia Interactiva | Lex Junior',
@@ -65,6 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!clean || clean === 'inicio' || clean === 'preview' || clean === 'catalogo') return 'inicio';
     if (clean === 'lex-alerts' || clean === 'lexalerts' || clean === 'alerts' || clean === 'pagos') return 'lex-alerts';
     if (clean === 'lex-pos' || clean === 'lexpos' || clean === 'pos' || clean === 'ventas') return 'lex-pos';
+    if (clean === 'lex-scolar' || clean === 'lexscolar' || clean === 'scolar' || clean === 'colegio' || clean === 'escolar') return 'lex-scolar';
     if (clean === 'funciones' || clean === 'features' || clean === 'telemetry' || clean === 'browser') return 'funciones';
     if (clean === 'lex-sticker' || clean === 'lexsticker' || clean === 'sticker' || clean === 'stickers') return 'lex-sticker';
     if (clean === 'lex-class' || clean === 'lexclass' || clean === 'class') return 'lex-class';
@@ -624,6 +626,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const lbl = document.getElementById('pos-demo-meta-label');
       if (lbl && m.sizeMb) {
         lbl.textContent = `Instalador Web Compacto (${m.fileName || 'LexPosDemoSetup.exe'} · ${m.sizeMb} MB · SHA-256) · Demo ${m.demoDays || 10} días / Pago Único`;
+      }
+    })
+    .catch(() => {});
+
+  // Cargar metadatos de la Demo Comercial de LexScolar
+  fetch('./updates/lexscolar.json', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((m) => {
+      if (!m) return;
+      const lbl = document.getElementById('scolar-demo-meta-label');
+      if (lbl && m.sizeMb) {
+        lbl.textContent = `Instalador Web Compacto (${m.fileName || 'LexScolarDemoSetup.exe'} · ${m.sizeMb} MB · SHA-256) · Demo ${m.demoDays || 10}d / ${m.demoMaxStudents || 35} alumnos`;
       }
     })
     .catch(() => {});

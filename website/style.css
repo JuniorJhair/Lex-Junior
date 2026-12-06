@@ -4751,6 +4751,15 @@ section {
   border-color: var(--tag-orange-bd);
 }
 
+.catalog-card.catalog-card-scolar {
+  background: linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 55%, #EFF6FF 100%);
+  border-color: var(--tag-emerald-bd);
+}
+
+html[data-theme="dark"] .catalog-card.catalog-card-scolar {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), #141824 55%, rgba(56, 189, 248, 0.09));
+}
+
 .catalog-card.hidden-by-filter {
   display: none;
 }
@@ -5041,6 +5050,20 @@ section {
   margin-left: 5px;
 }
 
+.nav-scolar-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: var(--tag-emerald-bg);
+  border: 1px solid var(--tag-emerald-bd);
+  color: var(--tag-emerald-fg);
+  margin-left: 5px;
+}
+
 .lpos-hero-card {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -5052,6 +5075,15 @@ section {
   border: 1px solid var(--tag-orange-bd);
   box-shadow: var(--shadow-deep);
   margin-bottom: 36px;
+}
+
+.lpos-hero-card.lscolar-hero-card {
+  background: linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 55%, #EFF6FF 100%);
+  border-color: var(--tag-emerald-bd);
+}
+
+html[data-theme="dark"] .lpos-hero-card.lscolar-hero-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), #141824 55%, rgba(56, 189, 248, 0.09));
 }
 
 .lpos-hero-card h1 {

@@ -4,18 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lex Junior — Ecosistema Oficial de Apps Gratuitas y Software Local</title>
-  <meta name="description" content="Ecosistema Lex Junior por Junior Pacherrez: apps gratuitas (Lex Alerts APK, Lex Junior Browser, LexSticker Web, Lex Class) y edición comercial local Lex Junior POS (Demo 10 días + pago único)." />
+  <meta name="description" content="Ecosistema Lex Junior por Junior Pacherrez: apps gratuitas (Lex Alerts APK, Lex Junior Browser, LexSticker Web, Lex Class) y software comercial local de pago único: Lex Junior POS y LexScolar (Demo 10 días)." />
   <link rel="canonical" href="https://lexjunior.pages.dev/" />
   <meta name="theme-color" id="meta-theme-color" content="#F7F8FC" />
   <meta property="og:title" content="Lex Junior — Catálogo Oficial de Aplicaciones" />
-  <meta property="og:description" content="Software peruano privado y local: Lex Alerts APK, Lex Junior Browser, LexSticker Web y Lex Class gratis; además Lex Junior POS (Demo 10 días / pago único sin mensualidades)." />
+  <meta property="og:description" content="Software peruano privado y local: Lex Alerts APK, Lex Junior Browser, LexSticker Web y Lex Class gratis; además Lex Junior POS y LexScolar (Demo 10 días / pago único sin mensualidades)." />
   <meta property="og:url" content="https://lexjunior.pages.dev/" />
   <meta property="og:image" content="https://lexjunior.pages.dev/assets/logo.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Lex Junior" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Lex Junior — Catálogo Oficial de Aplicaciones" />
-  <meta name="twitter:description" content="Lex Alerts APK, Lex Junior Browser, LexSticker Web y Lex Class 100% gratis + Lex Junior POS (Demo 10 días en Windows, pago único por equipo)." />
+  <meta name="twitter:description" content="Lex Alerts APK, Lex Junior Browser, LexSticker Web y Lex Class 100% gratis + Lex Junior POS y LexScolar (Demo 10 días en Windows, pago único por equipo)." />
   <meta name="twitter:image" content="https://lexjunior.pages.dev/assets/logo.png" />
   <link rel="icon" type="image/x-icon" href="assets/favicon.ico" />
   <script>
@@ -55,6 +55,10 @@
         <a href="#/lex-pos" class="nav-route-link" data-route="lex-pos">
           <span>🧾 Lex POS</span>
           <span class="nav-pos-pill">PC</span>
+        </a>
+        <a href="#/lex-scolar" class="nav-route-link" data-route="lex-scolar">
+          <span>🏫 LexScolar</span>
+          <span class="nav-scolar-pill">PC</span>
         </a>
         <a href="#/funciones" class="nav-route-link" data-route="funciones">Browser</a>
         <a href="#/lex-sticker" class="nav-route-link nav-link-sticker" data-route="lex-sticker">
@@ -99,7 +103,7 @@
           </h1>
 
           <p class="hero-subtitle reveal visible">
-            <strong>Lex Junior</strong> reúne herramientas prácticas sin suscripciones ni anuncios invasivos: alertas de pagos en vivo (<strong>Lex Alerts</strong>), navegador privado (<strong>Lex Junior Browser</strong>), stickers con audio (<strong>LexSticker</strong>) y academia interactiva (<strong>Lex Class</strong>) totalmente gratis, además de nuestro sistema comercial de pago único <strong>Lex Junior POS</strong> (con Demo gratuita de 10 días).
+            <strong>Lex Junior</strong> reúne herramientas prácticas sin suscripciones ni anuncios invasivos: alertas de pagos en vivo (<strong>Lex Alerts</strong>), navegador privado (<strong>Lex Junior Browser</strong>), stickers con audio (<strong>LexSticker</strong>) y academia interactiva (<strong>Lex Class</strong>) totalmente gratis, además de nuestros sistemas comerciales de pago único <strong>Lex Junior POS</strong> y <strong>LexScolar</strong> (con Demo gratuita de 10 días).
           </p>
 
           <div class="hero-cta-group reveal visible">
@@ -113,6 +117,10 @@
 
             <a href="#/lex-pos" class="btn btn-secondary btn-lg" data-route-link="lex-pos">
               <span>🧾 Ver Lex Junior POS</span>
+            </a>
+
+            <a href="#/lex-scolar" class="btn btn-secondary btn-lg" data-route-link="lex-scolar">
+              <span>🏫 Ver LexScolar</span>
             </a>
           </div>
 
@@ -146,10 +154,11 @@
           <div class="hero-trust-badges reveal visible">
             <div class="trust-item">🔔 <strong>Lex Alerts</strong> Yape y Plin por voz</div>
             <div class="trust-item">🧾 <strong>Lex Junior POS</strong> Ventas, Excel y SUNAT</div>
+            <div class="trust-item">🏫 <strong>LexScolar</strong> Portería QR, Notas y Bot</div>
             <div class="trust-item">🛡️ <strong>Lex Junior Browser</strong> Sin telemetría</div>
             <div class="trust-item">🎙️ <strong>LexSticker</strong> Audio WhatsApp</div>
             <div class="trust-item">🎓 <strong>Lex Class</strong> Academia Offline</div>
-            <div class="trust-item">💜 <strong>Apps Gratis</strong> + Demo POS 10 días</div>
+            <div class="trust-item">💜 <strong>Apps Gratis</strong> + Demos 10 días</div>
           </div>
         </div>
       </section>
@@ -164,7 +173,7 @@
           </div>
 
           <div class="catalog-filters reveal visible" role="group" aria-label="Filtrar aplicaciones por plataforma">
-            <button type="button" class="catalog-filter-pill active" data-catalog-filter="all">Todas (6)</button>
+            <button type="button" class="catalog-filter-pill active" data-catalog-filter="all">Todas (7)</button>
             <button type="button" class="catalog-filter-pill" data-catalog-filter="android">📱 Android</button>
             <button type="button" class="catalog-filter-pill" data-catalog-filter="windows">💻 Windows</button>
             <button type="button" class="catalog-filter-pill" data-catalog-filter="web">🌐 Web</button>
@@ -239,6 +248,42 @@
                 </a>
                 <a href="#/lex-pos" class="btn btn-secondary btn-sm" data-route-link="lex-pos">Guía y detalles →</a>
                 <span class="catalog-dl-meta" id="pos-demo-meta-label">Instalador Web Compacto (LexPosDemoSetup.exe · ~1.1 MB · SHA-256) · Demo 10d / Pago Único</span>
+              </div>
+            </article>
+
+            <!-- APP 3: LEXSCOLAR -->
+            <article class="catalog-card catalog-card-featured catalog-card-scolar" data-platform="windows">
+              <div class="catalog-card-top">
+                <div class="catalog-icon-box">
+                  <img src="assets/school.png" alt="Logo oficial LexScolar" />
+                </div>
+                <div class="catalog-title-col">
+                  <div class="catalog-meta-row">
+                    <span class="catalog-tag">EDICIÓN COMERCIAL · WINDOWS 10/11</span>
+                    <span class="catalog-tag tag-emerald">DEMO 10 DÍAS / 35 ALUMNOS</span>
+                    <span class="catalog-tag tag-purple">APP MÓVIL DOCENTE / PORTERÍA</span>
+                  </div>
+                  <h3>LexScolar — Sistema Integral de Gestión Escolar</h3>
+                  <p class="catalog-subtitle">
+                    Administra tu colegio 100 % local en PC sin mensualidades: matrícula, asistencia por carnet QR con anuncio por voz, pensiones/becas, libretas PDF bimestrales, <strong>Bot WhatsApp QR</strong> con horarios configurables y <strong>Portal Web 24/7 opcional</strong> con tu propio Supabase + Cloudflare.
+                  </p>
+                </div>
+              </div>
+              <ul class="catalog-bullets">
+                <li><strong>Portería QR + Voz:</strong> Lectura por cámara, lector o App Android LAN con aviso por voz y WhatsApp</li>
+                <li><strong>Bot WhatsApp con Horarios:</strong> Consultas de notas y pensiones en días/horas definidos y mensajes editables</li>
+                <li><strong>Portal Web 24/7 por Colegio:</strong> Conecta gratis Supabase + Cloudflare (hasta ~500 alumnos sin hosting)</li>
+                <li><strong>Demo 10 Días / 35 Alumnos:</strong> Prueba con datos reales o ejemplo + licencia única offline <code>LEXLIC2</code></li>
+              </ul>
+              <div class="catalog-actions">
+                <a href="./downloads/LexScolarDemoSetup.exe" class="btn btn-primary btn-sm" id="scolar-demo-dl-btn" download>
+                  <span>🧪 Descargar Demo 10 Días</span>
+                </a>
+                <a href="https://wa.me/51922840585?text=Hola%20Junior%2C%20deseo%20informaci%C3%B3n%20y%20licencia%20%C3%BAnica%20de%20LexScolar." target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+                  <span>💬 Contactar Vendedor</span>
+                </a>
+                <a href="#/lex-scolar" class="btn btn-secondary btn-sm" data-route-link="lex-scolar">Guía y detalles →</a>
+                <span class="catalog-dl-meta" id="scolar-demo-meta-label">Instalador Web Compacto (LexScolarDemoSetup.exe · ~1.1 MB · SHA-256) · Demo 10d / 35 alumnos</span>
               </div>
             </article>
 
@@ -1921,6 +1966,20 @@
 
           <article class="doc-card changelog-card">
             <div class="cl-header">
+              <span class="doc-badge">NUEVO EN EL ECOSISTEMA · LexScolar v1.0.0 Demo 10 Días</span>
+              <span class="cl-date">Windows 10 / 11 (64-bit) · Gestión Escolar SQLite · Bot WhatsApp QR · Portal Supabase + Cloudflare</span>
+            </div>
+            <h3>🏫 Lanzamiento de LexScolar Demo Web, Bot WhatsApp Configurable y Portal 24/7 por Colegio</h3>
+            <ul class="doc-list">
+              <li><strong>🧪 Instalador Web Compacto <code>LexScolarDemoSetup.exe</code> (~1.1 MB) + Activación Offline ECDSA:</strong> Verifica <code>.NET 8</code> y <code>WebView2</code>, incluye <strong>Demo de 10 días / hasta 35 alumnos</strong> (datos de ejemplo o reales conservables) y licencia de pago único vinculada al hardware (<code>LXSC-...</code> / <code>LEXLIC2-...</code>) con respaldo preventivo automático <code>.lxsbak</code>.</li>
+              <li><strong>💬 Bot WhatsApp QR con Horarios del Director y Plantillas Editables:</strong> El director configura qué días de la semana y en qué horario responde el bot local, además de personalizar mensajes de notas, pensiones, tardanzas y bienvenida desde la interfaz.</li>
+              <li><strong>🌐 Portal Web 24/7 Independiente por Institución (Opcional):</strong> Permite conectar el proyecto gratuito de <strong>Supabase + Cloudflare Pages</strong> propio de cada colegio para que los padres consulten calificaciones y estado de cuenta aunque el equipo de dirección esté apagado.</li>
+              <li><strong>🪪 Portería QR por Voz + App Android Privada + Pensiones y Libretas PDF:</strong> Emite carnets QR, cobra pensiones con control de becas, genera libretas PDF bimestrales e integra docentes/portería por Wi-Fi local.</li>
+            </ul>
+          </article>
+
+          <article class="doc-card changelog-card">
+            <div class="cl-header">
               <span class="doc-badge">NUEVO EN EL ECOSISTEMA · Lex Junior POS v1.0.0 + Puente Lex Alerts</span>
               <span class="cl-date">Windows 10 / 11 (64-bit) · Ventas 100 % Local SQLite · Excel .xlsx · SUNAT · Puente Wi-Fi/USB</span>
             </div>
@@ -2254,6 +2313,112 @@
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- RUTA 8B: #/lex-scolar (EDICIÓN COMERCIAL ESCOLAR · DEMO + SUPABASE) -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="route-page" id="route-lex-scolar" data-route-page="lex-scolar">
+      <section class="la-section">
+        <div class="container">
+          <div class="lpos-hero-card lscolar-hero-card">
+            <img src="assets/school.png" alt="Logo LexScolar" class="la-hero-logo" />
+            <div class="la-hero-content">
+              <div class="catalog-meta-row">
+                <span class="catalog-tag">EDICIÓN COMERCIAL · WINDOWS 10 / 11 (64-bit)</span>
+                <span class="catalog-tag tag-emerald">DEMO 10 DÍAS / 35 ALUMNOS</span>
+                <span class="catalog-tag tag-purple">PAGO ÚNICO SIN MENSUALIDADES</span>
+              </div>
+              <h1>LexScolar</h1>
+              <p>
+                Sistema integral de gestión escolar 100 % local para colegios privados e instituciones educativas: matrícula, portería con carnet QR y voz en español, libretas PDF bimestrales, control de pensiones/becas, Bot WhatsApp QR con horarios del director y Portal Web 24/7 opcional usando tu propio Supabase + Cloudflare gratuito.
+              </p>
+              <div class="hero-cta-group" style="justify-content: flex-start; margin-bottom: 0;">
+                <a href="./downloads/LexScolarDemoSetup.exe" class="btn btn-primary btn-lg" download>
+                  <span>🧪 Descargar Demo 10 Días (Windows)</span>
+                </a>
+                <a href="https://wa.me/51922840585?text=Hola%20Junior%2C%20deseo%20cotizar%20y%20activar%20una%20licencia%20%C3%BAnica%20de%20LexScolar." target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-lg">
+                  <span>💬 Contactar Vendedor (WhatsApp)</span>
+                </a>
+                <a href="#/inicio" class="btn btn-secondary btn-lg" data-route-link="inicio">
+                  <span>🏠 Volver al Catálogo</span>
+                </a>
+              </div>
+              <p class="la-edition-note">
+                <strong>Prueba real y compra segura sin reventa:</strong> Descarga la Demo de <strong>10 días / hasta 35 alumnos</strong> (eliges usar datos escolares de ejemplo o registrar tu propia institución). Al adquirir tu <strong>licencia de pago único</strong> por WhatsApp con tu vendedor, envías tu <strong>ID de Equipo (<code>LXSC-...</code>)</strong>, ingresas tu código único offline (<code>LEXLIC2-...</code>) y decides si <strong>conservar toda tu información</strong> o empezar limpio desde cero (con respaldo automático <code>.lxsbak</code>).
+              </p>
+            </div>
+          </div>
+
+          <div class="la-wallets-strip" aria-label="Módulos principales de LexScolar">
+            <span class="la-wallet-pill pill-recommended">🪪 Portería Carnet QR + Voz</span>
+            <span class="la-wallet-pill pill-recommended">💬 Bot WhatsApp QR + Horarios</span>
+            <span class="la-wallet-pill pill-recommended">🌐 Portal Web 24/7 Supabase</span>
+            <span class="la-wallet-pill">📝 Notas y Libretas PDF</span>
+            <span class="la-wallet-pill">💵 Pensiones, Becas y Mora</span>
+            <span class="la-wallet-pill">📱 App Móvil Docente/Portería LAN</span>
+          </div>
+
+          <div class="bento-grid">
+            <article class="bento-card">
+              <div class="card-icon">🪪</div>
+              <h3>Portería QR con Voz en Español</h3>
+              <p>Emite carnets QR imprimibles y registra ingresos o tardanzas al instante por cámara USB, lector de códigos o celular. Anuncia por voz el nombre y estado del alumno y envía alertas opcionales por WhatsApp.</p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">💬</div>
+              <h3>Bot WhatsApp QR con Horarios</h3>
+              <p>Mientras LexScolar está abierto en dirección o secretaría, atiende consultas de padres por palabras clave (notas, deuda, asistencia). El director configura los días, horas de atención y redacta todas las plantillas.</p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">🌐</div>
+              <h3>Portal Web 24/7 Propio por Colegio</h3>
+              <p>Opcional y sin pagar suscripciones a terceros: cada colegio conecta su propio <strong>Supabase + Cloudflare Pages</strong> gratuito (sobrado para &lt; 500 alumnos) para que los padres revisen notas y pagos 24/7 desde cualquier celular.</p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">📝</div>
+              <h3>Libretas PDF y Registro por Bimestre</h3>
+              <p>Organiza grados, secciones, cursos, competencias y notas bimestrales o trimestrales con cálculo de promedios y exportación profesional a libretas PDF e importación/exportación masiva en Excel.</p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">💰</div>
+              <h3>Matrícula, Pensiones, Recibos y Becas</h3>
+              <p>Cronograma automático de cuotas mensuales, porcentajes de beca o descuento, cobros varios, generación de recibos con numeración correlativa y filtro rápido de deudores por aula.</p>
+            </article>
+
+            <article class="bento-card">
+              <div class="card-icon">📱</div>
+              <h3>App Móvil Privada en Red Local</h3>
+              <p>La edición completa incluye la app privada Android para docentes y portería en Wi-Fi local: toma asistencia QR en la puerta o registra notas sin usar internet ni depender de servidores externos.</p>
+            </article>
+          </div>
+
+          <div class="la-guide-box">
+            <h3>🛠️ Instalador Compacto y Desinstalador Transparente</h3>
+            <div class="lpos-modes-grid">
+              <div class="la-step-item">
+                <span class="la-step-num">1</span>
+                <h4>Instalación limpia (&lt; 2 MB)</h4>
+                <p>Ejecuta <code>LexScolarDemoSetup.exe</code>: verifica automáticamente <code>.NET 8</code> y <code>WebView2</code>, instala en <code>%LOCALAPPDATA%\Programs\LexScolar</code> y respeta tus datos escolares previos si ya existían.</p>
+              </div>
+              <div class="la-step-item">
+                <span class="la-step-num">2</span>
+                <h4>Demo real y activación sin pérdida</h4>
+                <p>Evalúa durante <strong>10 días (hasta 35 alumnos)</strong>. Al comprar tu licencia única por WhatsApp, envías tu <code>LXSC-...</code>, pegas tu código <code>LEXLIC2-...</code> y eliges conservar todos tus alumnos y pagos.</p>
+              </div>
+              <div class="la-step-item">
+                <span class="la-step-num">3</span>
+                <h4>Control total de tu base de datos</h4>
+                <p>Desde Aplicaciones de Windows puedes desinstalar eligiendo <strong>Conservar base de datos escolar</strong> (seguro ante reinstalaciones) o <strong>Eliminar TODO por completo</strong> con doble confirmación.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- RUTA 9: #/donaciones (APOYO VOLUNTARIO OFICIAL LEX JUNIOR / YAPE)   -->
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="route-page" id="route-donaciones" data-route-page="donaciones">
@@ -2321,13 +2486,16 @@
       <div class="container final-cta-box">
         <img src="assets/logo.png" alt="Lex Junior Logo" class="cta-logo" />
         <h2>Software local, veloz y confiable con el sello Lex Junior</h2>
-        <p>Descarga nuestras apps gratuitas (Lex Alerts APK y Lex Junior Browser) o prueba durante 10 días Lex Junior POS en Windows.</p>
+        <p>Descarga nuestras apps gratuitas (Lex Alerts APK y Lex Junior Browser) o prueba durante 10 días Lex Junior POS y LexScolar en Windows.</p>
         <div class="hero-cta-group" style="margin-bottom: 0;">
           <a href="./downloads/LexAlerts-v1.1.0.apk" class="btn btn-primary btn-lg" download>
             <span>🔔 Descargar Lex Alerts APK</span>
           </a>
           <a href="./downloads/LexPosDemoSetup.exe" class="btn btn-secondary btn-lg" download>
             <span>🧪 Demo Lex POS 10 Días</span>
+          </a>
+          <a href="./downloads/LexScolarDemoSetup.exe" class="btn btn-secondary btn-lg" download>
+            <span>🧪 Demo LexScolar 10 Días</span>
           </a>
           <a href="https://wa.me/51922840585?text=Hola%20Junior%2C%20quiero%20informaci%C3%B3n%20sobre%20Lex%20Junior%20POS." target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-lg">
             <span>💬 Contactar Vendedor</span>
