@@ -4,13 +4,13 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  --bg-base: #F6F7FC;
-  --bg-backdrop: linear-gradient(155deg, #EFEAFF 0%, #EDF4FF 42%, #FAFBFD 100%);
+  --bg-base: #DCEBFF;
+  --bg-backdrop: linear-gradient(180deg, #C7E0FC 0%, #DBECFD 34%, #EEF5FD 68%, #F8FAFE 100%);
   --bg-surface: #FFFFFF;
-  --bg-elevated: #EFF2F9;
+  --bg-elevated: #EDF2FA;
   --bg-card: rgba(255, 255, 255, 0.94);
-  --bg-card-subtle: #F8FAFC;
-  --bg-nav: rgba(255, 255, 255, 0.86);
+  --bg-card-subtle: #F8FAFD;
+  --bg-nav: rgba(255, 255, 255, 0.78);
   --bg-mobile-nav: #FFFFFF;
   --border-subtle: rgba(99, 102, 241, 0.14);
   --border-strong: rgba(99, 102, 241, 0.28);
@@ -71,8 +71,8 @@
 }
 
 html[data-theme="dark"] {
-  --bg-base: #0E1024;
-  --bg-backdrop: linear-gradient(160deg, #212255 0%, #15173B 46%, #0D0F22 100%);
+  --bg-base: #0B0D1F;
+  --bg-backdrop: radial-gradient(ellipse at 50% 42%, rgba(28, 32, 74, 0.36) 0%, rgba(11, 13, 31, 0.95) 70%), linear-gradient(165deg, #191B44 0%, #10122D 52%, #090B1C 100%);
   --bg-surface: #161936;
   --bg-elevated: #1E2247;
   --bg-card: rgba(23, 26, 56, 0.84);
@@ -172,19 +172,27 @@ body {
 }
 
 .aurora-1 {
-  width: 560px;
-  height: 560px;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.28), transparent 72%);
+  width: 620px;
+  height: 520px;
+  background: radial-gradient(circle, rgba(125, 211, 252, 0.34), transparent 72%);
   top: -190px;
   left: -140px;
 }
 
 .aurora-2 {
-  width: 520px;
-  height: 520px;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.24), transparent 72%);
-  top: 12%;
+  width: 540px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.22), transparent 72%);
+  top: 10%;
   right: -140px;
+}
+
+html[data-theme="dark"] .aurora-1 {
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.32), transparent 72%);
+}
+
+html[data-theme="dark"] .aurora-2 {
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.26), transparent 72%);
 }
 
 .ambient-sky-canvas {
@@ -6242,11 +6250,140 @@ html[data-theme="dark"] .modal-yape-phone {
   }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   COREOGRAFÍA DE ENTRADA POR TEMA (DISEÑO SENIOR · NO BLOQUEA CLICS)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.intro-sky-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.intro-sky-curtain .curtain-wing,
+.intro-sky-curtain .curtain-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Activa la cortina durante entrada o cambio de tema */
+html.entering-light .intro-sky-curtain,
+html.entering-dark .intro-sky-curtain {
+  opacity: 1;
+}
+
+html.entering-light .curtain-left {
+  background: radial-gradient(circle at 22% 38%, rgba(255, 255, 255, 0.94) 0%, rgba(226, 240, 255, 0.65) 42%, transparent 72%);
+  animation: lightWingLeft 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html.entering-light .curtain-right {
+  background: radial-gradient(circle at 78% 34%, rgba(255, 255, 255, 0.92) 0%, rgba(219, 234, 254, 0.62) 44%, transparent 74%);
+  animation: lightWingRight 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html.entering-light .curtain-sheen {
+  background: linear-gradient(108deg, transparent 22%, rgba(255, 255, 255, 0.62) 50%, transparent 76%);
+  animation: lightSunSweep 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html.entering-dark .curtain-left {
+  background: radial-gradient(circle at 12% 32%, rgba(79, 70, 229, 0.38) 0%, rgba(15, 23, 42, 0.72) 48%, transparent 76%);
+  animation: darkWingLeft 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html.entering-dark .curtain-right {
+  background: radial-gradient(circle at 88% 36%, rgba(139, 92, 246, 0.34) 0%, rgba(15, 23, 42, 0.72) 48%, transparent 76%);
+  animation: darkWingRight 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html.entering-dark .curtain-sheen {
+  background: radial-gradient(ellipse at 50% 0%, rgba(165, 180, 252, 0.32) 0%, rgba(129, 140, 248, 0.12) 42%, transparent 72%);
+  animation: darkAuroraPulse 1.2s ease-out forwards;
+}
+
+/* Stagger elegante del Hero según tema */
+html.entering-light .hero-clean .hero-visits-float,
+html.entering-light .hero-clean .hero-pill,
+html.entering-light .hero-clean .hero-title,
+html.entering-light .hero-clean .hero-subtitle,
+html.entering-light .hero-clean .hero-cta-group {
+  animation: heroRiseLight 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.entering-dark .hero-clean .hero-visits-float,
+html.entering-dark .hero-clean .hero-pill,
+html.entering-dark .hero-clean .hero-title,
+html.entering-dark .hero-clean .hero-subtitle,
+html.entering-dark .hero-clean .hero-cta-group {
+  animation: heroFocusDark 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.is-entering .hero-clean .hero-pill { animation-delay: 40ms; }
+html.is-entering .hero-clean .hero-title { animation-delay: 110ms; }
+html.is-entering .hero-clean .hero-subtitle { animation-delay: 190ms; }
+html.is-entering .hero-clean .hero-cta-group { animation-delay: 270ms; }
+html.is-entering .hero-clean .hero-visits-float { animation-delay: 320ms; }
+
+@keyframes lightWingLeft {
+  0% { opacity: 0.96; transform: translateX(0) scale(1); }
+  100% { opacity: 0; transform: translateX(-26%) scale(1.08); }
+}
+
+@keyframes lightWingRight {
+  0% { opacity: 0.96; transform: translateX(0) scale(1); }
+  100% { opacity: 0; transform: translateX(26%) scale(1.08); }
+}
+
+@keyframes lightSunSweep {
+  0% { opacity: 0; transform: translateX(-48%); }
+  38% { opacity: 0.75; }
+  100% { opacity: 0; transform: translateX(48%); }
+}
+
+@keyframes darkWingLeft {
+  0% { opacity: 0.95; transform: translateX(0) scale(1); }
+  100% { opacity: 0; transform: translateX(-22%) scale(1.1); }
+}
+
+@keyframes darkWingRight {
+  0% { opacity: 0.95; transform: translateX(0) scale(1); }
+  100% { opacity: 0; transform: translateX(22%) scale(1.1); }
+}
+
+@keyframes darkAuroraPulse {
+  0% { opacity: 0; transform: scaleY(0.82); }
+  35% { opacity: 0.9; transform: scaleY(1.04); }
+  100% { opacity: 0; transform: scaleY(1.12); }
+}
+
+@keyframes heroRiseLight {
+  0% { opacity: 0; transform: translateY(18px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes heroFocusDark {
+  0% { opacity: 0; filter: blur(6px); transform: translateY(14px) scale(0.99); }
+  100% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .eco-modal {
-    animation: none;
+  .eco-modal,
+  html.is-entering .intro-sky-curtain,
+  html.is-entering .curtain-wing,
+  html.is-entering .curtain-sheen,
+  html.is-entering .hero-clean .hero-visits-float,
+  html.is-entering .hero-clean .hero-pill,
+  html.is-entering .hero-clean .hero-title,
+  html.is-entering .hero-clean .hero-subtitle,
+  html.is-entering .hero-clean .hero-cta-group {
+    animation: none !important;
   }
-  .ambient-sky-canvas {
-    display: none;
+  .ambient-sky-canvas,
+  .intro-sky-curtain {
+    display: none !important;
   }
 }

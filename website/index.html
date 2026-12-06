@@ -6,7 +6,7 @@
   <title>Lex Junior — Software Local, Apps Gratuitas y Sistemas Comerciales</title>
   <meta name="description" content="Ecosistema Lex Junior por Junior Pacherrez: 5 herramientas 100 % gratuitas (Lex Alerts APK, Lex Junior Browser, LexSticker Web, Lex Class y Lex Player) y 2 sistemas comerciales de pago único (Lex Junior POS y LexScolar con Demo gratuita de 10 días)." />
   <link rel="canonical" href="https://lexjunior.pages.dev/" />
-  <meta name="theme-color" id="meta-theme-color" content="#F6F7FC" />
+  <meta name="theme-color" id="meta-theme-color" content="#DCEBFF" />
   <meta property="og:title" content="Lex Junior — Catálogo Oficial de Software" />
   <meta property="og:description" content="5 de 7 herramientas 100 % gratis (Lex Alerts, Lex Junior Browser, LexSticker Web, Lex Class y Lex Player) + Lex Junior POS y LexScolar de pago único con Demo de 10 días." />
   <meta property="og:url" content="https://lexjunior.pages.dev/" />
@@ -21,10 +21,15 @@
   <script>
     (function () {
       try {
-        if (localStorage.getItem('lex_web_theme') === 'dark') {
-          document.documentElement.setAttribute('data-theme', 'dark');
+        var root = document.documentElement;
+        var isDark = localStorage.getItem('lex_web_theme') === 'dark';
+        if (isDark) {
+          root.setAttribute('data-theme', 'dark');
           var meta = document.getElementById('meta-theme-color');
           if (meta) meta.setAttribute('content', '#0E1024');
+        }
+        if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          root.classList.add('is-entering', isDark ? 'entering-dark' : 'entering-light');
         }
       } catch (e) {}
     })();
@@ -32,10 +37,15 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Atmósfera limpia estilo pastel en claro / cielo estrellado sutil en oscuro -->
+  <!-- Atmósfera cielo celeste con nubes en claro / cielo estrellado perimetral en oscuro -->
   <div class="ambient-aurora aurora-1" aria-hidden="true"></div>
   <div class="ambient-aurora aurora-2" aria-hidden="true"></div>
   <canvas id="ambient-sky-canvas" class="ambient-sky-canvas" aria-hidden="true"></canvas>
+  <div class="intro-sky-curtain" id="intro-sky-curtain" aria-hidden="true">
+    <div class="curtain-wing curtain-left"></div>
+    <div class="curtain-wing curtain-right"></div>
+    <div class="curtain-sheen"></div>
+  </div>
 
   <!-- Barra de navegación limpia sin botones repetidos -->
   <header class="navbar" id="navbar">

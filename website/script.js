@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.documentElement.removeAttribute('data-theme');
     }
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', isDark ? '#0E1024' : '#F6F7FC');
+      metaThemeColor.setAttribute('content', isDark ? '#0B0D1F' : '#DCEBFF');
     }
     if (themeToggleBtn) {
       const ico = themeToggleBtn.querySelector('.theme-toggle-icon');
@@ -36,10 +36,37 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  let onThemeEnteredHook = null;
+  let entranceTimer = null;
+
+  const scheduleEntranceCleanup = () => {
+    clearTimeout(entranceTimer);
+    entranceTimer = setTimeout(() => {
+      document.documentElement.classList.remove('is-entering', 'entering-light', 'entering-dark');
+    }, 1250);
+  };
+
+  const replayThemeEntrance = (isDark) => {
+    const root = document.documentElement;
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      root.classList.remove('is-entering', 'entering-light', 'entering-dark');
+      void root.offsetWidth;
+      root.classList.add('is-entering', isDark ? 'entering-dark' : 'entering-light');
+      scheduleEntranceCleanup();
+    }
+    if (typeof onThemeEnteredHook === 'function') {
+      onThemeEnteredHook(isDark);
+    }
+  };
+
   applySiteTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
+  scheduleEntranceCleanup();
+
   themeToggleBtn?.addEventListener('click', () => {
     const currentIsDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    applySiteTheme(currentIsDark ? 'light' : 'dark', true);
+    const nextIsDark = !currentIsDark;
+    applySiteTheme(nextIsDark ? 'dark' : 'light', true);
+    replayThemeEntrance(nextIsDark);
   });
 
   // 1. Router Cliente Multi-Ruta
@@ -1673,7 +1700,9 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => openCatalogModal(m), 80);
   }
 
-  // 12. Cielo ambiental: nubes y brisas sutiles en tema claro; estrellas y más estrellas fugaces en tema oscuro
+  // 12. Cielo interactivo senior:
+  //     - Tema Claro (por defecto): cielo celeste suave, nubes blancas escultóricas, pajaritos y viento interactivo
+  //     - Tema Oscuro: estrellas en los costados (centro limpio detrás del texto) y estrellas fugaces en marco
   const initAmbientSky = () => {
     const canvas = document.getElementById('ambient-sky-canvas');
     if (!canvas || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -1684,13 +1713,243 @@ document.addEventListener('DOMContentLoaded', () => {
     let height = 0;
     let stars = [];
     let clouds = [];
+    let cloudSprites = [];
+    let birds = [];
     let meteors = [];
     let wisps = [];
     let rafId = null;
     let lastTime = performance.now();
-    let nextMeteorAt = lastTime + 1800;
+    let introStartedAt = lastTime;
+    let nextMeteorAt = lastTime + 2200;
     let companionMeteorAt = 0;
-    let nextWispAt = lastTime + 2400;
+    let nextWispAt = lastTime + 1100;
+
+    const pointer = { nx: 0, ny: 0, targetNx: 0, targetNy: 0, rawX: -999, rawY: -999 };
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        pointer.rawX = e.clientX;
+        pointer.rawY = e.clientY;
+        pointer.targetNx = width > 0 ? (e.clientX / width - 0.5) * 2 : 0;
+        pointer.targetNy = height > 0 ? (e.clientY / height - 0.5) * 2 : 0;
+      },
+      { passive: true }
+    );
+    window.addEventListener(
+      'mouseleave',
+      () => {
+        pointer.targetNx = 0;
+        pointer.targetNy = 0;
+        pointer.rawX = -999;
+        pointer.rawY = -999;
+      },
+      { passive: true }
+    );
+
+    const makeCloudSprite = (variant) => {
+      const cw = 360;
+      const ch = 152;
+      const off = document.createElement('canvas');
+      off.width = cw;
+      off.height = ch;
+      const cctx = off.getContext('2d');
+      if (!cctx) return off;
+
+      const profiles = [
+        [
+          { x: 96, y: 92, r: 34 },
+          { x: 142, y: 74, r: 44 },
+          { x: 196, y: 66, r: 50 },
+          { x: 248, y: 80, r: 40 },
+          { x: 282, y: 96, r: 28 },
+        ],
+        [
+          { x: 84, y: 94, r: 30 },
+          { x: 132, y: 72, r: 46 },
+          { x: 186, y: 78, r: 42 },
+          { x: 236, y: 68, r: 44 },
+          { x: 278, y: 90, r: 32 },
+        ],
+        [
+          { x: 108, y: 96, r: 32 },
+          { x: 158, y: 72, r: 48 },
+          { x: 214, y: 78, r: 42 },
+          { x: 264, y: 96, r: 30 },
+        ],
+        [
+          { x: 92, y: 95, r: 28 },
+          { x: 136, y: 80, r: 38 },
+          { x: 188, y: 68, r: 46 },
+          { x: 242, y: 82, r: 36 },
+          { x: 284, y: 97, r: 26 },
+        ],
+      ];
+      const domes = profiles[variant % profiles.length];
+
+      const traceCloud = (offsetY = 0) => {
+        cctx.beginPath();
+        const first = domes[0];
+        const last = domes[domes.length - 1];
+        cctx.moveTo(first.x - first.r * 0.9, 108 + offsetY);
+        for (let i = 0; i < domes.length; i++) {
+          const d = domes[i];
+          cctx.arc(d.x, d.y + offsetY, d.r, Math.PI * 0.92, Math.PI * 0.08, false);
+        }
+        cctx.lineTo(last.x + last.r * 0.85, 110 + offsetY);
+        cctx.quadraticCurveTo(185, 122 + offsetY, first.x - first.r * 0.9, 108 + offsetY);
+        cctx.closePath();
+      };
+
+      // Halo suave inferior celeste para dar volumen real
+      cctx.save();
+      cctx.filter = 'blur(8px)';
+      traceCloud(6);
+      cctx.fillStyle = 'rgba(138, 178, 228, 0.34)';
+      cctx.fill();
+      cctx.restore();
+
+      // Silueta blanca principal con degradado limpio
+      cctx.save();
+      cctx.filter = 'blur(2.5px)';
+      traceCloud(0);
+      const grad = cctx.createLinearGradient(0, 22, 0, 120);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+      grad.addColorStop(0.62, 'rgba(250, 252, 255, 0.94)');
+      grad.addColorStop(1, 'rgba(216, 232, 252, 0.86)');
+      cctx.fillStyle = grad;
+      cctx.fill();
+      cctx.restore();
+
+      return off;
+    };
+
+    const pickFlankStarCoord = (isCompact) => {
+      if (isCompact) {
+        const edgeSide = Math.random();
+        if (edgeSide < 0.72) {
+          const left = Math.random() < 0.5;
+          return {
+            x: left ? width * (0.02 + Math.random() * 0.16) : width * (0.82 + Math.random() * 0.16),
+            y: height * (0.04 + Math.random() * 0.86),
+            faintCenter: false,
+          };
+        }
+        return {
+          x: width * (0.18 + Math.random() * 0.64),
+          y: height * (0.03 + Math.random() * 0.09),
+          faintCenter: false,
+        };
+      }
+
+      // En escritorio/tablet: ~92% en columnas laterales (0-24% y 76-100%) y franja superior/inferior
+      const zone = Math.random();
+      if (zone < 0.44) {
+        return {
+          x: width * (0.015 + Math.random() * 0.22),
+          y: height * (0.05 + Math.random() * 0.88),
+          faintCenter: false,
+        };
+      }
+      if (zone < 0.88) {
+        return {
+          x: width * (0.765 + Math.random() * 0.22),
+          y: height * (0.05 + Math.random() * 0.88),
+          faintCenter: false,
+        };
+      }
+      if (zone < 0.96) {
+        return {
+          x: width * (0.24 + Math.random() * 0.52),
+          y: height * (0.02 + Math.random() * 0.095),
+          faintCenter: false,
+        };
+      }
+      return {
+        x: width * (0.25 + Math.random() * 0.50),
+        y: height * (0.85 + Math.random() * 0.12),
+        faintCenter: true,
+      };
+    };
+
+    const spawnBird = (fromEntrance = false, idx = 0) => {
+      const goRight = fromEntrance ? idx % 2 === 0 : Math.random() > 0.35;
+      const startX = fromEntrance
+        ? width * (goRight ? 0.12 + idx * 0.06 : 0.88 - idx * 0.06)
+        : goRight
+          ? -35 - Math.random() * 70
+          : width + 35 + Math.random() * 70;
+      const bandTop = height * (0.08 + Math.random() * 0.24);
+      birds.push({
+        x: startX,
+        y: bandTop,
+        baseY: bandTop,
+        vx: (goRight ? 1 : -1) * (0.75 + Math.random() * 0.55),
+        vyBoost: 0,
+        size: 7.5 + Math.random() * 4.5,
+        phase: Math.random() * Math.PI * 2,
+        flapSpeed: 0.0085 + Math.random() * 0.003,
+        waveOffset: Math.random() * Math.PI * 2,
+        alpha: 0.38 + Math.random() * 0.24,
+        depth: 0.5 + Math.random() * 0.5,
+      });
+    };
+
+    const spawnMeteor = (now, isCompanion = false, forceEdge = true) => {
+      let sx;
+      let sy;
+      let vx;
+      let vy;
+      const rightFlank = Math.random() > 0.5;
+      if (forceEdge && width >= 680) {
+        if (rightFlank) {
+          // Costado derecho: nace en x=74-84% y cruza hacia afuera-derecha sin invadir el texto central
+          sx = width * (0.74 + Math.random() * 0.10);
+          sy = height * (0.04 + Math.random() * 0.28);
+          vx = 4.6 + Math.random() * 2.6;
+          vy = 2.0 + Math.random() * 1.4;
+        } else {
+          // Costado izquierdo: nace en x=16-26% y cruza hacia afuera-izquierda sin invadir el texto central
+          sx = width * (0.16 + Math.random() * 0.10);
+          sy = height * (0.04 + Math.random() * 0.28);
+          vx = -(4.6 + Math.random() * 2.6);
+          vy = 2.0 + Math.random() * 1.4;
+        }
+      } else {
+        sx = width * (rightFlank ? 0.68 : 0.14);
+        sy = height * (0.02 + Math.random() * 0.10);
+        vx = (rightFlank ? 1 : -1) * (4.2 + Math.random() * 2.2);
+        vy = 1.6 + Math.random() * 1.1;
+      }
+
+      meteors.push({
+        x: sx,
+        y: sy,
+        vx,
+        vy,
+        len: isCompanion ? 115 + Math.random() * 40 : 145 + Math.random() * 55,
+        width: isCompanion ? 1.35 : 1.85,
+        born: now,
+        life: isCompanion ? 1250 + Math.random() * 280 : 1450 + Math.random() * 380,
+      });
+    };
+
+    const spawnWisp = (now, isInitial = false) => {
+      const sideBias = Math.random() < 0.72;
+      const leftSide = Math.random() < 0.5;
+      const x = sideBias
+        ? width * (leftSide ? 0.04 + Math.random() * 0.22 : 0.72 + Math.random() * 0.22)
+        : width * (0.28 + Math.random() * 0.44);
+      const y = height * (isInitial ? 0.14 + Math.random() * 0.16 : 0.08 + Math.random() * 0.30);
+      wisps.push({
+        x,
+        y,
+        vx: (leftSide || !sideBias ? 1 : -1) * (2.5 + Math.random() * 1.4),
+        vy: -0.25 + Math.random() * 0.5,
+        len: 120 + Math.random() * 65,
+        born: now,
+        life: 1750 + Math.random() * 650,
+      });
+    };
 
     const buildScene = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1700,108 +1959,152 @@ document.addEventListener('DOMContentLoaded', () => {
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const isCompact = width < 700;
-      const starCount = isCompact ? 30 : 54;
-      stars = Array.from({ length: starCount }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height * 0.86,
-        r: 0.75 + Math.random() * 1.2,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.0007 + Math.random() * 0.0011,
-      }));
+      if (cloudSprites.length === 0) {
+        cloudSprites = [0, 1, 2, 3].map((v) => makeCloudSprite(v));
+      }
 
-      const cloudCount = isCompact ? 5 : 8;
-      clouds = Array.from({ length: cloudCount }, (_, idx) => {
-        const scale = (isCompact ? 0.72 : 1) * (0.85 + Math.random() * 0.55);
-        const w = 220 * scale;
-        const h = 76 * scale;
+      const isCompact = width < 720;
+      const starCount = isCompact ? 34 : 76;
+      stars = Array.from({ length: starCount }, () => {
+        const pt = pickFlankStarCoord(isCompact);
         return {
-          x: (width / cloudCount) * idx + (Math.random() - 0.5) * 90,
-          y: height * (0.07 + Math.random() * 0.46),
-          w,
-          h,
-          vx: (0.14 + Math.random() * 0.2) * (idx % 2 === 0 ? 1 : 0.78),
-          alpha: 0.42 + Math.random() * 0.28,
-          puffs: [
-            { dx: -0.28, dy: 0.12, rx: 0.34, ry: 0.42 },
-            { dx: -0.06, dy: -0.14, rx: 0.40, ry: 0.52 },
-            { dx: 0.20, dy: 0.02, rx: 0.36, ry: 0.45 },
-            { dx: 0.36, dy: 0.16, rx: 0.26, ry: 0.34 },
-          ],
+          x: pt.x,
+          y: pt.y,
+          r: pt.faintCenter ? 0.7 : 0.8 + Math.random() * 1.35,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.0008 + Math.random() * 0.0012,
+          depth: 0.3 + Math.random() * 0.9,
+          isSparkle: !pt.faintCenter && Math.random() < 0.18,
+          faintCenter: pt.faintCenter,
         };
       });
-    };
 
-    const spawnMeteor = (now, isCompanion = false) => {
-      meteors.push({
-        x: width * (isCompanion ? 0.12 + Math.random() * 0.52 : 0.10 + Math.random() * 0.62),
-        y: height * (0.04 + Math.random() * 0.26),
-        vx: 6.2 + Math.random() * 3.0,
-        vy: 2.3 + Math.random() * 1.3,
-        len: isCompanion ? 105 + Math.random() * 40 : 135 + Math.random() * 55,
-        width: isCompanion ? 1.3 : 1.75,
-        born: now,
-        life: isCompanion ? 1200 + Math.random() * 300 : 1400 + Math.random() * 380,
+      const cloudCount = isCompact ? 5 : 9;
+      clouds = Array.from({ length: cloudCount }, (_, idx) => {
+        const depth = 0.4 + (idx % 3) * 0.3;
+        const scale = (isCompact ? 0.56 : 0.72 + depth * 0.34);
+        const cw = 320 * scale;
+        const ch = 135 * scale;
+        // Posicionar nubes principalmente arriba y en los costados
+        const yBand = idx % 2 === 0 ? height * (0.04 + Math.random() * 0.16) : height * (0.20 + Math.random() * 0.20);
+        return {
+          sprite: cloudSprites[idx % cloudSprites.length],
+          x: (width / cloudCount) * idx + (Math.random() - 0.5) * 80,
+          y: yBand,
+          w: cw,
+          h: ch,
+          vx: (0.14 + Math.random() * 0.2) * depth,
+          depth,
+          alpha: (yBand < height * 0.15 ? 0.78 : 0.62) + Math.random() * 0.18,
+        };
       });
-    };
 
-    const spawnWisp = (now) => {
-      const goRight = Math.random() > 0.25;
-      wisps.push({
-        x: goRight ? width * (0.08 + Math.random() * 0.42) : width * (0.48 + Math.random() * 0.42),
-        y: height * (0.08 + Math.random() * 0.34),
-        vx: (goRight ? 1 : -1) * (2.6 + Math.random() * 1.4),
-        vy: -0.25 + Math.random() * 0.65,
-        len: 110 + Math.random() * 65,
-        born: now,
-        life: 1850 + Math.random() * 650,
-      });
-    };
-
-    const drawCloud = (c) => {
-      for (let i = 0; i < c.puffs.length; i++) {
-        const p = c.puffs[i];
-        const cx = c.x + p.dx * c.w;
-        const cy = c.y + p.dy * c.h;
-        const r = Math.max(c.w * p.rx, c.h * p.ry);
-        const grad = ctx.createRadialGradient(cx, cy - r * 0.12, r * 0.08, cx, cy, r);
-        grad.addColorStop(0, `rgba(255, 255, 255, ${(c.alpha * 0.92).toFixed(3)})`);
-        grad.addColorStop(0.55, `rgba(244, 247, 255, ${(c.alpha * 0.56).toFixed(3)})`);
-        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, c.w * p.rx, c.h * p.ry, 0, 0, Math.PI * 2);
-        ctx.fill();
+      birds = [];
+      const initialBirds = isCompact ? 2 : 4;
+      for (let i = 0; i < initialBirds; i++) {
+        spawnBird(true, i);
       }
     };
+
+    const drawBird = (b, now, px, py) => {
+      const bx = b.x + px * b.depth * 14;
+      const by = b.y + Math.sin(now * 0.0015 + b.waveOffset) * 10 + py * b.depth * 10;
+      // Alterna aleteos suaves con planeo natural
+      const cycle = ((now * b.flapSpeed + b.phase) % (Math.PI * 4));
+      const flap = cycle < Math.PI * 2 ? Math.sin(cycle * 2) * b.size * 0.52 : -b.size * 0.16;
+      const wingW = b.size;
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(54, 83, 130, ${b.alpha.toFixed(3)})`;
+      ctx.lineWidth = 1.65;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bx - wingW, by - flap);
+      ctx.quadraticCurveTo(bx - wingW * 0.45, by - Math.abs(flap) * 0.55 - 2.2, bx, by);
+      ctx.quadraticCurveTo(bx + wingW * 0.45, by - Math.abs(flap) * 0.55 - 2.2, bx + wingW, by - flap);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    onThemeEnteredHook = (isDark) => {
+      const now = performance.now();
+      introStartedAt = now;
+      if (isDark) {
+        meteors = [];
+        setTimeout(() => {
+          if (document.documentElement.getAttribute('data-theme') === 'dark') {
+            spawnMeteor(performance.now(), false, true);
+          }
+        }, 160);
+        nextMeteorAt = now + 2600;
+      } else {
+        wisps = [];
+        spawnWisp(now, true);
+        birds = [];
+        const n = width < 720 ? 3 : 5;
+        for (let i = 0; i < n; i++) spawnBird(true, i);
+      }
+    };
+
+    // Disparar apertura inicial en la carga de página según tema
+    if (document.documentElement.getAttribute('data-theme') === 'dark') {
+      setTimeout(() => {
+        if (document.documentElement.getAttribute('data-theme') === 'dark') {
+          spawnMeteor(performance.now(), false, true);
+        }
+      }, 220);
+    } else {
+      spawnWisp(lastTime, true);
+    }
 
     const render = (now) => {
       const dt = Math.min(Math.max((now - lastTime) / 16.667, 0.2), 2.5);
       lastTime = now;
-      ctx.clearRect(0, 0, width, height);
+      pointer.nx += (pointer.targetNx - pointer.nx) * 0.055;
+      pointer.ny += (pointer.targetNy - pointer.ny) * 0.055;
+      const px = pointer.nx;
+      const py = pointer.ny;
 
+      ctx.clearRect(0, 0, width, height);
       const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const entranceFade = Math.min(Math.max((now - introStartedAt) / 750, 0.15), 1);
 
       if (isDark) {
-        // Tema oscuro: estrellas sutiles + estrellas fugaces más duraderas y un poco más seguidas
+        // Estrellas concentradas en los costados y bordes superiores
         for (let i = 0; i < stars.length; i++) {
           const s = stars[i];
+          const sx = s.x + px * s.depth * 14;
+          const sy = s.y + py * s.depth * 9;
           const pulse = 0.55 + 0.45 * Math.sin(now * s.speed + s.phase);
+          const alpha = (s.faintCenter ? 0.10 + pulse * 0.08 : 0.22 + pulse * 0.54) * entranceFade;
+
           ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(226, 232, 255, ${(0.16 + pulse * 0.46).toFixed(3)})`;
+          ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(226, 234, 255, ${alpha.toFixed(3)})`;
           ctx.fill();
+
+          if (s.isSparkle) {
+            const flare = s.r * 3.1 * (0.7 + pulse * 0.35);
+            ctx.strokeStyle = `rgba(199, 210, 254, ${(alpha * 0.45).toFixed(3)})`;
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(sx - flare, sy);
+            ctx.lineTo(sx + flare, sy);
+            ctx.moveTo(sx, sy - flare);
+            ctx.lineTo(sx, sy + flare);
+            ctx.stroke();
+          }
         }
 
         if (now >= nextMeteorAt && meteors.length < 2) {
-          spawnMeteor(now, false);
-          nextMeteorAt = now + 3200 + Math.random() * 3000;
-          if (!companionMeteorAt && Math.random() < 0.32) {
-            companionMeteorAt = now + 700 + Math.random() * 450;
+          spawnMeteor(now, false, true);
+          nextMeteorAt = now + 2800 + Math.random() * 2800;
+          if (!companionMeteorAt && Math.random() < 0.30) {
+            companionMeteorAt = now + 680 + Math.random() * 420;
           }
         }
         if (companionMeteorAt && now >= companionMeteorAt) {
-          spawnMeteor(now, true);
+          spawnMeteor(now, true, true);
           companionMeteorAt = 0;
         }
 
@@ -1813,16 +2116,16 @@ document.addEventListener('DOMContentLoaded', () => {
             continue;
           }
           const t = elapsed / m.life;
-          const alpha = Math.pow(Math.sin(t * Math.PI), 0.78) * 0.84;
-          const x2 = m.x;
-          const y2 = m.y;
+          const alpha = Math.pow(Math.sin(t * Math.PI), 0.78) * 0.88;
+          const x2 = m.x + px * 10;
+          const y2 = m.y + py * 6;
           const norm = Math.hypot(m.vx, m.vy) || 1;
           const tx = x2 - (m.vx / norm) * m.len;
           const ty = y2 - (m.vy / norm) * m.len;
 
           const grad = ctx.createLinearGradient(tx, ty, x2, y2);
           grad.addColorStop(0, 'rgba(165, 180, 252, 0)');
-          grad.addColorStop(0.55, `rgba(199, 210, 254, ${(alpha * 0.42).toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(199, 210, 254, ${(alpha * 0.45).toFixed(3)})`);
           grad.addColorStop(1, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
 
           ctx.strokeStyle = grad;
@@ -1834,7 +2137,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ctx.stroke();
 
           ctx.beginPath();
-          ctx.arc(x2, y2, m.width + 0.5, 0, Math.PI * 2);
+          ctx.arc(x2, y2, m.width + 0.55, 0, Math.PI * 2);
           ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
           ctx.fill();
 
@@ -1842,20 +2145,26 @@ document.addEventListener('DOMContentLoaded', () => {
           m.y += m.vy * dt;
         }
       } else {
-        // Tema claro (por defecto): nubes suaves flotando + brisa luminosa ocasional
+        // Tema claro: nubes blancas definidas + aves en el cielo + viento suave interactivo
         for (let i = 0; i < clouds.length; i++) {
           const c = clouds[i];
-          drawCloud(c);
+          const drawX = c.x + px * c.depth * 22;
+          const drawY = c.y + py * c.depth * 10;
+          ctx.save();
+          ctx.globalAlpha = c.alpha * entranceFade;
+          ctx.drawImage(c.sprite, drawX - c.w * 0.5, drawY - c.h * 0.5, c.w, c.h);
+          ctx.restore();
+
           c.x += c.vx * dt;
-          if (c.x - c.w * 0.7 > width) {
-            c.x = -c.w * 0.85;
-            c.y = height * (0.06 + Math.random() * 0.46);
+          if (c.x - c.w * 0.6 > width + 40) {
+            c.x = -c.w * 0.65;
           }
         }
 
+        // Viento pasando suavemente
         if (now >= nextWispAt && wisps.length < 2) {
-          spawnWisp(now);
-          nextWispAt = now + 4400 + Math.random() * 3800;
+          spawnWisp(now, false);
+          nextWispAt = now + 3400 + Math.random() * 3200;
         }
 
         for (let i = wisps.length - 1; i >= 0; i--) {
@@ -1866,33 +2175,51 @@ document.addEventListener('DOMContentLoaded', () => {
             continue;
           }
           const t = elapsed / w.life;
-          const alpha = Math.sin(t * Math.PI) * 0.45;
-          const x2 = w.x;
-          const y2 = w.y;
+          const alpha = Math.sin(t * Math.PI) * 0.62;
+          const x2 = w.x + px * 12;
+          const y2 = w.y + py * 8;
           const norm = Math.hypot(w.vx, w.vy) || 1;
           const tx = x2 - (w.vx / norm) * w.len;
           const ty = y2 - (w.vy / norm) * w.len;
+          const cx = (tx + x2) * 0.5;
+          const cy = (ty + y2) * 0.5 - 12;
 
           const grad = ctx.createLinearGradient(tx, ty, x2, y2);
           grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-          grad.addColorStop(0.55, `rgba(196, 181, 253, ${(alpha * 0.48).toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(255, 255, 255, ${(alpha * 0.72).toFixed(3)})`);
           grad.addColorStop(1, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
 
           ctx.strokeStyle = grad;
-          ctx.lineWidth = 2.4;
+          ctx.lineWidth = 2.0;
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(tx, ty);
-          ctx.lineTo(x2, y2);
+          ctx.quadraticCurveTo(cx, cy, x2, y2);
           ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(x2, y2, 2.1, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.9).toFixed(3)})`;
-          ctx.fill();
 
           w.x += w.vx * dt;
           w.y += w.vy * dt;
+        }
+
+        // Pajaritos volando alrededor y reaccionando sutilmente al cursor
+        for (let i = birds.length - 1; i >= 0; i--) {
+          const b = birds[i];
+          if (pointer.rawX > 0) {
+            const dist = Math.hypot(b.x - pointer.rawX, b.y - pointer.rawY);
+            if (dist < 150) {
+              b.vyBoost = -0.75;
+            }
+          }
+          b.y += b.vyBoost * dt;
+          b.vyBoost *= 0.94;
+          b.x += b.vx * dt;
+
+          drawBird(b, now, px, py);
+
+          if (b.x < -120 || b.x > width + 120) {
+            birds.splice(i, 1);
+            spawnBird(false, i);
+          }
         }
       }
 
