@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.documentElement.removeAttribute('data-theme');
     }
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', isDark ? '#0C0E14' : '#F7F8FC');
+      metaThemeColor.setAttribute('content', isDark ? '#0E1024' : '#F6F7FC');
     }
     if (themeToggleBtn) {
       const ico = themeToggleBtn.querySelector('.theme-toggle-icon');
@@ -42,24 +42,25 @@ document.addEventListener('DOMContentLoaded', () => {
     applySiteTheme(currentIsDark ? 'light' : 'dark', true);
   });
 
-  // 1. Router Cliente Multi-Ruta (#/inicio, #/funciones, #/lex-class, #/documentacion, #/faq, #/novedades)
+  // 1. Router Cliente Multi-Ruta
   const routePages = document.querySelectorAll('.route-page');
   const navRouteLinks = document.querySelectorAll('.nav-route-link');
   const navLinksContainer = document.getElementById('nav-links');
 
   const routeTitles = {
-    'inicio': 'Lex Junior — Catálogo Oficial de Apps Gratuitas y Sin Telemetría',
+    'inicio': 'Lex Junior — Software Local, Apps Gratuitas y Sistemas Comerciales',
     'lex-alerts': 'Lex Alerts APK — Monitor de Cobros Yape y Plin por Voz | Lex Junior',
     'lex-pos': 'Lex Junior POS — Sistema de Ventas, Caja, SUNAT e Inventario 100% Local | Lex Junior',
     'lex-scolar': 'LexScolar — Gestión Escolar Local, Portería QR, WhatsApp y Portal 24/7 | Lex Junior',
-    'funciones': 'Lex Junior Browser — Funciones y Perfiles de Privacidad A/B/C',
+    'funciones': 'Lex Junior Browser — Simulador, Descargas y Perfiles de Privacidad A/B/C',
     'lex-sticker': 'LexSticker — Estudio de Stickers con Audio para WhatsApp | Lex Junior',
     'lex-class': 'Lex Junior Class — Academia Interactiva | Lex Junior',
     'documentacion': 'Documentación Oficial y Manual Técnico — Lex Junior',
     'faq': 'Preguntas y Respuestas (FAQ) — Lex Junior',
-    'novedades': 'Novedades y Changelog — Lex Junior',
-    'donaciones': 'Apoyar a Lex Junior — Donación Voluntaria por Yape'
+    'novedades': 'Novedades y Changelog — Lex Junior'
   };
+
+  let pendingModalAfterBoot = null;
 
   const normalizeRoute = (rawHash) => {
     const clean = (rawHash || '').replace(/^#\/?/, '').trim().toLowerCase();
@@ -73,7 +74,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (clean === 'documentacion' || clean === 'docs' || clean === 'specs') return 'documentacion';
     if (clean === 'faq' || clean === 'preguntas') return 'faq';
     if (clean === 'novedades' || clean === 'changelog') return 'novedades';
-    if (clean === 'donaciones' || clean === 'donacion' || clean === 'apoyar' || clean === 'yape') return 'donaciones';
+    if (clean === 'donaciones' || clean === 'donacion' || clean === 'apoyar' || clean === 'yape') {
+      pendingModalAfterBoot = 'apoyar';
+      return 'inicio';
+    }
+    if (clean === 'contactar' || clean === 'contacto' || clean === 'soporte') {
+      pendingModalAfterBoot = 'contactar';
+      return 'inicio';
+    }
     return 'inicio';
   };
 
@@ -233,16 +241,28 @@ document.addEventListener('DOMContentLoaded', () => {
       navLinksContainer.classList.remove('open');
     }
 
+    document.querySelectorAll('[data-dropdown].open').forEach((dd) => {
+      dd.classList.remove('open');
+      dd.querySelector('.nav-dropdown-trigger')?.setAttribute('aria-expanded', 'false');
+    });
+
     syncVisitorCounterForRoute(targetRoute);
 
     if (scrollToTop) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
     }
   };
 
   window.addEventListener('hashchange', () => {
     const route = normalizeRoute(window.location.hash);
     activateRoute(route, true);
+    if (pendingModalAfterBoot) {
+      const m = pendingModalAfterBoot;
+      pendingModalAfterBoot = null;
+      openCatalogModal(m);
+    }
   });
 
   document.querySelectorAll('[data-route-link]').forEach((el) => {
@@ -257,7 +277,33 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Activar ruta inicial según el hash de la URL
+  const closeAllNavDropdowns = () => {
+    document.querySelectorAll('[data-dropdown].open').forEach((dd) => {
+      dd.classList.remove('open');
+      dd.querySelector('.nav-dropdown-trigger')?.setAttribute('aria-expanded', 'false');
+    });
+  };
+
   activateRoute(normalizeRoute(window.location.hash), false);
+
+  document.querySelectorAll('[data-dropdown]').forEach((dropdown) => {
+    const trigger = dropdown.querySelector('.nav-dropdown-trigger');
+    trigger?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = dropdown.classList.contains('open');
+      closeAllNavDropdowns();
+      if (!wasOpen) {
+        dropdown.classList.add('open');
+        trigger.setAttribute('aria-expanded', 'true');
+      }
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-dropdown]')) {
+      closeAllNavDropdowns();
+    }
+  });
 
   // 2. Animaciones Reveal
   const revealItems = document.querySelectorAll('.reveal');
@@ -489,6 +535,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const footerDlLatest = document.getElementById('footer-downloads-latest');
 
     if (navBadge && version) navBadge.textContent = version;
+    const catBrowserVer = document.getElementById('catalog-browser-ver');
+    if (catBrowserVer && version) {
+      catBrowserVer.textContent = sizeMb
+        ? `${version} · ${sizeMb} MB · SHA-256`
+        : `${version} · SHA-256 Verificado`;
+    }
     if (heroText && version) {
       heroText.textContent = `Lanzamiento Oficial ${version} · Windows 10 y 11 (64-bit)`;
     }
@@ -619,10 +671,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Cargar metadatos de la Demo Comercial de LexPOS
+  let lexPosManifest = null;
+  let lexScolarManifest = null;
+  let lexAlertsManifest = null;
+
   fetch('./updates/lexpos.json', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((m) => {
       if (!m) return;
+      lexPosManifest = m;
       const lbl = document.getElementById('pos-demo-meta-label');
       if (lbl && m.sizeMb) {
         lbl.textContent = `Instalador Web Compacto (${m.fileName || 'LexPosDemoSetup.exe'} · ${m.sizeMb} MB · SHA-256) · Demo ${m.demoDays || 10} días / Pago Único`;
@@ -635,9 +692,23 @@ document.addEventListener('DOMContentLoaded', () => {
     .then((r) => (r.ok ? r.json() : null))
     .then((m) => {
       if (!m) return;
+      lexScolarManifest = m;
       const lbl = document.getElementById('scolar-demo-meta-label');
       if (lbl && m.sizeMb) {
         lbl.textContent = `Instalador Web Compacto (${m.fileName || 'LexScolarDemoSetup.exe'} · ${m.sizeMb} MB · SHA-256) · Demo ${m.demoDays || 10}d / ${m.demoMaxStudents || 35} alumnos`;
+      }
+    })
+    .catch(() => {});
+
+  // Cargar metadatos de Lex Alerts APK
+  fetch('./updates/lexalerts.json', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((m) => {
+      if (!m) return;
+      lexAlertsManifest = m;
+      const sizeSpan = document.getElementById('la-apk-size-route');
+      if (sizeSpan && m.sizeMb) {
+        sizeSpan.textContent = String(m.sizeMb);
       }
     })
     .catch(() => {});
@@ -1160,64 +1231,568 @@ document.addEventListener('DOMContentLoaded', () => {
   renderLsControls();
   updateLsProgress();
 
-  // 11. Catálogo de Aplicaciones Lex Junior (filtros por plataforma + salto suave)
-  const catalogFilterPills = document.querySelectorAll('.catalog-filter-pill');
-  const catalogCards = document.querySelectorAll('.catalog-card');
-  catalogFilterPills.forEach((pill) => {
-    pill.addEventListener('click', () => {
-      const target = pill.dataset.catalogFilter || 'all';
-      catalogFilterPills.forEach((p) => p.classList.remove('active'));
-      pill.classList.add('active');
-      catalogCards.forEach((card) => {
-        const platforms = (card.dataset.platform || '').split(/\s+/);
-        const show = target === 'all' || platforms.includes(target);
-        card.classList.toggle('hidden-by-filter', !show);
+  // 11. Catálogo Ordenado: Filtros por grupo + Ventana Emergente Interactiva (Modal)
+  const filterBtns = document.querySelectorAll('.catalog-filter-btn');
+  const catalogGroups = document.querySelectorAll('[data-catalog-group]');
+
+  filterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const filter = btn.dataset.catalogFilter || 'all';
+      filterBtns.forEach((b) => {
+        const isActive = b === btn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+      });
+      catalogGroups.forEach((grp) => {
+        const groupKey = grp.dataset.catalogGroup;
+        grp.hidden = filter !== 'all' && groupKey !== filter;
       });
     });
   });
 
-  const scrollToCatalog = () => {
-    const go = () => document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (normalizeRoute(window.location.hash) !== 'inicio') {
-      window.location.hash = '#/inicio';
-      activateRoute('inicio', false);
-      setTimeout(go, 80);
-    } else {
-      go();
+  // Scroll suave desde Hero ("Explorar Catálogo de Apps ↓")
+  document.getElementById('hero-explore-btn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  const copyTextReliable = async (value) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      try {
+        const tmp = document.createElement('textarea');
+        tmp.value = value;
+        tmp.style.position = 'fixed';
+        tmp.style.opacity = '0';
+        document.body.appendChild(tmp);
+        tmp.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(tmp);
+        return ok;
+      } catch {
+        return false;
+      }
     }
   };
 
-  document.getElementById('btn-jump-catalog')?.addEventListener('click', scrollToCatalog);
-  document.getElementById('btn-nav-catalog')?.addEventListener('click', scrollToCatalog);
+  const modalBackdrop = document.getElementById('catalog-modal-backdrop');
+  const modalBody = document.getElementById('catalog-modal-body');
+  const modalCloseBtn = document.getElementById('catalog-modal-close');
+  let lastModalOpener = null;
 
-  // 12. Botón copiar número Yape en apartado Donaciones (#/donaciones)
-  const copyYapeBtn = document.getElementById('donate-copy-yape');
-  if (copyYapeBtn) {
-    copyYapeBtn.addEventListener('click', async () => {
-      const phone = '+51 922 840 585';
-      const orig = copyYapeBtn.textContent;
-      let copied = false;
-      try {
-        await navigator.clipboard.writeText(phone);
-        copied = true;
-      } catch {
-        try {
-          const tmp = document.createElement('textarea');
-          tmp.value = phone;
-          tmp.style.position = 'fixed';
-          tmp.style.opacity = '0';
-          document.body.appendChild(tmp);
-          tmp.select();
-          copied = document.execCommand('copy');
-          document.body.removeChild(tmp);
-        } catch {
-          copied = false;
+  const buildModalContent = (key) => {
+    const browserVer = downloadMetricsState?.version || 'v2.8.7';
+    const browserSize = downloadMetricsState?.sizeMb ? `${downloadMetricsState.sizeMb} MB` : 'Windows x64';
+    const alertsVer = lexAlertsManifest?.version || 'v1.1.0';
+    const alertsSize = lexAlertsManifest?.sizeMb || '2.6';
+    const posSize = lexPosManifest?.sizeMb || '1.1';
+    const scolarSize = lexScolarManifest?.sizeMb || '1.1';
+
+    if (key === 'apoyar') {
+      return `
+        <div class="modal-badges">
+          <span class="catalog-tag">💜 YAPE OFICIAL · PERÚ</span>
+          <span class="catalog-tag tag-emerald">5 DE 7 APPS 100 % GRATIS</span>
+        </div>
+        <div class="modal-head">
+          <div class="modal-icon">💜</div>
+          <div>
+            <h3 class="modal-title" id="catalog-modal-title">Apoyar al Ecosistema Lex Junior</h3>
+          </div>
+        </div>
+        <p class="modal-lead">
+          Hoy <strong>5 de 7 herramientas son 100 % gratuitas y sin publicidad invasiva</strong> (<strong>Lex Alerts</strong> —incluso conectándolo con Lex POS—, <strong>Lex Junior Browser</strong>, <strong>LexSticker Web</strong>, <strong>Lex Class</strong> y <strong>Lex Player</strong>), mientras que <strong>Lex Junior POS</strong> y <strong>LexScolar</strong> se financian como software comercial de pago único. Si nuestras apps gratuitas ayudan a tu negocio o estudios, tu aporte voluntario ayuda a mantener servidores y mejoras.
+        </p>
+        <div class="modal-yape-box">
+          <div class="modal-yape-qr">
+            <img src="assets/yape-qr-lexjunior.png" alt="QR oficial Yape de Junior Jhair Pacherrez Neira" />
+          </div>
+          <div class="modal-yape-info">
+            <h4>Junior Jhair Pacherrez Neira</h4>
+            <div class="modal-yape-phone">+51 922 840 585</div>
+            <div class="modal-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="modal-copy-yape-btn">
+                <span>📋 Copiar número Yape</span>
+              </button>
+              <a href="assets/yape-qr-lexjunior.png" class="btn btn-secondary btn-sm" download="Yape-LexJunior.png">
+                <span>⬇ Guardar QR</span>
+              </a>
+            </div>
+            <p class="modal-trust-note">QR interoperable válido desde Yape o Plin en Perú. Aporte 100 % voluntario.</p>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <a href="https://wa.me/51922840585?text=Hola%20Junior%2C%20acabo%20de%20realizar%20un%20aporte%20voluntario%20para%20Lex%20Junior." target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+            <span>💬 Avisar por WhatsApp</span>
+          </a>
+        </div>
+      `;
+    }
+
+    if (key === 'contactar') {
+      return `
+        <div class="modal-badges">
+          <span class="catalog-tag tag-emerald">ATENCIÓN DIRECTA · SIN INTERMEDIARIOS</span>
+          <span class="catalog-tag">PERÚ · LIMA / TODAS LAS REGIONES</span>
+        </div>
+        <div class="modal-head">
+          <div class="modal-icon">💬</div>
+          <div>
+            <h3 class="modal-title" id="catalog-modal-title">Contactar al Creador y Vendedor</h3>
+          </div>
+        </div>
+        <p class="modal-lead">
+          Comunícate directo con <strong>Junior Jhair Pacherrez Neira</strong> para solicitar tu licencia única de <strong>Lex Junior POS</strong> o <strong>LexScolar</strong>, resolver dudas técnicas o coordinar una demostración.
+        </p>
+        <div class="modal-contact-grid">
+          <a href="https://wa.me/51922840585?text=Hola%20Junior%2C%20deseo%20informaci%C3%B3n%20y%20cotizaci%C3%B3n%20de%20Lex%20Junior%20POS." target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg">
+            <span>🧾 Consultar por Lex Junior POS (WhatsApp)</span>
+          </a>
+          <a href="https://wa.me/51922840585?text=Hola%20Junior%2C%20deseo%20informaci%C3%B3n%20de%20LexScolar%20para%20mi%20instituci%C3%B3n." target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-lg">
+            <span>🏫 Consultar por LexScolar / Portal Escolar (WhatsApp)</span>
+          </a>
+          <a href="https://wa.me/51922840585?text=Hola%20Junior%2C%20tengo%20una%20consulta%20sobre%20las%20aplicaciones%20Lex%20Junior." target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-lg">
+            <span>💬 Soporte General / WhatsApp +51 922 840 585</span>
+          </a>
+          <a href="mailto:juniortopscr7@gmail.com?subject=Contacto%20Ecosistema%20Lex%20Junior" class="btn btn-secondary btn-lg">
+            <span>📧 juniortopscr7@gmail.com</span>
+          </a>
+        </div>
+        <p class="modal-trust-note">Licencias comerciales de pago único vinculadas al hardware, con respaldo local.</p>
+      `;
+    }
+
+    const catalogItems = {
+      'lex-alerts': {
+        badges: [
+          { text: `NUEVA · ANDROID 8.0+`, cls: 'tag-emerald' },
+          { text: `${alertsVer} · EDICIÓN WEB`, cls: '' },
+          { text: 'CONECTA CON LEX POS PC', cls: 'tag-purple' },
+        ],
+        iconHtml: '<img src="assets/lexalerts-logo.svg" alt="Lex Alerts" />',
+        title: 'Lex Alerts — Avisos de Pagos por Voz',
+        lead: 'Escucha al instante cobros de Yape, Plin, Bim, BBVA, BCP, Agora/Sip, Lemon Cash e Izipay con volumen Turbo anti-ruido, pronunciación peruana natural (RENIEC), widget en vivo, actualización directa in-app y conexión cifrada sin internet con Lex Junior POS y Multi-Caja.',
+        bullets: [
+          'Soporte completo para Yape, Plin, Bim Perú, BBVA, BCP, Lemon Cash e Izipay',
+          'Volumen Turbo Mercado (+dB con protección en audífonos) y timbre nítido',
+          'Actualización directa dentro de la app con firma SHA-256 y respaldo preventivo',
+          'Diccionario fonético peruano (RENIEC), puente LAN con Lex POS y cierre PDF/Excel',
+        ],
+        primaryBtn: `<a href="./downloads/LexAlerts-v1.1.0.apk" class="btn btn-primary btn-lg" download><span>⬇ Descargar APK Web (${alertsSize} MB)</span></a>`,
+        route: 'lex-alerts',
+        routeLabel: 'Ver guía y detalles →',
+        note: 'Firmado SHA-256 · Próximamente en Play Store · 100 % gratis (incluyendo puente LAN con Lex POS)',
+      },
+      'lex-browser': {
+        badges: [
+          { text: `WINDOWS 10 / 11 (64-BIT)`, cls: '' },
+          { text: `${browserVer} · 100 % GRATIS`, cls: 'tag-emerald' },
+          { text: 'SIN TELEMETRÍA PROPIA', cls: 'tag-purple' },
+        ],
+        iconHtml: '<img src="assets/logo.png" alt="Lex Junior Browser" />',
+        title: 'Lex Junior Browser',
+        lead: 'Navegador veloz sobre .NET 8 y WebView2 diseñado sin seguimiento ni cuentas obligatorias. Integra bloqueo nativo de anuncios en C#, editor PDF completo y herramientas multimedia bajo demanda.',
+        bullets: [
+          'Escudo LexShield Core (lex-shield.lex) con búsqueda O(1) y desbloqueo de reproductores',
+          'Lex PDF Studio para documentos locales y URLs web (dibuja, resalta y firma sin pérdida)',
+          'Amplificador de volumen hasta 300 %, página flotante PiP y extractor multimedia bajo demanda',
+          'Perfiles de Privacidad A/B/C, bóveda cifrada DPAPI, PIN + Modo Invitado y +Lex integrado',
+        ],
+        primaryBtn: `<a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" class="btn btn-primary btn-lg" download><span>⬇ Descargar para Windows (${browserSize})</span></a>`,
+        route: 'funciones',
+        routeLabel: 'Abrir simulador y descargas →',
+        note: 'Actualizador con verificación criptográfica SHA-256 · Licencia GPL-3.0',
+      },
+      'lex-pos': {
+        badges: [
+          { text: 'COMERCIAL · PAGO ÚNICO', cls: 'tag-amber' },
+          { text: 'DEMO GRATUITA 10 DÍAS', cls: 'tag-emerald' },
+          { text: 'WINDOWS 10 / 11', cls: '' },
+        ],
+        iconHtml: '<img src="assets/pos.png" alt="Lex Junior POS" />',
+        title: 'Lex Junior POS — Punto de Venta Multi-Rubro',
+        lead: 'Sistema comercial 100 % local en SQLite para bodegas, farmacias, ferreterías, restaurantes y negocios generales. Funciona sin internet y recibe cobros de Lex Alerts en tiempo real.',
+        bullets: [
+          'Demo multi-rubro desde el arranque: elige Bodega, Farmacia, Ferretería, Restaurante o General',
+          'Venta por unidad, blíster, caja, granel (kg/g/L/m) y monto exacto desde S/ 0.10 + lotes FEFO',
+          'Ticketera 58mm/80mm/A4, Pantalla Cliente secundaria, Excel .xlsx masivo y XML UBL SUNAT',
+          'Puente LAN cifrado Wi-Fi/USB con Lex Alerts Android para validar Yape/Plin con 1 clic',
+        ],
+        primaryBtn: `<a href="./downloads/LexPosDemoSetup.exe" class="btn btn-primary btn-lg" download><span>🧪 Descargar Demo 10 Días (${posSize} MB)</span></a>`,
+        extraBtn: `<a href="https://wa.me/51922840585?text=Hola%20Junior%2C%20deseo%20informaci%C3%B3n%20sobre%20la%20licencia%20%C3%BAnica%20de%20Lex%20Junior%20POS." target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-lg"><span>💬 Adquirir Licencia</span></a>`,
+        route: 'lex-pos',
+        routeLabel: 'Ver detalles completos →',
+        note: 'Demo de 10 días o 150 ventas · Conserva tus datos si decides activar',
+      },
+      'lex-scolar': {
+        badges: [
+          { text: 'COMERCIAL · PAGO ÚNICO', cls: 'tag-amber' },
+          { text: 'DEMO GRATUITA 10 DÍAS', cls: 'tag-emerald' },
+          { text: 'COLEGIOS E INSTITUTOS', cls: '' },
+        ],
+        iconHtml: '<img src="assets/school.png" alt="LexScolar" />',
+        title: 'LexScolar — Gestión Escolar, WhatsApp y Portal 24/7',
+        lead: 'Control académico, asistencias por carnet QR con lectura por voz, cobro de pensiones, bot WhatsApp con horario configurable por el director y portal web independiente por institución.',
+        bullets: [
+          'Portería rápida con cámara QR o lector USB + anuncio de tardanzas y alertas por WhatsApp',
+          'Horarios y plantillas de WhatsApp configurables directamente por la dirección del colegio',
+          'Portal Web 24/7 por institución con Supabase gratuito + Cloudflare Pages (< 500 alumnos sin costo mensual)',
+          'Pensiones, becas, libretas PDF bimestrales, respaldo .lxsbak y licencia única por equipo',
+        ],
+        primaryBtn: `<a href="./downloads/LexScolarDemoSetup.exe" class="btn btn-primary btn-lg" download><span>🧪 Descargar Demo 10 Días (${scolarSize} MB)</span></a>`,
+        extraBtn: `<a href="https://wa.me/51922840585?text=Hola%20Junior%2C%20deseo%20informaci%C3%B3n%20sobre%20LexScolar." target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-lg"><span>💬 Solicitar Licencia</span></a>`,
+        route: 'lex-scolar',
+        routeLabel: 'Ver arquitectura escolar →',
+        note: 'Demo de 10 días / hasta 35 alumnos · Base SQLite local con respaldos',
+      },
+      'lex-player': {
+        badges: [
+          { text: 'ANDROID TV / MÓVIL', cls: '' },
+          { text: '100 % GRATIS', cls: 'tag-emerald' },
+          { text: 'COMPLEMENTO +LEX', cls: 'tag-purple' },
+        ],
+        iconHtml: '📺',
+        title: 'Lex Player APK — Reproductor Ligero de Listas',
+        lead: 'Lanzador Android limpio sin publicidad invasiva ni cuentas obligatorias para reproducir tus listas M3U / VOD / Xtream, diseñado como complemento opcional de +Lex Media.',
+        bullets: [
+          'Compatible con Android TV, TV Box y teléfonos Android sin configuraciones complejas',
+          'Sin anuncios en pantalla, sin rastreo de uso ni recolección de listas personales',
+          'Ideal junto con Lex Media del navegador Lex Junior (credenciales protegidas por DPAPI)',
+        ],
+        primaryBtn: `<a href="https://github.com/JuniorJhair/Lex-Junior/releases/download/player-v1.1/LexJuniorPlayerSetup.exe" class="btn btn-primary btn-lg" download><span>⬇ Descargar Complemento v1.1</span></a>`,
+        route: 'funciones',
+        routeLabel: 'Ver módulo +Lex en Browser →',
+        note: 'Descarga directa oficial alojada en GitHub Releases',
+      },
+      'lex-sticker': {
+        badges: [
+          { text: 'SOLO WEB · SIN INSTALAR', cls: 'tag-purple' },
+          { text: '100 % GRATIS', cls: 'tag-emerald' },
+        ],
+        iconHtml: '<img src="assets/lexsticker-logo.png" alt="LexSticker" />',
+        title: 'LexSticker — Estudio de Stickers con Audio para WhatsApp',
+        lead: 'Crea stickers cuadrados animados o estáticos con pista de audio WebP + Opus directamente desde tu navegador de PC o celular, sin scripts locales ni programas adicionales.',
+        bullets: [
+          'Recorte visual 1:1 con zoom y encuadre sobre video, GIF o foto propia',
+          'Elige audio original del video, archivo MP3/WAV o grabación en vivo con micrófono',
+          'Incluye guía interactiva y simulador de prueba antes de enviar por WhatsApp',
+        ],
+        primaryBtn: `<a href="./lexsticker/" class="btn btn-sticker btn-lg"><span>🎙️ Abrir LexSticker Web →</span></a>`,
+        route: 'lex-sticker',
+        routeLabel: 'Ver guía y simulador →',
+        note: 'Procesamiento en servidor público gratuito y sesiones aisladas por usuario',
+      },
+      'lex-class': {
+        badges: [
+          { text: 'ACADEMIA INTERACTIVA', cls: 'tag-purple' },
+          { text: '100 % GRATIS · OFFLINE', cls: 'tag-emerald' },
+        ],
+        iconHtml: '🎓',
+        title: 'Lex Junior Class — Universo de Aprendizaje',
+        lead: 'Academia educativa incluida gratis dentro de Lex Junior Browser (✦ +Lex → 🎓 Lex Class o lex://class) para reforzar Matemáticas e Inglés paso a paso sin distracciones ni anuncios.',
+        bullets: [
+          'Matemáticas paso a paso en 5 niveles: aritmética posicional, fracciones y cálculo',
+          'Inglés práctico + LexBook de vocabulario para primaria, secundaria y nivel pre',
+          'Modo Práctica guiada, Exámenes cronometrados 0–20 y paisaje sonoro 100 % offline',
+        ],
+        primaryBtn: `<a href="https://github.com/JuniorJhair/Lex-Junior/releases/latest/download/LexJuniorSetup.exe" class="btn btn-primary btn-lg" download><span>⬇ Descargar con Lex Browser</span></a>`,
+        route: 'lex-class',
+        routeLabel: 'Ver ruta de estudio →',
+        note: 'Incluida gratis dentro de Lex Junior Browser sin suscripciones',
+      },
+      documentacion: {
+        badges: [
+          { text: 'MANUAL OFICIAL', cls: 'tag-purple' },
+          { text: '9 SECCIONES TÉCNICAS', cls: '' },
+        ],
+        iconHtml: '📚',
+        title: 'Documentación Oficial y Referencia Técnica',
+        lead: 'Consulta guías claras de instalación, verificación de firmas SHA-256, diferencias entre los Perfiles de Privacidad A/B/C, cifrado DPAPI, Lex POS y atajos de teclado.',
+        bullets: [
+          'Instalación limpia, actualización verificada SHA-256 y detección automática de WebView2',
+          'Guía detallada de Lex PDF Studio (local y virtual con protección SSRF)',
+          'Atajos de teclado completos y configuración recomendada para tiendas y colegios',
+        ],
+        primaryBtn: `<button type="button" class="btn btn-primary btn-lg" data-modal-route="documentacion"><span>📚 Abrir Documentación Completa →</span></button>`,
+        route: null,
+        routeLabel: '',
+        note: 'Manual técnico actualizado del ecosistema Lex Junior',
+      },
+      faq: {
+        badges: [
+          { text: 'CENTRO DE AYUDA', cls: 'tag-purple' },
+          { text: 'BUSCADOR INTEGRADO', cls: '' },
+        ],
+        iconHtml: '❓',
+        title: 'Preguntas y Respuestas (FAQ)',
+        lead: 'Encuentra respuestas directas sobre qué ocurre con tu base de datos al desinstalar, cómo probar las Demos gratuitas de 10 días, el puente LAN Yape/Plin y el aviso Windows SmartScreen.',
+        bullets: [
+          'Filtros por producto: Lex POS, Lex Alerts, Browser, Lex Class y LexSticker',
+          'Explicación clara de Edición Web APK vs Google Play Store en Lex Alerts',
+          'Detalles de conservación de datos al migrar de Demo 10 días a Licencia Única',
+        ],
+        primaryBtn: `<button type="button" class="btn btn-primary btn-lg" data-modal-route="faq"><span>❓ Ir a Preguntas Frecuentes →</span></button>`,
+        route: null,
+        routeLabel: '',
+        note: '¿Tienes otra duda específica? Escríbenos directo desde Contactar',
+      },
+      novedades: {
+        badges: [
+          { text: 'CHANGELOG OFICIAL', cls: 'tag-purple' },
+          { text: 'HISTORIAL TRANSPARENTE', cls: '' },
+        ],
+        iconHtml: '✨',
+        title: 'Novedades y Historial de Versiones',
+        lead: 'Revisa cada lanzamiento nuevo, mejora multi-rubro, parches de estabilidad y blindajes de seguridad en LexScolar, Lex Junior POS, Lex Junior Browser y Lex Alerts.',
+        bullets: [
+          'LexScolar v1.0.0 Demo: Bot WhatsApp configurable y portal Supabase + Cloudflare',
+          'Lex Junior POS: Demo multi-rubro (5 rubros), lotes FEFO y cobro exacto con botones/manual',
+          'Lex Junior Browser v2.8.7: recuperación de Gmail, temas claros/oscuros y Lex PDF Studio',
+        ],
+        primaryBtn: `<button type="button" class="btn btn-primary btn-lg" data-modal-route="novedades"><span>✨ Ver Changelog Completo →</span></button>`,
+        route: null,
+        routeLabel: '',
+        note: 'Registro cronológico de cambios reales y mejoras verificadas',
+      },
+    };
+
+    const item = catalogItems[key];
+    if (!item) return null;
+
+    const badgesHtml = item.badges
+      .map((b) => `<span class="catalog-tag ${b.cls}">${b.text}</span>`)
+      .join('');
+    const bulletsHtml = item.bullets.map((li) => `<li>${li}</li>`).join('');
+    const routeBtnHtml = item.route
+      ? `<button type="button" class="btn btn-secondary btn-lg" data-modal-route="${item.route}"><span>${item.routeLabel}</span></button>`
+      : '';
+
+    return `
+      <div class="modal-badges">${badgesHtml}</div>
+      <div class="modal-head">
+        <div class="modal-icon">${item.iconHtml}</div>
+        <div>
+          <h3 class="modal-title" id="catalog-modal-title">${item.title}</h3>
+        </div>
+      </div>
+      <p class="modal-lead">${item.lead}</p>
+      <ul class="modal-bullets">${bulletsHtml}</ul>
+      <div class="modal-actions">
+        ${item.primaryBtn}
+        ${item.extraBtn || ''}
+        ${routeBtnHtml}
+      </div>
+      <p class="modal-trust-note">${item.note}</p>
+    `;
+  };
+
+  const closeCatalogModal = () => {
+    if (!modalBackdrop || modalBackdrop.hidden) return;
+    modalBackdrop.hidden = true;
+    modalBackdrop.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    if (lastModalOpener && typeof lastModalOpener.focus === 'function') {
+      lastModalOpener.focus();
+      lastModalOpener = null;
+    }
+  };
+
+  const openCatalogModal = (key, opener = null) => {
+    if (!modalBackdrop || !modalBody) return;
+    const html = buildModalContent(key);
+    if (!html) return;
+
+    lastModalOpener = opener;
+    closeAllNavDropdowns();
+    navLinksContainer?.classList.remove('open');
+
+    modalBody.innerHTML = html;
+    modalBackdrop.hidden = false;
+    modalBackdrop.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+
+    modalBody.querySelectorAll('[data-modal-route]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const route = btn.getAttribute('data-modal-route');
+        closeCatalogModal();
+        if (route) {
+          window.location.hash = `#/${route}`;
+          activateRoute(route, true);
+        }
+      });
+    });
+
+    const modalYapeBtn = document.getElementById('modal-copy-yape-btn');
+    if (modalYapeBtn) {
+      modalYapeBtn.addEventListener('click', async () => {
+        const phone = '+51 922 840 585';
+        const ok = await copyTextReliable(phone);
+        modalYapeBtn.innerHTML = ok ? '<span>✅ Número copiado</span>' : `<span>${phone}</span>`;
+        setTimeout(() => {
+          modalYapeBtn.innerHTML = '<span>📋 Copiar número Yape</span>';
+        }, 2000);
+      });
+    }
+
+    modalCloseBtn?.focus();
+  };
+
+  document.querySelectorAll('[data-modal-key]').forEach((card) => {
+    card.addEventListener('click', () => openCatalogModal(card.dataset.modalKey, card));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openCatalogModal(card.dataset.modalKey, card);
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-open-modal]').forEach((trigger) => {
+    trigger.addEventListener('click', (e) => {
+      e.preventDefault();
+      openCatalogModal(trigger.dataset.openModal, trigger);
+    });
+  });
+
+  modalCloseBtn?.addEventListener('click', closeCatalogModal);
+  modalBackdrop?.addEventListener('click', (e) => {
+    if (e.target === modalBackdrop) closeCatalogModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllNavDropdowns();
+      closeCatalogModal();
+    }
+  });
+
+  if (pendingModalAfterBoot) {
+    const m = pendingModalAfterBoot;
+    pendingModalAfterBoot = null;
+    setTimeout(() => openCatalogModal(m), 80);
+  }
+
+  // 12. Fondo sutil con estrellas discretas y una estrellita fugaz ocasional
+  const initAmbientSky = () => {
+    const canvas = document.getElementById('ambient-sky-canvas');
+    if (!canvas || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let stars = [];
+    let rafId = null;
+    let meteor = null;
+    let nextMeteorAt = performance.now() + 2800;
+
+    const rebuildStars = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const count = width < 700 ? 22 : 44;
+      stars = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height * 0.85,
+        r: 0.7 + Math.random() * 1.15,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.0007 + Math.random() * 0.001,
+      }));
+    };
+
+    const spawnMeteor = (now) => {
+      meteor = {
+        x: width * (0.18 + Math.random() * 0.55),
+        y: height * (0.04 + Math.random() * 0.22),
+        vx: 7.5 + Math.random() * 3.5,
+        vy: 3.1 + Math.random() * 1.5,
+        len: 85 + Math.random() * 45,
+        born: now,
+        life: 850,
+      };
+      nextMeteorAt = now + 7500 + Math.random() * 6500;
+    };
+
+    const render = (now) => {
+      ctx.clearRect(0, 0, width, height);
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+      // Estrellas muy sutiles (más visibles en modo oscuro, ultra discretas en modo claro)
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const pulse = 0.55 + 0.45 * Math.sin(now * s.speed + s.phase);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = isDark
+          ? `rgba(226, 232, 255, ${(0.18 + pulse * 0.44).toFixed(3)})`
+          : `rgba(109, 40, 217, ${(0.04 + pulse * 0.09).toFixed(3)})`;
+        ctx.fill();
+      }
+
+      // Estrellita fugaz ocasional que cruza suavemente la parte superior
+      if (!meteor && now >= nextMeteorAt) {
+        spawnMeteor(now);
+      }
+
+      if (meteor) {
+        const elapsed = now - meteor.born;
+        if (elapsed >= meteor.life) {
+          meteor = null;
+        } else {
+          const t = elapsed / meteor.life;
+          const alpha = Math.sin(t * Math.PI) * (isDark ? 0.75 : 0.36);
+          const x2 = meteor.x;
+          const y2 = meteor.y;
+          const norm = Math.hypot(meteor.vx, meteor.vy) || 1;
+          const tx = x2 - (meteor.vx / norm) * meteor.len;
+          const ty = y2 - (meteor.vy / norm) * meteor.len;
+
+          const grad = ctx.createLinearGradient(tx, ty, x2, y2);
+          grad.addColorStop(0, isDark ? 'rgba(165, 180, 252, 0)' : 'rgba(109, 40, 217, 0)');
+          grad.addColorStop(1, isDark ? `rgba(255, 255, 255, ${alpha.toFixed(3)})` : `rgba(79, 70, 229, ${alpha.toFixed(3)})`);
+
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(x2, y2, 1.8, 0, Math.PI * 2);
+          ctx.fillStyle = isDark ? `rgba(255, 255, 255, ${alpha.toFixed(3)})` : `rgba(79, 70, 229, ${alpha.toFixed(3)})`;
+          ctx.fill();
+
+          meteor.x += meteor.vx;
+          meteor.y += meteor.vy;
         }
       }
-      copyYapeBtn.textContent = copied ? '✅ Número copiado' : phone;
-      setTimeout(() => {
-        copyYapeBtn.textContent = orig;
-      }, 2000);
-    });
-  }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    const start = () => {
+      if (rafId || document.hidden) return;
+      rafId = requestAnimationFrame(render);
+    };
+    const stop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    rebuildStars();
+    start();
+    window.addEventListener('resize', rebuildStars);
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+  };
+
+  initAmbientSky();
 });
