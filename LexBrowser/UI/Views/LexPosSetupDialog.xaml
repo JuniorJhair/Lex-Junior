@@ -1,9 +1,9 @@
 <Window x:Class="LexBrowser.UI.Views.LexPosSetupDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Lex Junior POS — Complemento Opcional"
+        Title="Lex Junior POS — Demo Comercial (10 Días)"
         Width="520"
-        Height="430"
+        Height="450"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         WindowStyle="ToolWindow">
@@ -16,8 +16,8 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                <TextBlock Text="🧾 Lex Junior POS (Sistema de Ventas 100% Local)" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>
-                <TextBlock x:Name="TxtSubtitle" Text="Complemento modular opcional para negocios — funciona dentro del menú +Lex o descargado como app independiente." FontSize="12.5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="🧾 Lex Junior POS (Edición Comercial · Demo 10 Días)" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TxtSubtitle" Text="Prueba completa durante 10 días (hasta 150 ventas) con datos ficticios o los de tu propio negocio. Activa pago único sin suscripciones." FontSize="12.5" Margin="0,6,0,0" TextWrapping="Wrap"/>
             </StackPanel>
 
             <Border x:Name="InfoCard" Grid.Row="1" CornerRadius="12" BorderThickness="1" Padding="16" Margin="0,0,0,14">
@@ -32,7 +32,7 @@
 
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="BtnCancel" Content="Cerrar" Padding="16,9" Margin="0,0,10,0" Click="BtnCancel_Click" Cursor="Hand"/>
-                <Button x:Name="BtnAction" Content="Instalar y Abrir Lex POS" Padding="18,9" FontWeight="Bold" Cursor="Hand"
+                <Button x:Name="BtnAction" Content="Instalar Demo y Abrir Lex POS" Padding="18,9" FontWeight="Bold" Cursor="Hand"
                         Background="#F97316" Foreground="White" BorderThickness="0" Click="BtnAction_Click"/>
             </StackPanel>
         </Grid>

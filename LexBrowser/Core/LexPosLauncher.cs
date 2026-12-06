@@ -17,8 +17,8 @@ namespace LexBrowser.Core;
 /// </summary>
 public static class LexPosLauncher
 {
-    private const string GitHubReleaseApiUrl = "https://api.github.com/repos/JuniorJhair/Lex-Junior/releases/tags/pos-v1.0";
-    private const string DirectInstallerFallbackUrl = "https://github.com/JuniorJhair/Lex-Junior/releases/download/pos-v1.0/LexPosSetup.exe";
+    private const string DemoManifestUrl = "https://lexjunior.pages.dev/updates/lexpos.json";
+    private const string DirectInstallerFallbackUrl = "https://lexjunior.pages.dev/downloads/LexPosDemoSetup.exe";
 
     public static string InstallDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -85,7 +85,7 @@ public static class LexPosLauncher
         string dir = AppContext.BaseDirectory;
         for (int i = 0; i < 6; i++)
         {
-            string candidate = Path.Combine(dir, "dist", "LexPosSetup.exe");
+            string candidate = Path.Combine(dir, "website", "downloads", "LexPosDemoSetup.exe");
             if (File.Exists(candidate))
                 return candidate;
             var parent = Directory.GetParent(dir);
@@ -101,7 +101,7 @@ public static class LexPosLauncher
     {
         string tempDir = Path.Combine(Path.GetTempPath(), "LexJuniorPosInstall");
         Directory.CreateDirectory(tempDir);
-        string installerPath = Path.Combine(tempDir, "LexPosSetup.exe");
+        string installerPath = Path.Combine(tempDir, "LexPosDemoSetup.exe");
 
         try
         {
@@ -136,30 +136,21 @@ public static class LexPosLauncher
 
             try
             {
-                using var metaResp = await http.GetAsync(GitHubReleaseApiUrl, ct).ConfigureAwait(false);
+                using var metaResp = await http.GetAsync(DemoManifestUrl, ct).ConfigureAwait(false);
                 if (metaResp.IsSuccessStatusCode)
                 {
                     string json = await metaResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                     using var doc = JsonDocument.Parse(json);
-                    if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                    if (doc.RootElement.TryGetProperty("downloadUrl", out var urlEl) && urlEl.ValueKind == JsonValueKind.String)
                     {
-                        foreach (var asset in assets.EnumerateArray())
-                        {
-                            string? name = asset.TryGetProperty("name", out var n) ? n.GetString() : null;
-                            if (!string.IsNullOrEmpty(name) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                            {
-                                string? url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null;
-                                if (!string.IsNullOrEmpty(url)) downloadUrl = url;
-                                break;
-                            }
-                        }
+                        string? url = urlEl.GetString();
+                        if (!string.IsNullOrWhiteSpace(url)) downloadUrl = url;
                     }
 
-                    if (doc.RootElement.TryGetProperty("body", out var bodyEl))
+                    if (doc.RootElement.TryGetProperty("sha256", out var shaEl) && shaEl.ValueKind == JsonValueKind.String)
                     {
-                        string body = bodyEl.GetString() ?? "";
-                        var m = Regex.Match(body, @"LexPosSetup\.exe[^\r\n]*?([a-fA-F0-9]{64})", RegexOptions.IgnoreCase);
-                        if (m.Success) expectedSha256 = m.Groups[1].Value.ToLowerInvariant();
+                        string sha = (shaEl.GetString() ?? "").Trim();
+                        if (sha.Length == 64) expectedSha256 = sha.ToLowerInvariant();
                     }
                 }
             }
@@ -168,7 +159,7 @@ public static class LexPosLauncher
                 // Usar URL directa de respaldo si la API GitHub falla temporalmente
             }
 
-            progress.Report((0, "Descargando LexPosSetup.exe..."));
+            progress.Report((0, "Descargando LexPosDemoSetup.exe..."));
             using (var resp = await http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
             {
                 if (!resp.IsSuccessStatusCode)

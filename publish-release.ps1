@@ -89,28 +89,11 @@ if (Test-Path $playerCsprojPath) {
     if (Test-Path $playerPublishTempDir) { Remove-Item $playerPublishTempDir -Recurse -Force }
 }
 
-# 2.0b Compilar instalador autonomo de Lex Junior POS (LexPosSetup.exe)
-$posCsprojPath = Join-Path $PSScriptRoot "LexPOS\LexPOS\LexPOS.csproj"
-$posPublishTempDir = Join-Path $distDir "publish_pos_tmp"
-$posSetupExePath = Join-Path $distDir "LexPosSetup.exe"
-if (Test-Path $posCsprojPath) {
-    if (Test-Path $posPublishTempDir) { Remove-Item $posPublishTempDir -Recurse -Force }
-    Write-Host "2.0b Generando instalador autonomo de Lex Junior POS (LexPosSetup.exe)..." -ForegroundColor Cyan
-    dotnet publish $posCsprojPath -c Release -r win-x64 --self-contained true `
-        -p:PublishSingleFile=true `
-        -p:IncludeNativeLibrariesForSelfExtract=true `
-        -p:EnableCompressionInSingleFile=true `
-        -p:DebugType=none `
-        -p:DebugSymbols=false `
-        -p:NuGetAudit=false `
-        -o $posPublishTempDir
-    $builtPosExe = Join-Path $posPublishTempDir "LexPOS.exe"
-    if (Test-Path $builtPosExe) {
-        Copy-Item $builtPosExe $posSetupExePath -Force
-        $posSizeMb = [Math]::Round((Get-Item $posSetupExePath).Length / 1MB, 2)
-        Write-Host "[OK] Instalador Lex Junior POS generado: $posSetupExePath ($posSizeMb MB)" -ForegroundColor Green
-    }
-    if (Test-Path $posPublishTempDir) { Remove-Item $posPublishTempDir -Recurse -Force }
+# 2.0b Generar instalador web compacto DEMO 10 dias de Lex Junior POS (< 25 MiB)
+$posDemoScript = Join-Path $PSScriptRoot "LexPOS\build-lexpos-demo.ps1"
+if (Test-Path $posDemoScript) {
+    Write-Host "2.0b Generando Demo Web de Lex Junior POS (LexPosDemoSetup.exe)..." -ForegroundColor Cyan
+    & $posDemoScript -Version "1.0.0"
 }
 
 # 2.1 Actualizar accesos directos locales y notificar a Windows Shell
@@ -210,18 +193,8 @@ if ($PublishToGitHub) {
             & $ghExe release create $playerTag $playerSetupExePath --latest=false --title "Lex Junior Player v1.1 (Complemento Streaming)" --notes "Complemento opcional optimizado solo para APKs de streaming (.apk/.xapk/.apks)." --repo JuniorJhair/Lex-Junior
         }
     }
-    if ($PublishPosToGitHub -and (Test-Path $posSetupExePath)) {
-        $posTag = "pos-v1.0"
-        $ErrorActionPreference = "Continue"
-        & $ghExe release view $posTag --repo JuniorJhair/Lex-Junior 2>$null | Out-Null
-        $posExists = ($LASTEXITCODE -eq 0)
-        $ErrorActionPreference = "Stop"
-        if ($posExists) {
-            & $ghExe release upload $posTag $posSetupExePath --clobber --repo JuniorJhair/Lex-Junior
-        }
-        else {
-            & $ghExe release create $posTag $posSetupExePath --latest=false --title "Lex Junior POS v1.0" --notes "Sistema comercial 100% local con presentaciones flexibles, granel, USD/PEN, Excel .xlsx, ticketeras/SUNAT y puente Wi-Fi con Lex Alerts." --repo JuniorJhair/Lex-Junior
-        }
+    if ($PublishPosToGitHub) {
+        Write-Host "[AVISO] Lex Junior POS es Edicion Comercial Privada y ya no se publica gratis en GitHub Releases (pos-v1.0 fue retirado). Sube website/downloads/LexPosDemoSetup.exe con el sitio web." -ForegroundColor Yellow
     }
     Write-Host "[OK] Release $tag publicado en GitHub!" -ForegroundColor Green
     Write-Host "Enlace directo permanente para tu web en Cloudflare:" -ForegroundColor Yellow

@@ -616,6 +616,18 @@ document.addEventListener('DOMContentLoaded', () => {
       });
   }
 
+  // Cargar metadatos de la Demo Comercial de LexPOS
+  fetch('./updates/lexpos.json', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((m) => {
+      if (!m) return;
+      const lbl = document.getElementById('pos-demo-meta-label');
+      if (lbl && m.sizeMb) {
+        lbl.textContent = `Instalador Web Compacto (${m.fileName || 'LexPosDemoSetup.exe'} · ${m.sizeMb} MB · SHA-256) · Demo ${m.demoDays || 10} días / Pago Único`;
+      }
+    })
+    .catch(() => {});
+
   // 11. LexSticker — Simulador Interactivo, Tabs de Inicio y Guía Paso a Paso
   const lsJumpSim = document.getElementById('ls-btn-jump-sim');
   const lsJumpGuide = document.getElementById('ls-btn-jump-guide');
