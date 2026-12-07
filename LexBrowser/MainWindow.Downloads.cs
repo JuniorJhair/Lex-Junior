@@ -16,7 +16,7 @@ namespace LexBrowser;
 public partial class MainWindow
 {
     private static readonly SolidColorBrush BrushDownloadIdle = CreateFrozenBrush(0xA1, 0xA1, 0xAA);
-    private static readonly SolidColorBrush BrushDownloadActive = CreateFrozenBrush(0x38, 0xBD, 0xF8);
+    private static readonly SolidColorBrush BrushDownloadActive = CreateFrozenBrush(0x10, 0xB9, 0x81);
 
     internal sealed class TrackedWebViewDownload
     {
@@ -35,9 +35,17 @@ public partial class MainWindow
         public Action? DetachHandlersAction;
     }
 
+    internal sealed class ParkedDownloadWebViewHost
+    {
+        public required MainWindow Window { get; init; }
+        public required LexBrowser.UI.Models.BrowserTab Tab { get; init; }
+        public required CoreWebView2 Core { get; init; }
+    }
+
     private static readonly object _activeOpsLock = new();
     private static readonly Dictionary<string, TrackedWebViewDownload> _activeWebViewDownloads = new(StringComparer.Ordinal);
     private static readonly HashSet<string> _activeMediaDownloadIds = new(StringComparer.Ordinal);
+    private static readonly Dictionary<CoreWebView2, ParkedDownloadWebViewHost> _parkedDownloadWebViews = new();
     private static DispatcherTimer? _activeDownloadSyncTimer;
 
     private bool _isDownloadingBrowserUpdate = false;
@@ -124,6 +132,12 @@ public partial class MainWindow
     }
 
     internal static bool HasActiveDownloadForCore(CoreWebView2? core)
+        => HasDownloadForCore(core, includePaused: false);
+
+    internal static bool HasRetainedDownloadForCore(CoreWebView2? core)
+        => HasDownloadForCore(core, includePaused: true);
+
+    private static bool HasDownloadForCore(CoreWebView2? core, bool includePaused)
     {
         if (core == null) return false;
         List<TrackedWebViewDownload> matches;
@@ -138,12 +152,90 @@ public partial class MainWindow
         {
             try
             {
-                if (tracked.Operation.State == CoreWebView2DownloadState.InProgress)
+                var st = tracked.Operation.State;
+                if (st == CoreWebView2DownloadState.InProgress)
+                    return true;
+                if (includePaused && st == CoreWebView2DownloadState.Interrupted && tracked.Operation.CanResume)
                     return true;
             }
             catch { }
         }
         return false;
+    }
+
+    internal void ParkTabWebViewForActiveDownload(LexBrowser.UI.Models.BrowserTab tab)
+    {
+        var webView = tab?.WebView;
+        var core = webView?.CoreWebView2;
+        if (tab == null || webView == null || core == null) return;
+
+        try { core.IsMuted = true; } catch { }
+        try { core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal; } catch { }
+
+        if (BrowserContainer.Children.Contains(webView))
+            BrowserContainer.Children.Remove(webView);
+
+        webView.Visibility = Visibility.Collapsed;
+        if (BackgroundDownloadWebViewsHost != null && !BackgroundDownloadWebViewsHost.Children.Contains(webView))
+            BackgroundDownloadWebViewsHost.Children.Add(webView);
+
+        lock (_activeOpsLock)
+        {
+            _parkedDownloadWebViews[core] = new ParkedDownloadWebViewHost
+            {
+                Window = this,
+                Tab = tab,
+                Core = core
+            };
+        }
+    }
+
+    internal static void ReleaseParkedWebViewIfUnused(CoreWebView2? core)
+    {
+        if (core == null || HasRetainedDownloadForCore(core))
+            return;
+
+        ParkedDownloadWebViewHost? hostInfo;
+        lock (_activeOpsLock)
+        {
+            if (!_parkedDownloadWebViews.TryGetValue(core, out hostInfo))
+                return;
+            _parkedDownloadWebViews.Remove(core);
+        }
+
+        var win = hostInfo.Window;
+        var tab = hostInfo.Tab;
+        var disp = win.Dispatcher;
+        if (disp == null) return;
+
+        void DisposeParked()
+        {
+            try { win.BackgroundDownloadWebViewsHost?.Children.Remove(tab.WebView); } catch { }
+            try { tab.DetachWebViewHandlers(); } catch { }
+            try { tab.WebView?.Dispose(); } catch { }
+        }
+
+        if (disp.CheckAccess()) DisposeParked();
+        else _ = disp.BeginInvoke(DispatcherPriority.Background, DisposeParked);
+    }
+
+    internal void ReleaseAllParkedDownloadWebViews()
+    {
+        List<ParkedDownloadWebViewHost> mine;
+        lock (_activeOpsLock)
+        {
+            mine = _parkedDownloadWebViews.Values.Where(p => p.Window == this).ToList();
+            foreach (var p in mine)
+                _parkedDownloadWebViews.Remove(p.Core);
+        }
+
+        foreach (var p in mine)
+        {
+            try { p.Core.IsMuted = true; } catch { }
+            try { BackgroundDownloadWebViewsHost?.Children.Remove(p.Tab.WebView); } catch { }
+            try { p.Tab.DetachWebViewHandlers(); } catch { }
+            try { p.Tab.WebView?.Dispose(); } catch { }
+        }
     }
 
     internal static void SyncAndReconcileAllActiveDownloadsOnUi()
@@ -169,6 +261,11 @@ public partial class MainWindow
             }
 
             foreach (var id in _activeMediaDownloadIds)
+            {
+                liveIds.Add(id);
+            }
+
+            foreach (var id in ResumableDownloadService.Instance.GetActiveEntryIdsSnapshot())
             {
                 liveIds.Add(id);
             }
@@ -268,6 +365,7 @@ public partial class MainWindow
 
         DownloadManager.UpdateDownloadProgress(tracked.EntryId, receivedBytes, finalTotal, "Completado");
         EnsureActiveDownloadSyncTimer();
+        ReleaseParkedWebViewIfUnused(tracked.OwnerCore);
 
         var host = FindActiveHostWindowForDownloadToast();
         host?.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
@@ -308,6 +406,7 @@ public partial class MainWindow
             tracked.DetachHandlersAction?.Invoke();
             DownloadManager.ReconcileSingleOrphanEntry(tracked.EntryId);
             EnsureActiveDownloadSyncTimer();
+            ReleaseParkedWebViewIfUnused(tracked.OwnerCore);
             return;
         }
 
@@ -419,6 +518,7 @@ public partial class MainWindow
                 tracked.DetachHandlersAction?.Invoke();
                 DownloadManager.UpdateDownloadProgress(tracked.EntryId, received, tot, "Cancelado", "Cancelada por el usuario");
                 EnsureActiveDownloadSyncTimer();
+                ReleaseParkedWebViewIfUnused(tracked.OwnerCore);
                 FindActiveHostWindowForDownloadToast()?.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
                     FindActiveHostWindowForDownloadToast()?.RefreshDownloadsUiOnDispatcher());
                 return;
@@ -435,6 +535,7 @@ public partial class MainWindow
             string reasonLabel = FormatDownloadInterruptReason(reason);
             DownloadManager.UpdateDownloadProgress(tracked.EntryId, received, tot, "Interrumpido", reasonLabel, canResume: canResume);
             EnsureActiveDownloadSyncTimer();
+            ReleaseParkedWebViewIfUnused(tracked.OwnerCore);
 
             var host = FindActiveHostWindowForDownloadToast();
             host?.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
@@ -452,8 +553,115 @@ public partial class MainWindow
     // ─────────────────────────────────────────────────────────────────────
     // HISTORIAL DE DESCARGAS EN SESIÓN (BAJO DEMANDA + THROTTLE UI ~5/s CON TRAILING GARANTIZADO)
     // ─────────────────────────────────────────────────────────────────────
+    private static void SyncDownloadPowerAssertion(ActiveDownloadSummary? summary = null)
+    {
+        try
+        {
+            var effectiveSummary = summary ?? DownloadManager.GetActiveSummary();
+            bool enabled = SettingsManager.Current?.PreventSleepDuringDownloads ?? true;
+            DownloadPowerAssertionCoordinator.Instance.Update(effectiveSummary.InProgressCount, enabled);
+        }
+        catch { }
+    }
+
+    internal static void HandleResumableDownloadCompleted(DownloadEntry entry)
+    {
+        SyncDownloadPowerAssertion();
+        var host = FindActiveHostWindowForDownloadToast();
+        host?.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+        {
+            host.RefreshDownloadsUiOnDispatcher();
+            host.ShowToast($"✅ Descarga completada: {entry.FileName}", "Abrir carpeta 📂", () =>
+            {
+                host.RevealFileInExplorer(entry.FilePath);
+            }, durationSeconds: 6);
+        });
+    }
+
+    internal static void HandleResumableDownloadInterrupted(DownloadEntry entry, string reason)
+    {
+        SyncDownloadPowerAssertion();
+        var host = FindActiveHostWindowForDownloadToast();
+        host?.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+        {
+            host.RefreshDownloadsUiOnDispatcher();
+            host.ShowToast($"⚠️ Descarga pausada/interrumpida: {entry.FileName} ({reason})", "Ver descargas", () =>
+            {
+                host.RefreshDownloadsPopupUI();
+                if (host.PopupDownloads != null) host.PopupDownloads.IsOpen = true;
+            });
+        });
+    }
+
+    internal static void OpenDownloadOriginFallback(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return;
+        var host = FindActiveHostWindowForDownloadToast();
+        host?.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+        {
+            _ = host.AddNewTabAsync(url);
+        });
+    }
+
+    internal static async Task<string?> ResolveCookiesFromAnyOpenTabAsync(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        var disp = Application.Current?.Dispatcher;
+        if (disp == null || disp.HasShutdownStarted || disp.HasShutdownFinished) return null;
+
+        try
+        {
+            return await await disp.InvokeAsync(async () =>
+            {
+                var host = Application.Current?.Windows.OfType<MainWindow>()
+                    .FirstOrDefault(w => !w._isWindowClosing && !w._isGuestSession);
+                var core = host?.Tabs
+                    .FirstOrDefault(t => !t.IsDisposed && !t.IsIncognito && t.WebView?.CoreWebView2 != null)
+                    ?.WebView?.CoreWebView2;
+                if (core?.CookieManager == null) return (string?)null;
+                var cookies = await core.CookieManager.GetCookiesAsync(url);
+                if (cookies == null || cookies.Count == 0) return null;
+                return string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}"));
+            });
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    internal void HydrateAndAutoResumePendingDownloads()
+    {
+        if (_isGuestSession || IsLocked || !SettingsManager.Current.EnableResumableDownloads)
+            return;
+
+        try
+        {
+            int resumed = ResumableDownloadService.Instance.AutoResumePendingOnStartup(
+                cookieProviderAsync: ResolveCookiesFromAnyOpenTabAsync,
+                onCompleted: HandleResumableDownloadCompleted,
+                onInterrupted: HandleResumableDownloadInterrupted,
+                openUrlFallback: OpenDownloadOriginFallback);
+
+            SyncDownloadPowerAssertion();
+            UpdateDownloadsToolbarIndicator();
+            if (resumed > 0)
+            {
+                ShowToast(
+                    resumed == 1
+                        ? "🔄 Reanudando 1 descarga pendiente desde disco..."
+                        : $"🔄 Reanudando {resumed} descargas pendientes desde disco...",
+                    "Ver descargas",
+                    () => OpenDownloadsPopup(fromKeyboardShortcut: false),
+                    durationSeconds: 5);
+            }
+        }
+        catch { }
+    }
+
     private void OnDownloadsChanged()
     {
+        SyncDownloadPowerAssertion();
         bool runImmediately = false;
         bool scheduleTrailing = false;
 
@@ -528,6 +736,7 @@ public partial class MainWindow
         if (BtnDownloads == null) return;
 
         var summary = DownloadManager.GetActiveSummary();
+        SyncDownloadPowerAssertion(summary);
         if (!summary.HasActive)
         {
             if (BadgeDownloadsCount != null) BadgeDownloadsCount.Visibility = Visibility.Collapsed;

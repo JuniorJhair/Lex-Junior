@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// LEX JUNIOR BROWSER v2.8.7 — MULTI-ROUTE WEBSITE & INTERACTIVE SIMULATOR
+// LEX JUNIOR BROWSER v2.8.8 — MULTI-ROUTE WEBSITE & INTERACTIVE SIMULATOR
 // ═══════════════════════════════════════════════════════════════════════════
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -674,7 +674,7 @@ document.addEventListener('DOMContentLoaded', () => {
           latestSetupAsset = latestBrowserRelease?.assets?.[0] || null;
         }
 
-        const version = latestBrowserRelease?.tag_name || downloadMetricsState?.version || 'v2.8.7';
+        const version = latestBrowserRelease?.tag_name || downloadMetricsState?.version || 'v2.8.8';
         const sizeMb = latestSetupAsset?.size
           ? (latestSetupAsset.size / (1024 * 1024)).toFixed(1)
           : downloadMetricsState?.sizeMb || null;
@@ -1310,7 +1310,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastModalOpener = null;
 
   const buildModalContent = (key) => {
-    const browserVer = downloadMetricsState?.version || 'v2.8.7';
+    const browserVer = downloadMetricsState?.version || 'v2.8.8';
     const browserSize = downloadMetricsState?.sizeMb ? `${downloadMetricsState.sizeMb} MB` : 'Windows x64';
     const alertsVer = lexAlertsManifest?.version || 'v1.1.0';
     const alertsSize = lexAlertsManifest?.sizeMb || '2.6';
@@ -1576,7 +1576,7 @@ document.addEventListener('DOMContentLoaded', () => {
         bullets: [
           'LexScolar v1.0.0 Demo: Bot WhatsApp configurable y portal Supabase + Cloudflare',
           'Lex Junior POS: Demo multi-rubro (5 rubros), lotes FEFO y cobro exacto con botones/manual',
-          'Lex Junior Browser v2.8.7: recuperación de Gmail, temas claros/oscuros y Lex PDF Studio',
+          'Lex Junior Browser v2.8.8: descargas persistentes HTTP Range, anti-suspensión, historial en flechas ←/→ y retorno inteligente de pestaña',
         ],
         primaryBtn: `<button type="button" class="btn btn-primary btn-lg" data-modal-route="novedades"><span>✨ Ver Changelog Completo →</span></button>`,
         route: null,

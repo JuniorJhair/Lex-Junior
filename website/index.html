@@ -259,7 +259,7 @@
                 <h4>Lex Junior Browser</h4>
                 <p>Navegador privado veloz sin telemetría propia, Escudo LexShield nativo, editor Lex PDF Studio local/virtual, volumen 300% y +Lex.</p>
                 <div class="eco-card-foot">
-                  <span id="catalog-browser-ver">v2.8.7 · SHA-256 Verificado</span>
+                  <span id="catalog-browser-ver">v2.8.8 · SHA-256 Verificado</span>
                   <span class="eco-more">Ver detalles →</span>
                 </div>
               </article>
@@ -498,7 +498,7 @@
           <div class="section-header reveal visible">
             <div class="hero-pill" style="margin-bottom: 14px;">
               <span class="pulse-dot"></span>
-              <span id="hero-release-text">Lanzamiento Oficial v2.8.7 · Windows 10 y 11 (64-bit)</span>
+              <span id="hero-release-text">Lanzamiento Oficial v2.8.8 · Windows 10 y 11 (64-bit)</span>
             </div>
             <h2>Explora Lex Junior Browser por dentro</h2>
             <p>Alterna entre los 3 temas visuales (Original, Oscuro y Claro) y haz clic en cualquier herramienta —incluido <strong>🎓 Lex Class</strong> o <strong>📑 Lex PDF Studio</strong>— para probar su interfaz.</p>
@@ -1153,7 +1153,7 @@
             </div>
 
             <div class="lc-hero-text">
-              <div class="lc-status-pill">✅ YA INTEGRADO EN +LEX (v2.8.7)</div>
+              <div class="lc-status-pill">✅ YA INTEGRADO EN +LEX (v2.8.8)</div>
               <h1>Lex Junior Class</h1>
               <p class="lc-lead">
                 Tu academia interactiva paso a paso ya viene integrada nativamente dentro de <strong>Lex Junior Browser</strong> desde el menú <strong>✦ +Lex → 🎓 Lex Class</strong> (o escribiendo <code>lex://class</code>), en ventana independiente con modo pantalla completa, instalador opcional en Escritorio y actualizaciones modulares bajo demanda sin reinstalar el navegador.
@@ -1662,7 +1662,7 @@
       <section class="docs-section">
         <div class="container">
           <div class="section-header">
-            <span class="section-tag">MANUAL TÉCNICO Y DE USUARIO · v2.8.7</span>
+            <span class="section-tag">MANUAL TÉCNICO Y DE USUARIO · v2.8.8</span>
             <h2>Documentación Oficial de Lex Junior Browser</h2>
             <p>Guía completa de instalación, perfiles de privacidad, Lex PDF Studio (local y virtual), +Lex (Lex Class, Lex Media, Lex Player APK), seguridad DPAPI y atajos de teclado.</p>
           </div>
@@ -1752,7 +1752,7 @@
                 <span class="doc-badge">SECCIÓN 5</span>
                 <h3>Bóveda PIN, Autocompletado Estricto, Anti-Downgrade y Recuperación</h3>
                 <p>
-                  Lex Junior v2.8.7 incorpora protecciones de grado empresarial para tus credenciales, marcadores y configuración:
+                  Lex Junior v2.8.8 incorpora protecciones de grado empresarial para tus credenciales, marcadores y configuración:
                 </p>
                 <ul class="doc-list">
                   <li><strong>Cifrado DPAPI y Coincidencia Consistente:</strong> Las contraseñas se cifran con la clave de tu usuario de Windows (<code>DPAPI</code>) y se almacenan/autocompletan por <code>(OriginHost, Username)</code> validando <code>IsSameExactOrWwwHost</code> para evitar choques entre subdominios y proteger contra suplantaciones.</li>
@@ -1823,7 +1823,8 @@
                       <tr><td><code>Ctrl + 1..8</code> / <code>Ctrl + 9</code></td><td>Saltar directamente a la pestaña 1..8 o a la última pestaña</td></tr>
                       <tr><td><code>Ctrl + L</code> / <code>Alt + D</code></td><td>Enfocar y seleccionar la barra de direcciones (Omnibox)</td></tr>
                       <tr><td><code>Ctrl + H</code></td><td>Abrir Historial de Navegación y Limpieza</td></tr>
-                      <tr><td><code>Ctrl + J</code></td><td>Abrir el panel de Historial de Descargas</td></tr>
+                      <tr><td><code>Ctrl + J</code> / <code>Ctrl + Shift + J</code></td><td>Abrir panel rápido o ventana completa de Descargas</td></tr>
+                      <tr><td><code>Clic derecho</code> en <code>←</code> / <code>→</code></td><td>Desplegar historial de páginas anteriores o posteriores de la pestaña</td></tr>
                       <tr><td><code>Ctrl + Shift + K</code></td><td>Abrir la Bóveda Cifrada de Contraseñas</td></tr>
                       <tr><td><code>Ctrl + Shift + B</code></td><td>Mostrar u ocultar la Barra de Accesos Directos</td></tr>
                       <tr><td><code>Ctrl + Shift + D</code></td><td>Activar o desactivar el modo No Molestar de notificaciones</td></tr>
@@ -1901,6 +1902,11 @@
             <details class="faq-item" data-cat="general" open>
               <summary>¿Necesito instalar extensiones para bloquear anuncios, editar PDFs o subir el volumen a 300%?</summary>
               <p>No. Todas las herramientas vienen integradas de forma nativa en el código C# de Lex Junior Browser: el escudo <strong>LexShield Core</strong>, <strong>Lex PDF Studio</strong> (locales y virtuales), el amplificador de volumen hasta <strong>300%</strong>, el detector multimedia y <strong>+Lex (Lex Class, Lex Media y Lex Player APK)</strong> funcionan sin instalar extensiones externas.</p>
+            </details>
+
+            <details class="faq-item" data-cat="general" open>
+              <summary>¿Las descargas continúan si cierro la pestaña o apago/reinicio mi laptop?</summary>
+              <p>Si cierras la pestaña desde donde inició la descarga, <strong>Lex Junior Browser</strong> la mantiene activa en silencio hasta completar. Además, mientras haya descargas activas evita la suspensión automática de Windows (dejando apagar la pantalla), y en descargas HTTP con soporte de rangos (<code>Accept-Ranges: bytes</code>) guarda el avance en disco (<code>.lexpart</code>) para pausar o apagar el equipo y retomar exactamente donde quedó al volver a encenderlo (ten en cuenta que con la laptop físicamente apagada ningún programa local descarga bytes hasta volver a encenderse).</p>
             </details>
 
             <details class="faq-item" data-cat="actualizaciones" open>
@@ -2005,7 +2011,22 @@
 
           <article class="doc-card changelog-card">
             <div class="cl-header">
-              <span class="doc-badge">LEX JUNIOR BROWSER · v2.8.7</span>
+              <span class="doc-badge">LEX JUNIOR BROWSER · v2.8.8</span>
+              <span class="cl-date">Windows 10 / 11 (64-bit) · Descargas Persistentes HTTP Range + Anti-Suspensión · Descargas Vivas al Cerrar Pestaña · Historial en Flechas ←/→ · Scroll Estable</span>
+            </div>
+            <h3>⚡ Todo lo que incluye la actualización v2.8.8</h3>
+            <ul class="doc-list">
+              <li><strong>💾 Descargas persistentes y reanudables entre reinicios/apagados (<code>.lexpart</code> + <code>Range</code>):</strong> Las descargas HTTP/HTTPS con soporte de rangos guardan su progreso real en disco (<code>.lexpart</code>) con validación <code>ETag</code> / <code>If-Range</code> para pausar, cerrar el navegador o apagar tu laptop y retomar exactamente donde quedaron al volver a encender (sin romper descargas <code>POST</code>, <code>blob:</code> ni Modo Incógnito).</li>
+              <li><strong>🔋 Protección anti-suspensión automática durante descargas:</strong> Evita automáticamente que Windows suspenda tu laptop por inactividad mientras haya descargas activas (permitiendo apagar la pantalla para ahorrar batería) y libera el bloqueo al terminar, configurable en <strong>Configuración → Descargas</strong>.</li>
+              <li><strong>📥 Descargas que siguen vivas aunque cierres la pestaña de origen:</strong> Al cerrar la pestaña desde donde descargaste un archivo, WebView2 conserva la operación en segundo plano en silencio hasta completar la descarga sin congelarse y protege la pestaña contra la suspensión de memoria.</li>
+              <li><strong>🟢 Ventana de Descargas (<code>Ctrl + Shift + J</code>) con scroll estable y progreso en verde:</strong> La lista mantiene su posición de desplazamiento mientras hay descargas en curso sin saltar hacia arriba, incorporando indicador circular verde alrededor del icono, barra verde en vivo y botones por fila (<code>Pausar</code>, <code>Reanudar</code>, <code>Cancelar</code>, <code>Reintentar</code>).</li>
+              <li><strong>↩️ Clic derecho en flechas Atrás/Adelante y retorno inteligente de pestaña:</strong> Haz clic derecho sobre <code>←</code> o <code>→</code> para ver y saltar directo a cualquier página del historial reciente de la pestaña; al cerrar una pestaña, el foco regresa automáticamente a la pestaña anterior donde estabas.</li>
+            </ul>
+          </article>
+
+          <article class="doc-card changelog-card">
+            <div class="cl-header">
+              <span class="doc-badge">VERSIÓN ANTERIOR · v2.8.7</span>
               <span class="cl-date">Windows 10 / 11 (64-bit) · Gmail u/0 · Temas Claro/Oscuro/Clásico · Descargas e Historial estilo Brave · PDF Studio · Blindaje y Licencias GPL-3.0</span>
             </div>
             <h3>✨ Todo lo que incluye la actualización v2.8.7</h3>

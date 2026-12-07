@@ -22,7 +22,8 @@ public readonly record struct TabSuspensionCandidate(
     bool HasCaptureDevicePermission,
     bool AlreadySuspended,
     DateTime LastDeactivatedUtc,
-    DateTime NextAttemptUtc);
+    DateTime NextAttemptUtc,
+    bool HasActiveDownload = false);
 
 /// <summary>
 /// Política pura y determinista de suspensión de pestañas inactivas en segundo plano.
@@ -54,6 +55,7 @@ public static class TabSuspensionPolicy
         if (c.IsPinned && !suspendPinned) return null;
         if (c.HasNotificationPermission) return null;
         if (c.HasCaptureDevicePermission) return null;
+        if (c.HasActiveDownload) return null;
         if (c.LastDeactivatedUtc == DateTime.MinValue) return null;
 
         DateTime idleEligible = (DateTime.MaxValue - c.LastDeactivatedUtc).TotalMinutes <= idleMinutes

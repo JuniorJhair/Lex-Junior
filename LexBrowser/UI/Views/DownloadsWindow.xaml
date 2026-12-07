@@ -1,6 +1,7 @@
 <Window x:Class="LexBrowser.UI.Views.DownloadsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:LexBrowser.UI.Converters"
         Title="Historial de Descargas - Lex Junior"
         Height="700" Width="960"
         MinHeight="520" MinWidth="720"
@@ -19,6 +20,7 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <conv:DownloadProgressArcConverter x:Key="ProgressArcConv" Size="42" StrokeThickness="3"/>
 
         <Style x:Key="FilterTabRadio" TargetType="RadioButton">
             <Setter Property="Background" Value="{DynamicResource PanelFilterPillBg}"/>
@@ -226,18 +228,63 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <!-- Icono -->
-                                <Border x:Name="IconBorder" Grid.Column="0" Background="{DynamicResource PanelFaviconBg}" CornerRadius="8" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding CategoryIcon}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
+                                <!-- Icono con círculo verde de progreso en vivo -->
+                                <Grid Grid.Column="0" Width="42" Height="42" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <Border x:Name="IconBorder" Background="{DynamicResource PanelFaviconBg}" CornerRadius="10" Width="34" Height="34" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding CategoryIcon}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <Ellipse Width="42" Height="42" Stroke="{DynamicResource PanelControlBg}" StrokeThickness="3"
+                                             Visibility="{Binding HasPersistedResumeProgress, Converter={StaticResource BoolToVis}}"/>
+                                    <Path Width="42" Height="42"
+                                          Stroke="{DynamicResource PanelSuccessFg}" StrokeThickness="3"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="{Binding ProgressPercent, Mode=OneWay, Converter={StaticResource ProgressArcConv}}"
+                                          Visibility="{Binding HasPersistedResumeProgress, Converter={StaticResource BoolToVis}}"/>
+                                    <Path Width="42" Height="42"
+                                          Stroke="{DynamicResource PanelSuccessFg}" StrokeThickness="3"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          RenderTransformOrigin="0.5,0.5"
+                                          Data="M 21,2 A 19,19 0 0 1 40,21"
+                                          Visibility="{Binding IsIndeterminateProgress, Converter={StaticResource BoolToVis}}">
+                                        <Path.RenderTransform>
+                                            <RotateTransform Angle="0"/>
+                                        </Path.RenderTransform>
+                                        <Path.Triggers>
+                                            <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                                <BeginStoryboard>
+                                                    <Storyboard RepeatBehavior="Forever">
+                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                         From="0" To="360" Duration="0:0:1.1"/>
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </EventTrigger>
+                                        </Path.Triggers>
+                                    </Path>
+                                </Grid>
 
-                                <!-- Detalles: Nombre (tachado si eliminado), Estado + Fecha y Hora + URL origen -->
+                                <!-- Detalles: Nombre, barra verde de progreso, Estado + Fecha y Hora + URL origen -->
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock x:Name="TxtFileName" Text="{Binding FileName}"
                                                    Foreground="{DynamicResource PanelTextStrong}" FontSize="13" FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis" MaxWidth="430"
                                                    ToolTip="{Binding FilePath}" VerticalAlignment="Center"/>
+                                        <Border Visibility="{Binding IsInProgress, Converter={StaticResource BoolToVis}}"
+                                                Background="{DynamicResource PanelControlBg}" BorderBrush="{DynamicResource PanelSuccessFg}" BorderThickness="1"
+                                                CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Foreground="{DynamicResource PanelSuccessFg}" FontSize="10" FontWeight="Bold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{Binding ProgressPercent, StringFormat={}{0}%}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsIndeterminateProgress}" Value="True">
+                                                                <Setter Property="Text" Value="En curso"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
                                         <Border x:Name="BadgeDeleted" Visibility="{Binding IsFileMissing, Converter={StaticResource BoolToVis}}"
                                                 Background="{DynamicResource PanelMissingBadgeBg}" BorderBrush="{DynamicResource PanelMissingCardBorder}" BorderThickness="1"
                                                 CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
@@ -246,6 +293,14 @@
                                     </StackPanel>
 
                                     <TextBlock Text="{Binding StatusDisplay}" Foreground="{DynamicResource PanelTextMuted}" FontSize="11.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+
+                                    <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}"
+                                                 IsIndeterminate="{Binding IsIndeterminateProgress, Mode=OneWay}"
+                                                 Maximum="100" Height="5"
+                                                 Foreground="{DynamicResource PanelSuccessFg}"
+                                                 Background="{DynamicResource PanelControlBg}"
+                                                 BorderThickness="0" Margin="0,5,0,2"
+                                                 Visibility="{Binding HasPersistedResumeProgress, Converter={StaticResource BoolToVis}}"/>
 
                                     <TextBlock Text="{Binding Url}" Foreground="{DynamicResource PanelAccentFg}" FontSize="10.8" Margin="0,2,0,0"
                                                TextTrimming="CharacterEllipsis" Cursor="Hand"
@@ -256,6 +311,22 @@
 
                                 <!-- Botones de Acción -->
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="⏸" Tag="{Binding}" Click="BtnPauseItem_Click"
+                                            Visibility="{Binding CanPause, Converter={StaticResource BoolToVis}}"
+                                            Style="{StaticResource LexSecondaryButton}"
+                                            FontSize="11" Padding="9,5" MinHeight="28" MinWidth="30" Margin="0,0,6,0" ToolTip="Pausar descarga"/>
+                                    <Button Content="▶ Reanudar" Tag="{Binding}" Click="BtnResumeItem_Click"
+                                            Visibility="{Binding CanResumeAction, Converter={StaticResource BoolToVis}}"
+                                            Style="{StaticResource LexSecondaryButton}" Foreground="{DynamicResource PanelSuccessFg}"
+                                            FontSize="11" Padding="10,5" MinHeight="28" Margin="0,0,6,0" ToolTip="Reanudar descarga"/>
+                                    <Button Content="⏹" Tag="{Binding}" Click="BtnCancelItem_Click"
+                                            Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}"
+                                            Style="{StaticResource LexSecondaryButton}" Foreground="{DynamicResource PanelDangerFg}"
+                                            FontSize="11" Padding="9,5" MinHeight="28" MinWidth="30" Margin="0,0,6,0" ToolTip="Cancelar descarga"/>
+                                    <Button Content="↻ Reintentar" Tag="{Binding}" Click="BtnRetryItem_Click"
+                                            Visibility="{Binding CanRetry, Converter={StaticResource BoolToVis}}"
+                                            Style="{StaticResource LexSecondaryButton}" Foreground="{DynamicResource PanelWarningFg}"
+                                            FontSize="11" Padding="10,5" MinHeight="28" Margin="0,0,6,0" ToolTip="Reintentar descarga"/>
                                     <Button Content="▶ Abrir" Tag="{Binding}" Click="BtnOpenFile_Click"
                                             Visibility="{Binding CanOpen, Converter={StaticResource BoolToVis}}"
                                             Style="{StaticResource LexPrimaryButton}"

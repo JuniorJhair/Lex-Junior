@@ -101,6 +101,8 @@ public partial class SettingsWindow : Window
         ChkRestoreSession.IsChecked = s.RestorePreviousSession;
         ChkEnableHistory.IsChecked = s.EnableHistory;
         if (ChkAskWhereToSaveDownloads != null) ChkAskWhereToSaveDownloads.IsChecked = s.AskWhereToSaveDownloads;
+        if (ChkPreventSleepDuringDownloads != null) ChkPreventSleepDuringDownloads.IsChecked = s.PreventSleepDuringDownloads;
+        if (ChkEnableResumableDownloads != null) ChkEnableResumableDownloads.IsChecked = s.EnableResumableDownloads;
         UpdateDownloadDirectoryLabel();
         if (ChkEnableSearchSuggestions != null) ChkEnableSearchSuggestions.IsChecked = s.EnableSearchSuggestions;
         UpdateRecoverySaveWarningBanner();
@@ -456,6 +458,9 @@ public partial class SettingsWindow : Window
 
         s.RestorePreviousSession = ChkRestoreSession.IsChecked == true;
         if (ChkAskWhereToSaveDownloads != null) s.AskWhereToSaveDownloads = ChkAskWhereToSaveDownloads.IsChecked == true;
+        if (ChkPreventSleepDuringDownloads != null) s.PreventSleepDuringDownloads = ChkPreventSleepDuringDownloads.IsChecked == true;
+        if (ChkEnableResumableDownloads != null) s.EnableResumableDownloads = ChkEnableResumableDownloads.IsChecked == true;
+        DownloadPowerAssertionCoordinator.Instance.Update(DownloadManager.GetActiveSummary().InProgressCount, s.PreventSleepDuringDownloads);
         s.NotificationDiscardOlderThan24Hours = ChkDiscardOlder24h.IsChecked == true;
         s.NotificationDndOnFullscreen = ChkDndFullscreen.IsChecked == true;
         if (ChkEnableSearchSuggestions != null) s.EnableSearchSuggestions = ChkEnableSearchSuggestions.IsChecked == true;

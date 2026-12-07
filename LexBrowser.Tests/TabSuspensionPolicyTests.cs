@@ -48,6 +48,7 @@ public sealed class TabSuspensionPolicyTests
         yield return new object[] { "PinnedWithoutAllow", CreateEligibleBase() with { IsPinned = true }, 15, false, PastIdleNowUtc };
         yield return new object[] { "HasNotificationPermission", CreateEligibleBase() with { HasNotificationPermission = true }, 15, false, PastIdleNowUtc };
         yield return new object[] { "HasCaptureDevicePermission", CreateEligibleBase() with { HasCaptureDevicePermission = true }, 15, false, PastIdleNowUtc };
+        yield return new object[] { "HasActiveDownload", CreateEligibleBase() with { HasActiveDownload = true }, 15, false, PastIdleNowUtc };
         yield return new object[] { "LastDeactivatedMinValue", CreateEligibleBase() with { LastDeactivatedUtc = DateTime.MinValue }, 15, false, PastIdleNowUtc };
     }
 

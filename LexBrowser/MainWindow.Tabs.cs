@@ -35,6 +35,7 @@ public partial class MainWindow
     private static readonly byte[] EmptyResponseBytes = Array.Empty<byte>();
     private bool _fullScreenChromeActive = false;
     private readonly Dictionary<BrowserTab, double> _preFullScreenZoomByTab = new();
+    private readonly List<BrowserTab> _tabActivationHistory = new();
     private DispatcherTimer? _suspensionTimer;
     private bool _isSuspensionTickRunning;
     private bool _isWindowClosing;
@@ -82,7 +83,8 @@ public partial class MainWindow
             HasCaptureDevicePermission: tab.HasCaptureDevicePermission,
             AlreadySuspended: alreadySuspended,
             LastDeactivatedUtc: tab.LastDeactivatedUtc,
-            NextAttemptUtc: tab.NextSuspendAttemptUtc);
+            NextAttemptUtc: tab.NextSuspendAttemptUtc,
+            HasActiveDownload: HasRetainedDownloadForCore(core));
     }
 
     private void RescheduleSuspensionTimer()
@@ -2485,7 +2487,17 @@ public partial class MainWindow
         // 5. Detector Multimedia de Red Bajo Demanda (inactivo cuando tab.IsMediaSnifferActive == false)
         EventHandler<CoreWebView2WebResourceResponseReceivedEventArgs> onWebResourceResponseReceived = (s, e) =>
         {
-            if (!tab.IsMediaSnifferActive || tab.IsDisposed) return;
+            if (tab.IsDisposed) return;
+            try
+            {
+                if (!string.Equals(e.Request.Method, "GET", StringComparison.OrdinalIgnoreCase))
+                {
+                    ResumableDownloadService.Instance.RecordRecentNonGetRequest(e.Request.Uri);
+                }
+            }
+            catch { }
+
+            if (!tab.IsMediaSnifferActive) return;
             var win = tab.OwnerWindow ?? this;
             win.InspectNetworkMediaResponse(tab, e);
         };
@@ -2510,8 +2522,9 @@ public partial class MainWindow
                 string suggestedName = DownloadManager.SanitizeFileName(rawSuggested, op.Uri);
                 var deferral = e.GetDeferral();
 
-                _ = win.Dispatcher.BeginInvoke(() =>
+                _ = win.Dispatcher.BeginInvoke(async () =>
                 {
+                    ResumableDownloadService.OpenStreamProbe? resumableProbe = null;
                     try
                     {
                         if (win._isWindowClosing || tab.IsDisposed)
@@ -2567,13 +2580,82 @@ public partial class MainWindow
                                 DownloadManager.GetActiveDestinationPaths());
                         }
 
+                        string fileName = Path.GetFileName(resultPath);
+                        long total = DownloadManager.SafeBytesFromUlong(op.TotalBytesToReceive);
+                        bool isPrivate = tab.IsIncognito || tab.IsGuest;
+
+                        // Motor reanudable (.lexpart + HTTP Range): guarda progreso en disco entre reinicios/apagados
+                        if (SettingsManager.Current.EnableResumableDownloads &&
+                            !isPrivate &&
+                            ResumableDownloadService.IsEligibleHttpDownloadUrl(op.Uri) &&
+                            !ResumableDownloadService.Instance.WasRecentNonGetRequest(op.Uri) &&
+                            (total <= 0 || total >= ResumableDownloadService.MinAutoHandoffBytes))
+                        {
+                            string? cookieHeader = null;
+                            try
+                            {
+                                var cookies = await core.CookieManager.GetCookiesAsync(op.Uri);
+                                if (cookies != null && cookies.Count > 0)
+                                    cookieHeader = string.Join("; ", cookies.Select(c => $"{c.Name}={c.Value}"));
+                            }
+                            catch { }
+
+                            string? userAgent = null;
+                            try { userAgent = core.Settings.UserAgent; } catch { }
+
+                            resumableProbe = await ResumableDownloadService.Instance.TryProbeResumableDownloadAsync(
+                                op.Uri,
+                                resultPath,
+                                cookieHeader: cookieHeader,
+                                userAgent: userAgent,
+                                refererUrl: tab.Url,
+                                knownTotalBytes: total);
+
+                            if (win._isWindowClosing || tab.IsDisposed)
+                            {
+                                resumableProbe?.Response.Dispose();
+                                resumableProbe = null;
+                                e.Cancel = true;
+                                e.Handled = true;
+                                return;
+                            }
+
+                            if (resumableProbe != null)
+                            {
+                                e.Cancel = true;
+                                e.Handled = true;
+                                try { if (core.IsDefaultDownloadDialogOpen) core.CloseDefaultDownloadDialog(); } catch { }
+
+                                var probeToStart = resumableProbe;
+                                resumableProbe = null;
+                                ResumableDownloadService.Instance.StartFromOpenProbe(
+                                    probeToStart,
+                                    op.Uri,
+                                    resultPath,
+                                    cookieProviderAsync: ResolveCookiesFromAnyOpenTabAsync,
+                                    userAgent: userAgent,
+                                    refererUrl: tab.Url,
+                                    onCompleted: HandleResumableDownloadCompleted,
+                                    onInterrupted: HandleResumableDownloadInterrupted,
+                                    openUrlFallback: OpenDownloadOriginFallback);
+
+                                win.UpdateDownloadsToolbarIndicator();
+                                if (win.PopupDownloads != null && win.PopupDownloads.IsOpen)
+                                    win.RefreshDownloadsPopupUI();
+
+                                win.ShowToast($"⬇️ Descargando (reanudable): {fileName}", "Ver descargas", () =>
+                                {
+                                    win.RefreshDownloadsPopupUI();
+                                    if (win.PopupDownloads != null) win.PopupDownloads.IsOpen = true;
+                                }, durationSeconds: 4);
+                                return;
+                            }
+                        }
+
                         e.ResultFilePath = resultPath;
                         e.Handled = true;
                         try { if (core.IsDefaultDownloadDialogOpen) core.CloseDefaultDownloadDialog(); } catch { }
 
-                        string fileName = Path.GetFileName(resultPath);
-                        long total = DownloadManager.SafeBytesFromUlong(op.TotalBytesToReceive);
-                        bool isPrivate = tab.IsIncognito || tab.IsGuest;
                         var entry = DownloadManager.RegisterDownload(fileName, resultPath, op.Uri, total, "En progreso", isPrivate);
 
                         int handlersAttached = 0;
@@ -2678,6 +2760,7 @@ public partial class MainWindow
                     }
                     catch
                     {
+                        try { resumableProbe?.Response.Dispose(); } catch { }
                         try { e.Cancel = true; e.Handled = true; } catch { }
                     }
                     finally
@@ -2708,11 +2791,15 @@ public partial class MainWindow
                 }
             });
         }
-        tab.WebView.ZoomFactorChanged += OnZoomFactorChanged;
-        tab.RegisterWebViewDetachHandler(() =>
+        if (tab.WebView != null)
         {
-            try { tab.WebView.ZoomFactorChanged -= OnZoomFactorChanged; } catch { }
-        });
+            var zoomWebView = tab.WebView;
+            zoomWebView.ZoomFactorChanged += OnZoomFactorChanged;
+            tab.RegisterWebViewDetachHandler(() =>
+            {
+                try { zoomWebView.ZoomFactorChanged -= OnZoomFactorChanged; } catch { }
+            });
+        }
 
         EventHandler<CoreWebView2NavigationStartingEventArgs> onMainNavigationStarting = (s, e) =>
         {
@@ -3237,7 +3324,8 @@ public partial class MainWindow
                             if (!isCurrent && !isFloating)
                             {
                                 bool isPlayingAudio = t.WebView.CoreWebView2.IsDocumentPlayingAudio;
-                                t.WebView.CoreWebView2.MemoryUsageTargetLevel = isPlayingAudio
+                                bool keepForDownload = HasRetainedDownloadForCore(t.WebView.CoreWebView2);
+                                t.WebView.CoreWebView2.MemoryUsageTargetLevel = (isPlayingAudio || keepForDownload)
                                     ? CoreWebView2MemoryUsageTargetLevel.Normal
                                     : CoreWebView2MemoryUsageTargetLevel.Low;
                             }
@@ -3252,6 +3340,7 @@ public partial class MainWindow
             }
 
             _activeTab = tab;
+            TabActivationPolicy.RecordActivation(_tabActivationHistory, tab);
             CloseOpenToolbarPopups();
             if (PopupZoomWidget != null) PopupZoomWidget.IsOpen = false;
 
@@ -3872,6 +3961,7 @@ public partial class MainWindow
         }
 
         Tabs.Remove(tab);
+        TabActivationPolicy.RemoveTab(_tabActivationHistory, tab);
         if (BrowserContainer.Children.Contains(tab.WebView))
         {
             BrowserContainer.Children.Remove(tab.WebView);
@@ -3889,8 +3979,9 @@ public partial class MainWindow
         else if (wasActive)
         {
             _activeTab = null;
-            int nextIndex = Math.Clamp(index, 0, Tabs.Count - 1);
-            SelectTab(Tabs[nextIndex], force: true);
+            var nextTab = TabActivationPolicy.SelectFallbackAfterRemoval(Tabs, _tabActivationHistory, index, t => t.IsDisposed);
+            if (nextTab != null)
+                SelectTab(nextTab, force: true);
         }
 
         targetWindow.AttachExistingTab(tab);
@@ -3912,6 +4003,7 @@ public partial class MainWindow
 
         ResumeTab(tab);
         Tabs.Remove(tab);
+        TabActivationPolicy.RemoveTab(_tabActivationHistory, tab);
         if (BrowserContainer.Children.Contains(tab.WebView))
         {
             BrowserContainer.Children.Remove(tab.WebView);
@@ -3920,8 +4012,9 @@ public partial class MainWindow
         if (wasActive && Tabs.Count > 0)
         {
             _activeTab = null;
-            int nextIndex = Math.Clamp(index, 0, Tabs.Count - 1);
-            SelectTab(Tabs[nextIndex], force: true);
+            var nextTab = TabActivationPolicy.SelectFallbackAfterRemoval(Tabs, _tabActivationHistory, index, t => t.IsDisposed);
+            if (nextTab != null)
+                SelectTab(nextTab, force: true);
         }
         RescheduleSuspensionTimer();
 
@@ -4226,6 +4319,7 @@ public partial class MainWindow
         bool wasActive = (_activeTab == tabToClose);
 
         Tabs.Remove(tabToClose);
+        TabActivationPolicy.RemoveTab(_tabActivationHistory, tabToClose);
         RescheduleSuspensionTimer();
 
         if (TvStudioService.IsTvUrl(tabToClose.Url))
@@ -4251,11 +4345,20 @@ public partial class MainWindow
         else if (wasActive)
         {
             _activeTab = null;
-            int nextIndex = Math.Clamp(index, 0, Tabs.Count - 1);
-            SelectTab(Tabs[nextIndex]);
+            var nextTab = TabActivationPolicy.SelectFallbackAfterRemoval(Tabs, _tabActivationHistory, index, t => t.IsDisposed);
+            if (nextTab != null)
+                SelectTab(nextTab);
         }
 
         if (tabToClose.IsSuspendedByLex) { ResumeTab(tabToClose); }
+
+        bool keepAliveForDownload = !_isWindowClosing && HasRetainedDownloadForCore(tabToClose.WebView?.CoreWebView2);
+        if (keepAliveForDownload)
+        {
+            ParkTabWebViewForActiveDownload(tabToClose);
+            return;
+        }
+
         try { tabToClose.WebView?.CoreWebView2?.Stop(); } catch { }
 
         if (BrowserContainer.Children.Contains(tabToClose.WebView))

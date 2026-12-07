@@ -42,6 +42,8 @@ public class BrowserSettings
     public bool EnableSearchSuggestions { get; set; } = true;
     public bool AskWhereToSaveDownloads { get; set; } = true;
     public string DefaultDownloadDirectory { get; set; } = "";
+    public bool PreventSleepDuringDownloads { get; set; } = true;
+    public bool EnableResumableDownloads { get; set; } = true;
     public bool EnableExternalFaviconService { get; set; } = true;
     public bool EnableSmartScreen { get; set; } = false;
     public bool EnableClientSidePhishingDetection { get; set; } = false;

@@ -2,6 +2,24 @@
 
 Todos los cambios notables de **Lex Junior Browser** se documentan en este archivo usando [Semantic Versioning](https://semver.org/).
 
+## [2.8.8] - 2026-12-06
+
+### Descargas Persistentes, Anti-Suspensión, Historial y Navegación de Pestañas
+- **Descargas persistentes y reanudables entre reinicios/apagados (`ResumableDownloadService`, `DownloadManager`)**:
+  - Las descargas HTTP/HTTPS `GET` con soporte de rangos (`Accept-Ranges: bytes` / `206 Partial Content`) guardan su avance en disco en tiempo real (`.lexpart`) junto con validadores `ETag` / `Last-Modified` (`If-Range`), permitiendo cerrar el navegador o apagar el equipo y retomar exactamente donde quedaron al volver a encender (con verificación de cambios en servidor vía `If-Range` -> `200 OK` o reanudación directa `Range: bytes=N-`), preservando la compatibilidad intacta para descargas `POST`, `blob:`, enlaces de un solo uso y Modo Incógnito.
+  - Manejo seguro de apagado y cierre de sesión de Windows (`SystemEvents.SessionEnding`), guardado limpio al cerrar la ventana principal y rehidratación/reanudación automática al iniciar (`AutoResumePendingOnStartup`), además de nuevos interruptores configurables en **Configuración → Descargas**.
+- **Protección automática contra suspensión durante descargas (`DownloadPowerAssertionCoordinator`)**:
+  - Activa `SetThreadExecutionState` (`ES_CONTINUOUS | ES_SYSTEM_REQUIRED`) mientras existan descargas activas `"En progreso"` para evitar que Windows suspenda el equipo por inactividad (permitiendo apagar la pantalla para ahorrar energía) y libera el bloqueo automáticamente al pausar, finalizar o cerrar.
+- **Descargas vivas al cerrar la pestaña de origen (`MainWindow.Downloads`, `MainWindow.Tabs`)**:
+  - Al cerrar una pestaña que tiene una descarga activa o pausada reanudable, su `WebView2` se estaciona de forma oculta y silenciada en `BackgroundDownloadWebViewsHost` hasta concluir/cancelar la descarga, evitando que las descargas de WebView2 se congelen al cerrar la página origen y excluyendo dichas pestañas de la suspensión automática de memoria (`TabSuspensionPolicy`).
+- **Ventana completa de Descargas (`Ctrl + Shift + J`, `DownloadsWindow`) estable y con progreso en verde**:
+  - Colección observable persistente + `ListCollectionView` persistente con actualización limitada (`180 ms`) y preservación de `VerticalOffset`, eliminando el salto constante del scroll hacia arriba durante descargas activas.
+  - Nuevo indicador circular verde de progreso alrededor del icono (`DownloadProgressArcConverter`), anillo giratorio para descargas de tamaño indeterminado, insignia `%` verde, barra de progreso horizontal verde y controles directos por fila (`Pausar`, `Reanudar`, `Cancelar`, `Reintentar`).
+- **Historial desplegable en botones Atrás (`←`) y Adelante (`→`) (`NavigationHistoryMenuBuilder`, `MainWindow.Omnibox`)**:
+  - Hacer **clic derecho** sobre `←` o `→` muestra la lista contextual de páginas anteriores o posteriores de la pestaña activa para saltar directamente a cualquier entrada del historial.
+- **Regreso inteligente a la última pestaña visitada (`TabActivationPolicy`)**:
+  - Al cerrar, mover o desacoplar una pestaña, el foco regresa automáticamente a la pestaña en la que estabas trabajando inmediatamente antes en lugar de saltar solo al índice vecino.
+
 ## [2.8.7] - 2026-11-30
 
 ### Correcciones Críticas, Diseño, Seguridad y Licencias

@@ -445,6 +445,18 @@
                                         <TextBlock Text="Por defecto abre la ventana «Guardar como» para elegir carpeta y nombre. Si lo desactivas, se descargará directamente en la carpeta predeterminada." FontSize="11" Foreground="{DynamicResource PanelTextSubtle}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </CheckBox>
+                                <CheckBox x:Name="ChkPreventSleepDuringDownloads" Style="{StaticResource ModernToggle}" Click="SaveSettings_Click" Margin="0,8,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Evitar suspensión automática de Windows mientras haya descargas activas" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource PanelTextPrimary}"/>
+                                        <TextBlock Text="Permite que la pantalla se apague para ahorrar energía, pero mantiene el equipo activo hasta completar las descargas (estilo gestor profesional)." FontSize="11" Foreground="{DynamicResource PanelTextSubtle}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkEnableResumableDownloads" Style="{StaticResource ModernToggle}" Click="SaveSettings_Click" Margin="0,8,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Descargas persistentes y reanudables entre reinicios (.lexpart)" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource PanelTextPrimary}"/>
+                                        <TextBlock Text="Cuando el servidor soporta rangos HTTP (Range), guarda el avance real en disco y lo reanuda exactamente donde quedó al volver a encender la PC o abrir el navegador." FontSize="11" Foreground="{DynamicResource PanelTextSubtle}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </CheckBox>
                                 <Border Height="1" Background="{DynamicResource PanelBorderSubtle}" Margin="0,10,0,10"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>

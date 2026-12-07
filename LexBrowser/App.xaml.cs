@@ -260,6 +260,8 @@ public partial class App : Application
         }
         catch { }
 
+        Microsoft.Win32.SystemEvents.SessionEnding += OnSystemSessionEnding;
+
         // Iniciar el servidor de escucha IPC para enlaces externos entrantes mientras el navegador esté abierto
         SingleInstanceIpc.StartIpcServer(payload =>
         {
@@ -317,6 +319,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        try { Microsoft.Win32.SystemEvents.SessionEnding -= OnSystemSessionEnding; } catch { }
+        try { ResumableDownloadService.Instance.PauseAllForShutdown(autoResumeOnStartup: true); } catch { }
+        try { DownloadPowerAssertionCoordinator.Instance.Release(); } catch { }
         // Liberar mutex y servidor IPC
         try { SingleInstanceIpc.Release(); } catch { }
 
@@ -327,6 +332,14 @@ public partial class App : Application
     }
 
     internal static bool IsRestartingProcess { get; private set; }
+    internal static bool IsSystemSessionEnding { get; private set; }
+
+    private static void OnSystemSessionEnding(object? sender, Microsoft.Win32.SessionEndingEventArgs e)
+    {
+        IsSystemSessionEnding = true;
+        try { ResumableDownloadService.Instance.PauseAllForShutdown(autoResumeOnStartup: true); } catch { }
+        try { DownloadPowerAssertionCoordinator.Instance.Release(); } catch { }
+    }
 
     internal static int? ParseWaitPidArgument(string[]? args)
     {
@@ -380,16 +393,26 @@ public partial class App : Application
         {
             if (DownloadManager.GetActiveSummary().HasActive)
             {
-                var confirm = MessageBox.Show(
-                    "Hay descargas activas en progreso.\n\nSi reinicias ahora se cancelarán las descargas en curso.\n\n¿Deseas reiniciar Lex Junior de todos modos?",
-                    "Descargas en curso — Lex Junior",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
+                int liveResumableCount = ResumableDownloadService.Instance.ActiveCount;
+                int nonResumableActive = Math.Max(0, DownloadManager.GetActiveSummary().ActiveCount - liveResumableCount);
+                if (nonResumableActive == 0 && liveResumableCount > 0)
+                {
+                    ResumableDownloadService.Instance.PauseAllForShutdown(autoResumeOnStartup: true);
+                }
+                else
+                {
+                    var confirm = MessageBox.Show(
+                        "Hay descargas activas en progreso.\n\nLas descargas reanudables se guardarán en disco para continuar al abrir; las demás se cancelarán.\n\n¿Deseas reiniciar Lex Junior de todos modos?",
+                        "Descargas en curso — Lex Junior",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
 
-                if (confirm != MessageBoxResult.Yes)
-                    return;
+                    if (confirm != MessageBoxResult.Yes)
+                        return;
 
-                DownloadManager.CancelAllActive();
+                    ResumableDownloadService.Instance.PauseAllForShutdown(autoResumeOnStartup: true);
+                    DownloadManager.CancelActiveWhere(entry => !ResumableDownloadService.Instance.IsEntryActive(entry.Id) && !entry.SupportsRangeResume);
+                }
             }
         }
         catch { }

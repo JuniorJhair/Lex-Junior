@@ -153,10 +153,12 @@ public sealed class ShortcutDispatchTests
     }
 
     [Fact]
-    public void LexBrowserCsproj_RemainsAtVersion287()
+    public void LexBrowserCsproj_IsAtVersion288()
     {
         string repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
         string csproj = File.ReadAllText(Path.Combine(repoRoot, "LexBrowser", "LexBrowser.csproj"));
-        Assert.Contains("<Version>2.8.7</Version>", csproj, StringComparison.Ordinal);
+        Assert.Contains("<Version>2.8.8</Version>", csproj, StringComparison.Ordinal);
+        Assert.Contains("<AssemblyVersion>2.8.8.0</AssemblyVersion>", csproj, StringComparison.Ordinal);
+        Assert.Contains("<FileVersion>2.8.8.0</FileVersion>", csproj, StringComparison.Ordinal);
     }
 }

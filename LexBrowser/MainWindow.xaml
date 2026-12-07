@@ -483,9 +483,11 @@
             <!-- Botones Atrás, Adelante, Recargar, Home -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="8,0">
                 <Button x:Name="BtnBack" Style="{StaticResource NavBtn}" Content="←" FontSize="14" FontWeight="Bold"
-                        ToolTip="Página anterior (Alt+←)" AutomationProperties.Name="Página anterior" Click="BtnBack_Click"/>
+                        ToolTip="Página anterior (Alt+←) · Clic derecho: historial" AutomationProperties.Name="Página anterior"
+                        Click="BtnBack_Click" PreviewMouseRightButtonUp="BtnBack_PreviewMouseRightButtonUp"/>
                 <Button x:Name="BtnForward" Style="{StaticResource NavBtn}" Content="→" FontSize="14" FontWeight="Bold"
-                        ToolTip="Página siguiente (Alt+→)" AutomationProperties.Name="Página siguiente" Click="BtnForward_Click"/>
+                        ToolTip="Página siguiente (Alt+→) · Clic derecho: historial" AutomationProperties.Name="Página siguiente"
+                        Click="BtnForward_Click" PreviewMouseRightButtonUp="BtnForward_PreviewMouseRightButtonUp"/>
                 <Button x:Name="BtnRefresh" Style="{StaticResource NavBtn}" Content="↻" FontSize="14" FontWeight="Bold"
                         ToolTip="Recargar página (Ctrl+R / F5)" AutomationProperties.Name="Recargar página" Click="BtnRefresh_Click"/>
                 <Button x:Name="BtnHome" Style="{StaticResource NavBtn}" Content="⌂" FontSize="14"
@@ -1419,7 +1421,7 @@
                     <Grid VerticalAlignment="Center" MinWidth="22">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock x:Name="TxtDownloadsBtnIcon" Text="⬇" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="TxtDownloadsBtnStatus" Text="" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShieldBadgeActiveFg}"
+                            <TextBlock x:Name="TxtDownloadsBtnStatus" Text="" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource PanelSuccessFg}"
                                        Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
                         <Border x:Name="BadgeDownloadsCount" Background="{DynamicResource PanelAccentBg}" CornerRadius="7" Padding="4,0" Height="14" MinWidth="14"
@@ -1543,7 +1545,7 @@
                                                                 <TextBlock Text="{Binding StatusDisplay}" Foreground="{DynamicResource PanelTextMuted}" FontSize="10.5" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
                                                                 <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Height="3.5"
                                                                              Foreground="{DynamicResource PanelSuccessFg}" Background="{DynamicResource PanelControlBg}" BorderThickness="0" Margin="0,3,0,0"
-                                                                             Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}"/>
+                                                                             Visibility="{Binding HasPersistedResumeProgress, Converter={StaticResource BoolToVis}}"/>
                                                             </StackPanel>
 
                                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -1953,6 +1955,8 @@
         <Grid x:Name="BrowserContainer" Grid.Row="5" Background="{DynamicResource BgDark}">
             <!-- Los WebViews de las pestañas se alojan aquí dinámicamente -->
         </Grid>
+        <!-- WebViews ocultos de pestañas cerradas que mantienen descargas activas en curso hasta completar -->
+        <Grid x:Name="BackgroundDownloadWebViewsHost" Grid.Row="5" Width="0" Height="0" Visibility="Collapsed" IsHitTestVisible="False"/>
 
         <!-- Popup Airspace-Safe para Guardar o Actualizar Contraseña sobre WebView2 -->
         <Popup x:Name="PopupSavePassword" PlacementTarget="{Binding ElementName=BtnPasswordVault}" Placement="Bottom"

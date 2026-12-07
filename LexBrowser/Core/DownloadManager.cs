@@ -36,6 +36,11 @@ public class DownloadEntry : INotifyPropertyChanged
     public string FileName { get; set; } = string.Empty;
     public string FilePath { get; set; } = string.Empty;
     public string Url { get; set; } = string.Empty;
+    public string? PartFilePath { get; set; }
+    public bool SupportsRangeResume { get; set; }
+    public string? EntityTag { get; set; }
+    public string? LastModifiedRaw { get; set; }
+    public bool AutoResumeOnStartup { get; set; }
 
     public long TotalBytes
     {
@@ -138,6 +143,7 @@ public class DownloadEntry : INotifyPropertyChanged
         OnPropertyChanged(nameof(IsInterrupted));
         OnPropertyChanged(nameof(IsCanceled));
         OnPropertyChanged(nameof(IsActive));
+        OnPropertyChanged(nameof(HasPersistedResumeProgress));
         OnPropertyChanged(nameof(IsIndeterminateProgress));
         OnPropertyChanged(nameof(ProgressPercent));
         OnPropertyChanged(nameof(StatusDisplay));
@@ -257,6 +263,9 @@ public class DownloadEntry : INotifyPropertyChanged
 
     [JsonIgnore]
     public bool IsActive => IsInProgress || IsPaused;
+
+    [JsonIgnore]
+    public bool HasPersistedResumeProgress => IsActive || (IsInterrupted && CanResume && TotalBytes > 0);
 
     [JsonIgnore]
     public bool IsIndeterminateProgress => IsInProgress && TotalBytes <= 0;
@@ -423,7 +432,10 @@ public class DownloadEntry : INotifyPropertyChanged
             }
 
             string reason = !string.IsNullOrWhiteSpace(InterruptReason) ? $" ({InterruptReason})" : string.Empty;
-            return $"⚠️ {State}{reason} · {timeLabel}";
+            string partialInfo = CanResume && TotalBytes > 0
+                ? $" · {ProgressPercent}% ({FormatSize(BytesReceived)} / {FormatSize(TotalBytes)})"
+                : (CanResume && BytesReceived > 0 ? $" · {FormatSize(BytesReceived)} en disco" : string.Empty);
+            return $"⚠️ {State}{reason}{partialInfo} · {timeLabel}";
         }
     }
 
@@ -601,14 +613,46 @@ public class DownloadStore
                     {
                         foreach (var e in loaded)
                         {
+                            bool hasValidPartFile = e.SupportsRangeResume &&
+                                                    !string.IsNullOrWhiteSpace(e.PartFilePath) &&
+                                                    File.Exists(e.PartFilePath);
+
+                            if (hasValidPartFile)
+                            {
+                                try
+                                {
+                                    long diskBytes = new FileInfo(e.PartFilePath!).Length;
+                                    e.BytesReceived = e.TotalBytes > 0 ? Math.Min(diskBytes, e.TotalBytes) : diskBytes;
+                                }
+                                catch { }
+                            }
+
                             // Jamás dejar descargas de una sesión anterior bloqueadas como "En progreso" o "Pausado"
                             if (e.State == "En progreso" || e.State == "Pausado")
                             {
+                                bool wasPaused = e.State == "Pausado";
                                 e.State = "Interrumpido";
-                                e.InterruptReason = string.IsNullOrWhiteSpace(e.InterruptReason)
-                                    ? "Sesión cerrada antes de completar"
-                                    : e.InterruptReason;
+                                if (hasValidPartFile)
+                                {
+                                    e.CanResume = true;
+                                    e.InterruptReason = wasPaused
+                                        ? "Pausado en disco · Listo para reanudar"
+                                        : (e.AutoResumeOnStartup
+                                            ? "Sesión cerrada · Reanudable automáticamente"
+                                            : "Sesión cerrada · Reanudable desde disco");
+                                }
+                                else
+                                {
+                                    e.CanResume = false;
+                                    e.InterruptReason = string.IsNullOrWhiteSpace(e.InterruptReason)
+                                        ? "Sesión cerrada antes de completar"
+                                        : e.InterruptReason;
+                                }
                                 sanitizedStaleEntries = true;
+                            }
+                            else if (e.State == "Interrumpido" && hasValidPartFile)
+                            {
+                                e.CanResume = true;
                             }
                         }
 
@@ -636,9 +680,11 @@ public class DownloadStore
         List<DownloadEntry> snapshot;
         lock (_lock)
         {
-            // Jamás persistir descargas de pestañas en Modo Incógnito en disco, ni guardar estados activos transitorios como "En progreso"
+            // Jamás persistir descargas de pestañas en Modo Incógnito en disco, ni guardar estados activos no-reanudables transitorios
             snapshot = _entries
-                .Where(e => !e.IsIncognito && e.State != "En progreso" && e.State != "Pausado")
+                .Where(e => !e.IsIncognito &&
+                            ((e.State != "En progreso" && e.State != "Pausado") ||
+                             (e.SupportsRangeResume && !string.IsNullOrWhiteSpace(e.PartFilePath))))
                 .OrderByDescending(e => e.StartedAt)
                 .Take(MaxEntries)
                 .ToList();
@@ -832,7 +878,9 @@ public class DownloadStore
             entry.ApplyProgressSnapshot(clampedReceived, nextTotal, state, nextReason, nextCanResume, nextSpeed, nextEta, effectiveDelayed);
             entryToNotify = entry;
 
-            if (stateChanged && state != "En progreso" && state != "Pausado" && !entry.IsIncognito)
+            if (stateChanged && !entry.IsIncognito &&
+                ((state != "En progreso" && state != "Pausado") ||
+                 (entry.SupportsRangeResume && !string.IsNullOrWhiteSpace(entry.PartFilePath))))
             {
                 shouldFlush = true;
             }
@@ -949,11 +997,14 @@ public class DownloadStore
     }
 
     public void CancelAllActive()
+        => CancelActiveWhere(_ => true);
+
+    public void CancelActiveWhere(Func<DownloadEntry, bool> predicate)
     {
         List<DownloadEntry> activeEntries;
         lock (_lock)
         {
-            activeEntries = _entries.Where(e => e.IsActive).ToList();
+            activeEntries = _entries.Where(e => e.IsActive && predicate(e)).ToList();
         }
 
         foreach (var entry in activeEntries)
@@ -970,6 +1021,60 @@ public class DownloadStore
             }
             catch { }
         }
+    }
+
+    public void UpdateResumableMetadata(
+        string id,
+        string? partFilePath,
+        bool supportsRangeResume,
+        string? entityTag,
+        string? lastModifiedRaw,
+        bool autoResumeOnStartup)
+    {
+        Load();
+        bool dirty = false;
+        lock (_lock)
+        {
+            var entry = _entries.FirstOrDefault(e => e.Id == id);
+            if (entry == null) return;
+
+            entry.PartFilePath = partFilePath;
+            entry.SupportsRangeResume = supportsRangeResume;
+            entry.EntityTag = entityTag;
+            entry.LastModifiedRaw = lastModifiedRaw;
+            entry.AutoResumeOnStartup = autoResumeOnStartup;
+            dirty = !entry.IsIncognito;
+        }
+
+        if (dirty)
+            Flush();
+    }
+
+    public List<DownloadEntry> GetResumablePersistedEntries()
+    {
+        Load();
+        lock (_lock)
+        {
+            return _entries
+                .Where(e => !e.IsIncognito &&
+                            e.SupportsRangeResume &&
+                            !e.IsCompleted &&
+                            !e.IsCanceled &&
+                            !string.IsNullOrWhiteSpace(e.PartFilePath))
+                .OrderByDescending(e => e.StartedAt)
+                .ToList();
+        }
+    }
+
+    internal static void TryDeletePartFile(string? partFilePath)
+    {
+        if (string.IsNullOrWhiteSpace(partFilePath)) return;
+        try
+        {
+            if (File.Exists(partFilePath))
+                File.Delete(partFilePath);
+        }
+        catch { }
     }
 
     public void ReconcileOrphanedActiveEntries(IReadOnlySet<string> liveActiveIds)
@@ -1033,11 +1138,16 @@ public class DownloadStore
     public void DeleteEntry(string id)
     {
         Load();
+        string? partToDelete = null;
         lock (_lock)
         {
+            var existing = _entries.FirstOrDefault(e => e.Id == id);
+            if (existing != null && !existing.IsCompleted)
+                partToDelete = existing.PartFilePath;
             _speedTrackers.Remove(id);
             _entries.RemoveAll(e => e.Id == id);
         }
+        TryDeletePartFile(partToDelete);
         Flush();
         DownloadsChanged?.Invoke();
     }
@@ -1056,25 +1166,27 @@ public class DownloadStore
     {
         Load();
         int removedCount;
+        var partsToDelete = new List<string?>();
         lock (_lock)
         {
-            var matchedIds = _entries
-                .Where(predicate)
-                .Select(e => e.Id)
-                .ToList();
-
-            if (matchedIds.Count == 0)
+            var matched = _entries.Where(predicate).ToList();
+            if (matched.Count == 0)
             {
                 return 0;
             }
 
-            var idSet = new HashSet<string>(matchedIds, StringComparer.Ordinal);
-            foreach (string id in matchedIds)
+            var idSet = new HashSet<string>(matched.Select(e => e.Id), StringComparer.Ordinal);
+            foreach (var entry in matched)
             {
-                _speedTrackers.Remove(id);
+                _speedTrackers.Remove(entry.Id);
+                if (!entry.IsCompleted)
+                    partsToDelete.Add(entry.PartFilePath);
             }
             removedCount = _entries.RemoveAll(e => idSet.Contains(e.Id));
         }
+
+        foreach (var part in partsToDelete)
+            TryDeletePartFile(part);
 
         if (removedCount > 0)
         {
@@ -1197,4 +1309,21 @@ public static class DownloadManager
 
     public static void ClearAll()
         => _store.ClearAll();
+
+    internal static DownloadStore Store => _store;
+
+    public static void CancelActiveWhere(Func<DownloadEntry, bool> predicate)
+        => _store.CancelActiveWhere(predicate);
+
+    public static void UpdateResumableMetadata(
+        string id,
+        string? partFilePath,
+        bool supportsRangeResume,
+        string? entityTag,
+        string? lastModifiedRaw,
+        bool autoResumeOnStartup)
+        => _store.UpdateResumableMetadata(id, partFilePath, supportsRangeResume, entityTag, lastModifiedRaw, autoResumeOnStartup);
+
+    public static List<DownloadEntry> GetResumablePersistedEntries()
+        => _store.GetResumablePersistedEntries();
 }

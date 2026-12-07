@@ -364,6 +364,7 @@ public partial class MainWindow : Window
             return;
 
         _hasStartedPostOnboardingTasks = true;
+        HydrateAndAutoResumePendingDownloads();
         _ = CheckForBrowserUpdateInBackgroundAsync();
         _ = CheckDefaultBrowserStatusAsync();
     }
@@ -522,10 +523,24 @@ public partial class MainWindow : Window
                 .Count(w => w != this && !w._isWindowClosing && w.IsLoaded) ?? 0;
 
             bool hasActiveDownloads = DownloadManager.GetActiveSummary().HasActive;
-            if (ShouldPromptActiveDownloadsOnClose(App.IsRestartingProcess, hasActiveDownloads, remainingOtherWindows))
+            if (App.IsSystemSessionEnding || App.IsRestartingProcess)
             {
+                if (hasActiveDownloads && remainingOtherWindows == 0)
+                {
+                    ResumableDownloadService.Instance.PauseAllForShutdown(autoResumeOnStartup: true);
+                    DownloadManager.CancelActiveWhere(entry => !ResumableDownloadService.Instance.IsEntryActive(entry.Id) && !entry.SupportsRangeResume);
+                }
+            }
+            else if (ShouldPromptActiveDownloadsOnClose(App.IsRestartingProcess, hasActiveDownloads, remainingOtherWindows))
+            {
+                int liveResumableCount = ResumableDownloadService.Instance.ActiveCount;
+                int nonResumableActive = Math.Max(0, DownloadManager.GetActiveSummary().ActiveCount - liveResumableCount);
+                string closePromptMsg = (liveResumableCount > 0 && nonResumableActive == 0)
+                    ? "Hay descargas activas en progreso.\n\nLex Junior guardará su avance en disco (.lexpart) para reanudarlas automáticamente la próxima vez que abras el navegador.\n\n¿Deseas pausar y cerrar ahora?"
+                    : "Hay descargas activas en progreso.\n\nLas descargas reanudables se guardarán en disco para continuar luego; las demás se cancelarán.\n\n¿Deseas cerrar el navegador de todos modos?";
+
                 var confirm = MessageBox.Show(
-                    "Hay descargas activas en progreso.\n\n¿Deseas cerrar el navegador de todos modos y cancelar las descargas en curso?",
+                    closePromptMsg,
                     "Descargas en curso — Lex Junior",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning);
@@ -533,14 +548,24 @@ public partial class MainWindow : Window
                 if (confirm != MessageBoxResult.Yes)
                 {
                     e.Cancel = true;
+                    if (Tabs.Count == 0 && !_isWindowClosing)
+                    {
+                        _ = Dispatcher.BeginInvoke(() =>
+                        {
+                            if (Tabs.Count == 0 && !_isWindowClosing)
+                                _ = AddNewTabAsync();
+                        });
+                    }
                     return;
                 }
 
-                DownloadManager.CancelAllActive();
+                ResumableDownloadService.Instance.PauseAllForShutdown(autoResumeOnStartup: true);
+                DownloadManager.CancelActiveWhere(entry => !ResumableDownloadService.Instance.IsEntryActive(entry.Id) && !entry.SupportsRangeResume);
             }
             else if (hasActiveDownloads && remainingOtherWindows == 0)
             {
-                DownloadManager.CancelAllActive();
+                ResumableDownloadService.Instance.PauseAllForShutdown(autoResumeOnStartup: true);
+                DownloadManager.CancelActiveWhere(entry => !ResumableDownloadService.Instance.IsEntryActive(entry.Id) && !entry.SupportsRangeResume);
             }
         }
         catch { }
@@ -689,7 +714,9 @@ public partial class MainWindow : Window
                 }
             }
             Tabs.Clear();
+            _tabActivationHistory.Clear();
             _stashedOwnerTabs.Clear();
+            ReleaseAllParkedDownloadWebViews();
 
             int remainingWindows = 0;
             try
@@ -702,6 +729,7 @@ public partial class MainWindow : Window
                 Application.Current != null &&
                 Application.Current.ShutdownMode != ShutdownMode.OnExplicitShutdown)
             {
+                try { DownloadPowerAssertionCoordinator.Instance.Release(); } catch { }
                 try { ReadAloudService.Dispose(); } catch { }
                 try { SingleInstanceIpc.Release(); } catch { }
                 try { Application.Current.Shutdown(); } catch { }

@@ -698,6 +698,128 @@ public partial class MainWindow
             _activeTab.WebView.CoreWebView2.GoForward();
     }
 
+    private void BtnBack_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (BtnBack.IsEnabled)
+            _ = ShowNavigationHistoryMenuAsync(BtnBack, forward: false);
+    }
+
+    private void BtnForward_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (BtnForward.IsEnabled)
+            _ = ShowNavigationHistoryMenuAsync(BtnForward, forward: true);
+    }
+
+    private async Task ShowNavigationHistoryMenuAsync(FrameworkElement anchor, bool forward)
+    {
+        var tab = _activeTab;
+        var core = tab?.WebView?.CoreWebView2;
+        if (tab == null || tab.IsDisposed || core == null || IsLocked)
+            return;
+
+        if ((forward && !core.CanGoForward) || (!forward && !core.CanGoBack))
+            return;
+
+        string? json;
+        try
+        {
+            json = await core.CallDevToolsProtocolMethodAsync("Page.getNavigationHistory", "{}");
+        }
+        catch
+        {
+            return;
+        }
+
+        if (_isWindowClosing || tab.IsDisposed || _activeTab != tab || tab.WebView?.CoreWebView2 != core)
+            return;
+
+        var items = NavigationHistoryMenuBuilder.ParseDevToolsHistoryJson(json, forward, maxItems: 20);
+        if (items.Count == 0)
+            return;
+
+        CloseOpenToolbarPopups();
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = anchor,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            MaxWidth = 360
+        };
+        if (TryFindResource("LexThemedContextMenu") is Style ctxStyle)
+            menu.Style = ctxStyle;
+
+        var itemStyle = TryFindResource("LexThemedMenuItem") as Style;
+        var titleBrush = Core.BrowserThemeManager.GetThemeBrush(this, "PanelTextStrong", Brushes.White);
+        var hostBrush = Core.BrowserThemeManager.GetThemeBrush(this, "PanelTextSubtle", Brushes.Gray);
+
+        foreach (var entry in items)
+        {
+            var stack = new StackPanel { Orientation = Orientation.Vertical };
+            stack.Children.Add(new TextBlock
+            {
+                Text = entry.Title,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = titleBrush,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 310
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = entry.HostDisplay,
+                FontSize = 10.5,
+                Foreground = hostBrush,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 310,
+                Margin = new Thickness(0, 1, 0, 0)
+            });
+
+            var mi = new MenuItem
+            {
+                Header = stack,
+                ToolTip = string.IsNullOrWhiteSpace(entry.Url) || entry.Url.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase)
+                    ? entry.Title
+                    : entry.Url
+            };
+            if (itemStyle != null) mi.Style = itemStyle;
+
+            var captured = entry;
+            mi.Click += async (_, _) =>
+            {
+                if (_isWindowClosing || tab.IsDisposed || tab.WebView?.CoreWebView2 != core) return;
+                try
+                {
+                    string paramJson = System.Text.Json.JsonSerializer.Serialize(new { entryId = captured.EntryId });
+                    await core.CallDevToolsProtocolMethodAsync("Page.navigateToHistoryEntry", paramJson);
+                }
+                catch
+                {
+                    try
+                    {
+                        for (int s = 0; s < captured.StepDelta; s++)
+                        {
+                            if (forward)
+                            {
+                                if (core.CanGoForward) core.GoForward();
+                            }
+                            else
+                            {
+                                if (core.CanGoBack) core.GoBack();
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            };
+
+            menu.Items.Add(mi);
+        }
+
+        menu.IsOpen = true;
+    }
+
     private void BtnRefresh_Click(object sender, RoutedEventArgs e)
     {
         if (_activeTab != null)
