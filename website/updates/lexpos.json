@@ -1,11 +1,12 @@
 {
-    "version":  "1.0.0",
+    "version":  "1.1.0",
     "demoDays":  10,
     "demoMaxSales":  150,
     "fileName":  "LexPosDemoSetup.exe",
     "downloadUrl":  "https://lexjunior.pages.dev/downloads/LexPosDemoSetup.exe",
-    "sha256":  "ecbc5dc5bef822e6dbe28ee06fb5d9b04b9f3af582de73415433f88798e54353",
-    "sizeBytes":  1148416,
-    "sizeMb":  1.1,
-    "updatedAtUtc":  "2026-12-06T18:23:32Z"
+    "sha256":  "cd606fbd85caa0af6ffa805ae694f746411f8f910ac7492c4039abd84295402b",
+    "sizeBytes":  1182720,
+    "sizeMb":  1.13,
+    "notes":  "Incluye recuperación de acceso (LXREC / .lexlic / reinicio demo), modo detalles personalizados (dedicatoria, fecha de entrega y concepto libre) y actualizador integrado para Demo y Oficial.",
+    "updatedAtUtc":  "2026-12-23T02:11:22Z"
 }

@@ -93,7 +93,7 @@ if (Test-Path $playerCsprojPath) {
 $posDemoScript = Join-Path $PSScriptRoot "LexPOS\build-lexpos-demo.ps1"
 if (Test-Path $posDemoScript) {
     Write-Host "2.0b Generando Demo Web de Lex Junior POS (LexPosDemoSetup.exe)..." -ForegroundColor Cyan
-    & $posDemoScript -Version "1.0.0"
+    & $posDemoScript -Version "1.1.0"
 }
 
 # 2.1 Actualizar accesos directos locales y notificar a Windows Shell
